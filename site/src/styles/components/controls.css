@@ -1,0 +1,131 @@
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 px-4;
+    @apply rounded-control border border-line;
+    @apply text-note font-medium whitespace-nowrap;
+    @apply bg-ground text-ink;
+    @apply transition-colors duration-100;
+    @apply hover:border-mark hover:text-mark;
+    @apply aria-pressed:border-mark aria-pressed:text-mark;
+    @apply disabled:border-line disabled:text-soft;
+  }
+  .btn[data-variant="solid"] {
+    @apply border-mark bg-mark text-on-mark;
+    @apply hover:border-ink hover:bg-ink hover:text-ground;
+    @apply disabled:border-line disabled:bg-panel disabled:text-soft;
+  }
+  .btn[data-shape="icon"] {
+    @apply w-11 px-0;
+  }
+  .key {
+    @apply font-mono text-soft;
+    font-size: 0.75rem;
+  }
+
+  .field {
+    @apply flex min-h-11 min-w-0 items-center gap-3 px-4;
+    @apply border border-line rounded-control text-soft;
+  }
+  .field:focus-within {
+    @apply border-mark;
+  }
+  .field__input {
+    @apply min-h-10 w-full min-w-0 bg-transparent text-body text-ink outline-none;
+    @apply placeholder:text-soft;
+  }
+  .select {
+    @apply flex min-h-11 items-center gap-3 border border-line rounded-control pl-4 pr-2;
+    @apply text-note;
+  }
+  .select:focus-within,
+  .select:hover {
+    @apply border-mark;
+  }
+  .select__label {
+    @apply text-soft;
+  }
+  .select__input {
+    @apply min-h-10 bg-ground text-note font-medium text-ink outline-none;
+  }
+
+  /* One choice out of a few. The native radio keeps the keyboard behavior. */
+  .segments {
+    @apply inline-flex border border-line rounded-control;
+  }
+  .segments__item {
+    @apply relative flex min-h-11 min-w-14 items-center justify-center px-3;
+    @apply border-l border-line first:border-l-0;
+    @apply font-mono text-note text-soft;
+    @apply transition-colors duration-100 hover:text-mark;
+  }
+  .segments__item input {
+    @apply absolute inset-0 m-0 size-full appearance-none;
+    cursor: inherit;
+  }
+  .segments__item:has(:checked) {
+    @apply bg-mark text-on-mark;
+  }
+  .segments__item input:focus-visible {
+    @apply outline-2 outline-ink;
+    outline-offset: -4px;
+  }
+
+  .code {
+    @apply relative min-w-0 bg-panel;
+  }
+  .code__copy {
+    @apply absolute top-2 right-2 bg-panel;
+  }
+  .code pre {
+    @apply overflow-x-auto p-gutter pr-16 font-mono text-note;
+    line-height: 1.75;
+    tab-size: 2;
+  }
+  .code code {
+    font-size: inherit;
+  }
+  .tok-key {
+    @apply text-mark;
+  }
+  .tok-str {
+    @apply text-ochre;
+  }
+  .tok-note {
+    @apply text-soft;
+  }
+
+  .table-scroll {
+    @apply min-w-0 overflow-x-auto;
+  }
+  .table {
+    @apply w-full border-collapse text-note;
+    font-variant-numeric: tabular-nums;
+  }
+  .table caption {
+    @apply px-gutter py-4 text-left text-soft;
+    caption-side: bottom;
+  }
+  .table th,
+  .table td {
+    @apply border-b border-line px-4 py-3 text-right font-mono whitespace-nowrap;
+    font-weight: 400;
+  }
+  .table thead th {
+    @apply font-sans text-soft;
+  }
+  .table :is(th, td):first-child {
+    @apply pl-gutter text-left;
+  }
+  .table :is(th, td):last-child {
+    @apply pr-gutter;
+  }
+  .table tbody th {
+    @apply font-sans font-medium text-ink;
+  }
+  .table [data-edge] {
+    @apply border-l border-l-line;
+  }
+  .table [data-empty] {
+    @apply text-soft;
+  }
+}

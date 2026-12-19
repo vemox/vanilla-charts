@@ -1,0 +1,214 @@
+# Guide
+
+## Install
+
+```bash
+npm install @vemox/vanilla-charts
+# or, from JSR
+npx jsr add @vemox/vanilla-charts
+```
+
+Import the stylesheet once. It styles `.cc-*` classes only and leaves the rest of your page alone.
+
+```ts
+import "@vemox/vanilla-charts/style.css";
+```
+
+JSR packages carry no CSS files. There, or without a CSS loader, add it from code:
+
+```ts
+import { injectStyles } from "@vemox/vanilla-charts/styles";
+
+injectStyles();
+```
+
+The package is ESM. `require("@vemox/vanilla-charts")` works in Node 20.19, 22.12, and later.
+
+## First chart
+
+```ts
+import { LineChart } from "@vemox/vanilla-charts";
+
+const chart = new LineChart(document.querySelector("#sales"), {
+  title: "Sales",
+  series: ["Online", "Store"],
+  data: [
+    { label: "Mon", values: [12, 18] },
+    { label: "Tue", values: [14, 11] },
+    { label: "Wed", values: [19, 16] },
+  ],
+});
+```
+
+Every chart has the same constructor: an element and an options object. The chart fills the width of the element. Its plot is 270px tall. Set another height with `.cc-plot { height: … }`.
+
+A chart without rows shows “No data”. `sample: true` fills it with made-up rows, which is useful for a gallery or a first look.
+
+## Data
+
+Rows are plain objects. [Charts and their rows](charts.md) shows one row for each of the 128 charts.
+
+```ts
+chart.setData(rows); // replaces the rows
+chart.setData(rows, { copy: true }); // keeps a copy instead of your array
+chart.clear();
+```
+
+- The chart keeps your array and never changes your row objects. `appendData` pushes into that array.
+- An edit in place shows after `chart.update()`. Above 5,000 rows, call `chart.bumpData()` first.
+- A missing value, `null`, `NaN`, or an infinity is skipped. `setData` throws if a row is not an object.
+- Numbers must be numbers. Some databases return decimals as strings: convert `"12.5"` with `Number()` first.
+- Dates are shown in UTC, like the ISO string `2026-01-31`. A `Date` made from local parts can land on the day before. Use `Date.UTC(…)` or an ISO string.
+- Axes pick round numbers around the values. `yDomain` and `xDomain` fix the ends.
+
+## Options
+
+| Option | Default | Effect |
+|---|---|---|
+| `data` | none | Rows to draw right away |
+| `title` | name of the chart | Heading and accessible name |
+| `description` | none | What the chart shows, in a sentence. Screen readers read it after the title |
+| `header` | `true` | Show the title row |
+| `series` | “Series 1”, … | Names for the entries of `values`, or for the two measures of a paired chart |
+| `categories` | order of appearance | Order and names of categories, axes, or periods |
+| `columns` | order of appearance | The same for heatmap and matrix columns |
+| `xDomain`, `yDomain` | from the rows | Fixed `[low, high]` of an axis |
+| `max` | `100` | Full scale of gauges, rings, and progress bars |
+| `format` | short numbers | `(value) => string` for axes, labels, and tooltips |
+| `tooltip` | built in | `(row, index) => ({ title, rows })`. Leave a field out to keep the built-in text |
+| `caption` | depends on the chart | Short text inside a gauge, donut, or stat card |
+| `theme` | `"dark"` | `"dark"`, `"light"`, or an object with theme colors |
+| `padding` | `{ top: 28, right: 18, bottom: 36, left: 48 }` | Space around the plot |
+| `showStats` | `false` | Row count, average, and maximum below the plot |
+| `fontFamily`, `fontSize` | page font stack, `11` | Canvas text |
+| `maxDpr` | `3` | Upper limit for the canvas resolution |
+| `sample` | `false` | Made-up rows |
+| `onError` | console | Called when this chart fails to draw |
+
+A few charts have options of their own. They are listed with [their rows](charts.md).
+
+```ts
+new GradientBarChart(element, {
+  data: rows,
+  yDomain: [0, 500],
+  format: (value) => `${value} €`,
+  tooltip: (row) => ({ title: `Week ${row.label}` }),
+});
+```
+
+## Live data
+
+`appendData` queues rows. The charts share one animation frame, so any number of calls between two frames costs one draw.
+
+```ts
+chart.appendData(row);
+
+chart.appendData(rows, {
+  mode: "rolling",
+  maxPoints: 100_000, // the oldest rows leave
+  overflowPolicy: "drop-oldest", // or "queue", "reject"
+});
+```
+
+A hidden page does not draw. Rows wait in the queue, up to `maxPendingPoints` (200,000), and the call returns how many were accepted and dropped. `chart.flushPending()` applies the queue at once.
+
+`transition: { enabled: true }` lets the value axis of line and area charts glide to a new range.
+
+## Large series
+
+Line and area charts reduce a long series to the lowest and highest row per pixel column, so a one-row spike stays visible. Scatter charts above 2,000 rows draw one mark per screen cell, and the tooltip says how many rows share it. Hover always finds a real row.
+
+The other charts draw every row. They are meant for what a person can read: hundreds of marks, not a hundred thousand.
+
+## Import one chart
+
+```ts
+import { SankeyChart } from "@vemox/vanilla-charts/charts/sankey-chart";
+```
+
+A bundler that removes unused code gets the same result from `import { SankeyChart } from "@vemox/vanilla-charts"`. The registry (`CHART_REGISTRY`) refers to all charts, so importing it brings all of them in.
+
+## Themes
+
+`theme: "dark"` and `theme: "light"` are built in. `chart.setTheme("light")` switches a live chart. An object replaces single colors:
+
+```ts
+chart.setTheme({ name: "dark", bg: "#10131a", accent: "#ffb454" });
+```
+
+CSS variables do the same without code, and follow your page. See [CSS variables](css-variables.md).
+
+```css
+.dashboard {
+  --charts-background: var(--surface);
+  --charts-foreground: var(--text);
+  --charts-series-1: oklch(0.72 0.14 185);
+  --charts-line-width: 3px;
+}
+```
+
+## Lifecycle
+
+| Call | What it does |
+|---|---|
+| `update()` | Draws on the next frame |
+| `resize()` | Measures the element again. A `ResizeObserver` calls it for you |
+| `setTheme(theme)` | Swaps the colors |
+| `restyle()` | Reads the CSS variables again. A changed `class` or `data-theme` on any parent, and a new color scheme, do this for you |
+| `destroy()` | Removes the listeners and the elements, and lets go of your rows |
+
+Call `destroy()` when the element leaves the page. A chart outside the viewport is not drawn until it scrolls in or the page is printed.
+
+`Engine` is the shared loop. `Engine.onError = (error, chart, phase) => …` receives errors from all charts. One failing chart does not stop the others. `Engine.streaming = true` adds made-up rows to `sample` charts.
+
+## Server rendering
+
+Importing the package does not touch the DOM, so it is safe in Node. A chart needs a real element: create it in the browser.
+
+## Price charts
+
+Candles, OHLC, and Heikin-Ashi take `{ o, h, l, c }`. Renko, Kagi, and point and figure take one `price` per row and drop time.
+
+```ts
+new KagiChart(element, { data: prices, reversal: 2 });
+new PointFigureChart(element, { data: prices, boxSize: 1, reversal: 3 });
+new VolumeProfileChart(element, { data: bars, bins: 32, valueArea: 0.7 });
+```
+
+The transforms are exported as functions: `heikinAshi`, `renkoBricks`, `kagiLines`, `pointAndFigure`, `volumeProfile`.
+
+## Accessibility
+
+- The canvas is focusable and has the title as its name, with `description` after it. Arrow keys, Home, and End step through the marks and announce each one. Escape closes the tooltip.
+- On a touch screen a tap opens the tooltip. It stays until the next tap or scroll.
+- The tooltip and the legend are HTML text. Values are never parsed as HTML.
+- Under `prefers-reduced-motion`, transitions and sample streams are off.
+- A canvas has no structure for a screen reader. If the numbers matter, put a table with the same rows next to the chart.
+
+## Your own chart
+
+Extend `ChartBase`. `rows()` returns the rows with a color slot and a label filled in.
+
+```ts
+import { ChartBase, type ChartOptions, type Shaped } from "@vemox/vanilla-charts";
+
+export class DotsChart extends ChartBase<Shaped> {
+  constructor(element: HTMLElement, options?: ChartOptions) {
+    super(element, "Dots", "dots", options);
+    this.start();
+  }
+
+  override render(): void {
+    const { ctx, w, h } = this;
+    ctx.clearRect(0, 0, w, h);
+    const rows = this.rows();
+    const axis = this.yScale();
+    rows.forEach((row, i) => {
+      ctx.beginPath();
+      ctx.arc(((i + 0.5) / rows.length) * w, h - axis.at(row.y) * h, 4, 0, Math.PI * 2);
+      ctx.fillStyle = this.tone(row).a;
+      ctx.fill();
+    });
+  }
+}
+```

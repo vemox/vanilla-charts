@@ -1,0 +1,51 @@
+{
+  "machine": "headless Chromium 158 on a 2-core cloud machine without a GPU",
+  "date": "19 December 2026",
+  "results": {
+    "Line-10000": {
+      "first": 0.7,
+      "redraw": 0.14,
+      "hover": 0.01
+    },
+    "Line-100000": {
+      "first": 5.3,
+      "redraw": 0.19,
+      "hover": 0
+    },
+    "Line-1000000": {
+      "first": 29.4,
+      "redraw": 0.19,
+      "hover": 0.01
+    },
+    "Area-10000": {
+      "first": 1,
+      "redraw": 0.35,
+      "hover": 0
+    },
+    "Area-100000": {
+      "first": 5,
+      "redraw": 0.24,
+      "hover": 0
+    },
+    "Area-1000000": {
+      "first": 23.2,
+      "redraw": 0.27,
+      "hover": 0
+    },
+    "Scatter-10000": {
+      "first": 3.8,
+      "redraw": 2.84,
+      "hover": 0
+    },
+    "Scatter-100000": {
+      "first": 11.2,
+      "redraw": 4.38,
+      "hover": 0.06
+    },
+    "Scatter-1000000": {
+      "first": 102,
+      "redraw": 5.37,
+      "hover": 0.83
+    }
+  }
+}

@@ -1,0 +1,246 @@
+/** A numeric canvas point in CSS pixels. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Padding {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+/**
+ * Open row stored by a chart. Charts keep the caller's array (they do not
+ * clone it unless `setData(..., { copy: true })` is used) and read the fields
+ * their geometry needs. Values are JSON-like so untrusted tooltips can be
+ * rendered as text.
+ */
+export type ChartValue =
+  number | string | boolean | null | ChartValue[] | { readonly [key: string]: ChartValue };
+
+export interface ChartDatum {
+  [key: string]: ChartValue | undefined;
+}
+
+export interface TooltipRow {
+  /** Rendered as text, never as HTML. */
+  label: string | number;
+  color?: string;
+}
+
+export interface LegendItem {
+  label: string;
+  /** CSS color. Ignored unless it passes the library color allowlist. */
+  color?: string;
+}
+
+export type ThemeName = "dark" | "light";
+
+export interface Theme {
+  name: ThemeName;
+  bg: string;
+  fg: string;
+  muted: string;
+  faint: string;
+  grid: string;
+  gridStrong: string;
+  hairline: string;
+  good: string;
+  bad: string;
+  accent: string;
+  marker: string;
+  fontFamily: string;
+  fontSize: number;
+  /** Optional. Canvas text uses 400 when omitted. */
+  fontWeight?: number;
+  /** Unfilled part of a ring, bar, or cell grid. Defaults to 8% of `fg`. */
+  track?: string;
+  /** Wash painted over a hovered mark or row. Defaults to 14% of `fg`. */
+  highlight?: string;
+  /** Three stops for multi-hue heatmaps, low to high. */
+  heat?: readonly [string, string, string];
+}
+
+/** What `options.tooltip` may replace. A field left out keeps the chart's own text. */
+export interface TooltipContent {
+  title?: string;
+  rows?: TooltipRow[];
+}
+
+export interface ChartOptions {
+  /** Rows to draw right away. The same as calling `setData` after construction. */
+  data?: readonly object[];
+  /**
+   * Fill the chart with made-up rows, for a gallery or a demo. `Engine.streaming`
+   * adds rows to such a chart. Off by default: a chart without data says so.
+   */
+  sample?: boolean;
+  /** Names for the entries of `values`, or for the two measures of a paired chart. */
+  series?: readonly string[];
+  /** Order and names of the categories, axes, or periods. Others follow as they appear. */
+  categories?: readonly string[];
+  /** Order and names of heatmap and matrix columns. */
+  columns?: readonly string[];
+  /** Fixed ends of a numeric x axis. Read from the rows when omitted. */
+  xDomain?: readonly [number, number];
+  /** Fixed ends of the value axis. Read from the rows when omitted. */
+  yDomain?: readonly [number, number];
+  /** Full scale of a gauge, ring, or progress bar. Default 100. */
+  max?: number;
+  /** Text for values on axes, in labels, and in tooltips. */
+  format?: (value: number) => string;
+  /** Replace the tooltip title or rows. Gets the row as you passed it. */
+  tooltip?: (row: ChartDatum, index: number) => TooltipContent;
+  /** Short text inside charts that have room for one, such as a gauge. */
+  caption?: string;
+  /** Card heading. Defaults to the chart's built-in title. */
+  title?: string;
+  /** What the chart shows, in a sentence. Read by screen readers after the title. */
+  description?: string;
+  /** Stable type key (not a DOM id). Multiple instances may share a key. */
+  key?: string;
+  /** Let `Engine.streaming` add sample rows. Has no effect without `sample`. */
+  streamable?: boolean;
+  clearable?: boolean;
+  /** Title row above the plot. Default true. The title stays the accessible name without it. */
+  header?: boolean;
+  /** Count, average, and maximum below the plot. Default false. */
+  showStats?: boolean;
+  /** Rows kept by `appendData` in rolling mode when `maxPoints` is omitted. Default 40. */
+  maxPts?: number;
+  mini?: boolean;
+  theme?: ThemeName | Partial<Theme>;
+  padding?: Partial<Padding>;
+  /** Caps `devicePixelRatio` when sizing the backing store. Default 3. */
+  maxDpr?: number;
+  fontFamily?: string;
+  fontSize?: number;
+  /** Called instead of the engine reporter for this instance. */
+  onError?: (error: unknown, phase: ChartPhase) => void;
+}
+
+export type ChartPhase = "render" | "stream" | "tick" | "resize" | "interaction" | "frame";
+
+export type ErrorReporter = (error: unknown, chart: unknown, phase: ChartPhase) => void;
+
+export interface LegendSpec {
+  names: readonly string[];
+  colorIdx?: readonly number[];
+}
+
+export interface OhlcBar {
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+}
+
+export interface GraphNode {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  group: number;
+}
+
+export type GraphEdge = [number, number];
+
+/** Constructor signature shared by every chart class. */
+/** Structural handle shared by every chart instance. */
+export interface ChartHandle {
+  destroy(): void;
+  resize(): void;
+  update(): void;
+  clear(): void;
+  setTheme(theme: ChartOptions["theme"]): void;
+  readonly alive: boolean;
+  readonly key: string;
+  readonly title: string;
+  readonly streamable: boolean;
+  readonly clearable: boolean;
+}
+
+export interface ChartConstructor {
+  new (container: HTMLElement, options?: ChartOptions): ChartHandle;
+}
+
+export interface RegistryEntry {
+  key: string;
+  title: string;
+  file: string;
+  className: string;
+  category: string;
+  Ctor: ChartConstructor;
+  /** Alternate names. Included in catalogue search. */
+  aliases?: readonly string[];
+  /** Use-case words. Included in catalogue search. */
+  tags?: readonly string[];
+  /** One sentence. Included in catalogue search. */
+  summary?: string;
+}
+
+export type AppendMode = "append" | "rolling";
+
+export type OverflowPolicy = "queue" | "drop-oldest" | "reject";
+
+/**
+ * Options for `chart.appendData`. Incoming rows are queued and applied on the
+ * next frame (or `flushPending`) so a burst does not render once per point.
+ *
+ * `mode: "append"` keeps every row unless `maxPoints` is set.
+ * `mode: "rolling"` keeps at most `maxPoints` (or the chart's `maxPts` when
+ * `maxPoints` is omitted) and evicts the oldest with one splice, not per point.
+ * The default `maxPts` demo cap is not applied unless you opt into rolling
+ * or pass `maxPoints`.
+ *
+ * `followLatest` is stored for callers. The renderer draws the retained
+ * array (the rolling window already drops history). There is no separate
+ * pan/unfollow viewport in this version.
+ *
+ * `transition.enabled` eases the y-domain on line and area charts. It does
+ * not invent samples. Reduced motion disables it.
+ */
+export interface AppendOptions {
+  mode?: AppendMode;
+  followLatest?: boolean;
+  maxPoints?: number;
+  transition?: {
+    enabled?: boolean;
+    durationMs?: number;
+    easing?: "linear" | "easeOut" | "none";
+  };
+  maxPendingPoints?: number;
+  overflowPolicy?: OverflowPolicy;
+}
+
+export interface AppendResult {
+  accepted: number;
+  dropped: number;
+}
+
+/**
+ * Geometric hover result. `sourceIndex` is a raw row in `chart.data`.
+ * Decimated or binned marks set `aggregated` and either `sourceRange`
+ * (index bucket on a line) or `aggregateCount` (points in a screen cell).
+ */
+export interface HitResult<TDatum = unknown> {
+  datum: TDatum;
+  sourceIndex?: number;
+  sourceRange?: readonly [number, number];
+  seriesIndex?: number;
+  markType?: string;
+  distancePx: number;
+  anchorX: number;
+  anchorY: number;
+  aggregated?: boolean;
+  aggregateCount?: number;
+}

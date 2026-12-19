@@ -1,0 +1,44 @@
+@theme {
+  --color-*: initial;
+  --color-ground: #0e1517;
+  --color-panel: #141d20;
+  --color-line: #273438;
+  --color-ink: #eaf1ef;
+  --color-soft: #9aabad;
+  --color-mark: #2fbfb3;
+  --color-on-mark: #04211f;
+  --color-ochre: #d9b06a;
+  --color-fail: #fb7185;
+
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.5;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-lead: clamp(1.0625rem, 0.95rem + 0.5vw, 1.3125rem);
+  --text-lead--line-height: 1.5;
+  --text-title: clamp(2rem, 1.3rem + 2.6vw, 3.75rem);
+  --text-title--line-height: 0.98;
+  --text-display: clamp(3.25rem, 10.6vw, 11rem);
+  --text-display--line-height: 0.86;
+
+  --radius-control: 3px;
+  --spacing-gutter: clamp(1rem, 3.2vw, 3rem);
+  --spacing-section: clamp(4rem, 9vw, 8rem);
+  --spacing-bar: 3.5rem;
+}
+
+/* The ground is a cool white, so the chart colors stay the only warm thing on the page. */
+[data-theme="light"] {
+  --color-ground: #fafbfa;
+  --color-panel: #f1f4f3;
+  --color-line: #d3dbd8;
+  --color-ink: #101a1b;
+  --color-soft: #52625f;
+  --color-mark: #0b7068;
+  --color-on-mark: #f3fffd;
+  --color-ochre: #8a5f14;
+  --color-fail: #b4303c;
+}

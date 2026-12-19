@@ -1,0 +1,266 @@
+/* Vanilla Charts — namespaced. Does not style html, body, or foreign elements. */
+
+.cc-chart {
+  --cc-fg: #e7eef2;
+  --cc-muted: #8b9bab;
+  --cc-faint: #667480;
+  --cc-accent: #22d3ee;
+  --cc-bg: #121a22;
+  --cc-line: rgba(255, 255, 255, 0.08);
+  --cc-card: #172029;
+  --cc-card-2: #121a22;
+  --cc-radius: 14px;
+  color: var(--charts-foreground, var(--cc-fg));
+  background: var(--charts-background, linear-gradient(180deg, var(--cc-card), var(--cc-card-2)));
+  border: var(--charts-border-width, 1px) solid var(--charts-border-color, var(--cc-line));
+  border-radius: var(--charts-border-radius, var(--cc-radius));
+  font-family: var(--charts-font-family, "Instrument Sans", "IBM Plex Sans", Inter, sans-serif);
+  font-weight: var(--charts-font-weight, 400);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cc-chart[data-theme="light"] {
+  --cc-fg: #1c242c;
+  --cc-muted: #5c6b76;
+  --cc-faint: #7d8b96;
+  --cc-accent: #0f766e;
+  --cc-bg: #f4f1ea;
+  --cc-line: rgba(16, 20, 24, 0.1);
+  --cc-card: #fffdf8;
+  --cc-card-2: #f4f1ea;
+}
+
+.cc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--charts-border-color, var(--cc-line));
+}
+
+.cc-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--charts-foreground, var(--cc-fg));
+}
+
+.cc-status {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--cc-accent);
+  background: color-mix(in srgb, var(--cc-accent) 14%, transparent);
+  white-space: nowrap;
+}
+
+.cc-status:empty {
+  display: none;
+}
+
+.cc-status.cc-live::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cc-status.cc-live::before {
+    animation: cc-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+/* The plot is 100% wide with padding. Without a page reset it overflowed the card by 16px. */
+.cc-chart,
+.cc-chart *,
+.cc-tooltip,
+.cc-tooltip * {
+  box-sizing: border-box;
+}
+
+@keyframes cc-pulse {
+  50% { opacity: 0.35; }
+}
+
+.cc-plot {
+  position: relative;
+  width: 100%;
+  height: 270px;
+  padding: 6px 8px 0;
+  min-height: 0;
+}
+
+.cc-plot.cc-plot-mini,
+.cc-chart.cc-mini .cc-plot {
+  height: 132px;
+}
+
+.cc-chart.cc-mini .cc-legend {
+  display: none;
+}
+
+.cc-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  background: transparent;
+}
+
+/* For screen readers only. Arrow keys put the text of the current mark here. */
+.cc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cc-canvas:focus {
+  outline: none;
+}
+
+.cc-canvas:focus-visible {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: -2px;
+}
+
+.cc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 4px 12px 10px;
+  min-height: 0;
+}
+
+.cc-legend:empty {
+  display: none;
+}
+
+.cc-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--cc-muted);
+}
+
+.cc-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: var(--cc-accent);
+}
+
+.cc-stats {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  border-top: 1px solid var(--charts-border-color, var(--cc-line));
+}
+
+.cc-stat {
+  text-align: center;
+  min-width: 0;
+}
+
+.cc-stat-num {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.95rem;
+  font-weight: 560;
+  color: var(--cc-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-stat-label {
+  margin-top: 2px;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cc-faint);
+}
+
+.cc-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  z-index: 80;
+  pointer-events: none;
+  min-width: 110px;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: var(--charts-tooltip-padding, 8px 10px);
+  border-radius: var(--charts-tooltip-radius, 10px);
+  border: 1px solid var(--charts-tooltip-border-color, color-mix(in srgb, var(--cc-accent, #22d3ee) 35%, transparent));
+  background: var(--charts-tooltip-background, rgba(12, 16, 20, 0.96));
+  color: var(--charts-tooltip-color, #e7eef2);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(4px);
+  font-family: var(--charts-font-family, "Instrument Sans", "IBM Plex Sans", sans-serif);
+  font-size: var(--charts-font-size, 0.78rem);
+}
+
+.cc-tooltip.cc-show {
+  opacity: 1;
+  transform: none;
+}
+
+.cc-tooltip[data-theme="light"] {
+  background: rgba(255, 253, 248, 0.98);
+  color: #1c242c;
+  border-color: rgba(15, 118, 110, 0.35);
+  box-shadow: 0 10px 24px rgba(16, 20, 24, 0.12);
+}
+
+.cc-tooltip[data-theme="light"] .cc-tt-title {
+  color: #0f766e;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cc-tooltip {
+    transition: opacity 140ms ease, transform 140ms ease;
+  }
+}
+
+.cc-tt-title {
+  font-weight: 650;
+  color: #7ee7f0;
+  margin-bottom: 4px;
+}
+
+.cc-tt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+.cc-tt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .cc-plot { height: 230px; }
+  .cc-head h3 { font-size: 0.86rem; }
+}
