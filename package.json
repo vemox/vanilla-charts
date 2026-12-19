@@ -1,0 +1,72 @@
+{
+  "name": "@vemox/vanilla-charts",
+  "version": "0.1.0",
+  "description": "128 canvas charts for plain TypeScript and JavaScript. One render loop, CSS variables for theming, no runtime dependencies.",
+  "keywords": [
+    "charts",
+    "chart",
+    "canvas",
+    "graph",
+    "data-visualization",
+    "dashboard",
+    "typescript",
+    "vanilla-js",
+    "no-dependencies",
+    "line-chart",
+    "candlestick",
+    "sankey",
+    "heatmap",
+    "sparkline"
+  ],
+  "homepage": "https://vemox.github.io/vanilla-charts/",
+  "bugs": "https://github.com/vemox/vanilla-charts/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vemox/vanilla-charts.git"
+  },
+  "license": "Apache-2.0",
+  "author": "vemox",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./charts/*": {
+      "types": "./dist/charts/*.d.ts",
+      "default": "./dist/charts/*.js"
+    },
+    "./styles": {
+      "types": "./dist/styles.d.ts",
+      "default": "./dist/styles.js"
+    },
+    "./style.css": {
+      "types": "./dist/style.css.d.ts",
+      "default": "./dist/style.css"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "tsc --noEmit && node --test \"test/*.test.*\"",
+    "docs": "node scripts/charts-doc.mjs",
+    "site": "vite --config site/vite.config.ts",
+    "site:build": "tsc -p site/tsconfig.json && node site/build.mjs",
+    "site:preview": "vite preview --config site/vite.config.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.8",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
+  }
+}

@@ -1,2 +1,180 @@
+<div align="center">
+
 # vanilla-charts
-A powerful, lightweight charting library built with vanilla JavaScript and CSS. Featuring beautiful, customizable, and high-performance visualizations — no frameworks, no unnecessary dependencies, just pure flexibility and performance.
+
+**128 canvas charts for plain TypeScript and JavaScript.**<br>
+No framework, no dependencies, and every color comes from your CSS.
+
+[![npm](https://img.shields.io/npm/v/%40vemox%2Fvanilla-charts?color=2bbbad&label=npm)](https://www.npmjs.com/package/@vemox/vanilla-charts)
+[![JSR](https://img.shields.io/jsr/v/%40vemox/vanilla-charts?color=2bbbad&label=jsr)](https://jsr.io/@vemox/vanilla-charts)
+[![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-2bbbad)](LICENSE)
+
+[Live demo](https://vemox.github.io/vanilla-charts/) · [Guide](docs/guide.md) · [All charts](docs/charts.md) · [CSS variables](docs/css-variables.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/gallery-dark.webp">
+  <img src="docs/media/gallery-light.webp" width="900" alt="Twelve charts: line, grouped bar, node graph, candles, Sankey, heatmap, treemap, violin, sunburst, gauge, ridgeline, and calendar heatmap">
+</picture>
+
+</div>
+
+## Install
+
+```bash
+npm install @vemox/vanilla-charts      # npm
+npx jsr add @vemox/vanilla-charts      # JSR
+deno add jsr:@vemox/vanilla-charts     # Deno
+```
+
+Add the styles once. From npm:
+
+```ts
+import "@vemox/vanilla-charts/style.css";
+```
+
+From JSR, or without a CSS loader:
+
+```ts
+import { injectStyles } from "@vemox/vanilla-charts/styles";
+
+injectStyles();
+```
+
+<details>
+<summary>Without a build step</summary>
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.0/dist/style.css">
+<div id="sales"></div>
+<script type="module">
+  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.0/+esm";
+
+  new DonutChart(document.querySelector("#sales"), {
+    data: [
+      { label: "Online", value: 62 },
+      { label: "Store", value: 38 },
+    ],
+  });
+</script>
+```
+
+</details>
+
+## Use
+
+```ts
+import { LineChart } from "@vemox/vanilla-charts";
+
+const chart = new LineChart(document.querySelector("#sales"), {
+  title: "Sales",
+  series: ["Online", "Store"],
+  data: [
+    { label: "Mon", values: [12, 18] },
+    { label: "Tue", values: [14, 11] },
+    { label: "Wed", values: [19, 16] },
+  ],
+});
+
+chart.setData(rows); // new rows
+chart.destroy(); // when the element leaves the page
+```
+
+All 128 charts work this way: an element, an options object, and an array of plain rows. [Charts and their rows](docs/charts.md) shows the data for each one.
+
+## API
+
+### Options
+
+`new LineChart(element, options)`. Every option can be left out.
+
+| Option | Default | Effect |
+|---|---|---|
+| `data` | none | Rows to draw |
+| `title` | name of the chart | Heading and accessible name |
+| `description` | none | One sentence for screen readers |
+| `header` | `true` | Show the title row |
+| `series` | “Series 1”, … | Names for the entries of `values` |
+| `categories`, `columns` | order of appearance | Order and names of categories and matrix columns |
+| `xDomain`, `yDomain` | from the rows | Fixed `[low, high]` of an axis |
+| `max` | `100` | Full scale of gauges, rings, and progress bars |
+| `format` | short numbers | `(value) => string` for axes, labels, and tooltips |
+| `tooltip` | built in | `(row, index) => ({ title, rows })` |
+| `caption` | depends on the chart | Short text inside a gauge, donut, or stat card |
+| `theme` | `"dark"` | `"dark"`, `"light"`, or an object with colors |
+| `padding` | per chart | Space around the plot: `{ top, right, bottom, left }` |
+| `showStats` | `false` | Row count, average, and maximum below the plot |
+| `fontFamily`, `fontSize` | page font stack, `11` | Canvas text |
+| `sample` | `false` | Fill the chart with made-up rows |
+| `onError` | console | `(error, phase) => void`, called when this chart fails |
+
+### Methods
+
+| Method | Effect |
+|---|---|
+| `setData(rows)` | Replace the rows |
+| `appendData(rows, options?)` | Add one row or many, for live data |
+| `clear()` | Remove all rows |
+| `setTheme(theme)` | Switch the colors |
+| `update()` | Draw again after you edited a row in place |
+| `resize()` | Measure the element again. Happens by itself when its size changes |
+| `restyle()` | Read the CSS variables again. Happens by itself when a class changes |
+| `destroy()` | Remove the chart and its listeners |
+
+### Live data
+
+```ts
+socket.onmessage = (event) => {
+  // Drawn once per frame, however many messages arrive.
+  chart.appendData(JSON.parse(event.data), { mode: "rolling", maxPoints: 100_000 });
+};
+```
+
+### Other exports
+
+| Export | What it is |
+|---|---|
+| `Engine.onError` | Set it to receive the errors of all charts |
+| `CHART_REGISTRY` | Every chart with its key, title, and class. Importing it brings in all charts |
+| `ChartBase` | Base class for [your own chart](docs/guide.md#your-own-chart) |
+| `heikinAshi`, `renkoBricks`, `kagiLines`, `pointAndFigure`, `volumeProfile` | Price transforms as functions |
+
+## Colors
+
+Set `--charts-*` variables on any element. They apply to every chart inside it.
+
+```css
+.dashboard {
+  --charts-background: #0c2530;
+  --charts-foreground: #e9f2f2;
+  --charts-series-1: #f6b352;
+  --charts-series-2: oklch(0.78 0.09 210);
+  --charts-line-width: 3px;
+}
+```
+
+<img src="docs/media/themes.webp" width="900" alt="The same line chart in three color themes">
+
+The [reference](docs/css-variables.md) lists every variable, and the [demo](https://vemox.github.io/vanilla-charts/#theming) has an editor that writes this CSS for you.
+
+## All charts
+
+| Family | |
+|---|---|
+| **Time series**<br>24 charts | Area · Multi-Series Line · Smooth Trend Lines · Layered Area · Candlestick · Stacked Area · Stream Graph · Step Line · Spiral Plot · Small Multiples · OHLC · Horizon · Control · Cycle Plot · Dual-Axis Line · 100% Stacked Area · Cohort Retention · Price / Volume · Range Area · Step Area · Heikin-Ashi · Renko · Kagi · Point and Figure |
+| **Comparison**<br>25 charts | Grouped Bar · Gradient Bar · Stacked Bar · Horizontal Bar · Lollipop · Bullet · Dot Plot · Dumbbell · Waterfall · Slope · Range Plot · Population Pyramid · Funnel · Marimekko · Diverging Bar · Pyramid · Bump · Bump Area · Gantt · Barcode · Pareto · Timeline · 100% Stacked Bar · Likert Scale · Tornado |
+| **Composition**<br>10 charts | Donut · Distribution Rose · Pie · Waffle · Treemap · Sunburst · Semicircle Donut · Pictogram · Circular Treemap · Icicle |
+| **Radial**<br>6 charts | Radial Gauge · Radial Bar · Radar · Radial Histogram · Polar Stacked Bar · Polar Line |
+| **Distribution**<br>31 charts | Bubble · Heatmap · Quadrant · Parallel Coordinates · Scatter Plot · Connected Scatter · Histogram · Box Plot · Strip Plot · Ridgeline Plot · Violin Plot · Density Plot · Beeswarm · Calendar Heatmap · Matrix · Categorical Scatter · Hexagonal Binning · Contour Plot · Jitter Plot · 1D Heatmap · Regression Plot · Scatter Matrix · Ternary Plot · CDF Plot · Box + Strip Combo · Histogram + Normal Fit · Bubble Timeline · 2D Histogram · Error Bar · Correlogram · Volume Profile |
+| **Widgets**<br>22 charts | KPI Summary · Sparkline · Spark Bar · Win / Loss · Progress Ring · Progress Bars · Stat Card · Icon · Word Cloud · Table · Icon Array · Spark Bullet · Spark Donut · Spark Candles · Spark Heat Strip · Spark Range · Spark Combo · Sparkline Table · KPI Grid · Status List · Comparison Bars · Multi-Ring Progress |
+| **Flow**<br>10 charts | Node Graph · Arc Diagram · Sankey Diagram · Circle Packing · Chord Diagram · Venn Diagram · Tree Diagram · Dendrogram · Euler Diagram · Alluvial Diagram |
+
+## Good to know
+
+- **Browsers.** Checked in Chromium and in WebKit, the engine of Safari. Not yet tested in Firefox.
+- **Accessibility.** Arrow keys step through the marks and announce each one. If the numbers matter, put a table with the same rows next to the chart.
+- **Server rendering.** Importing the package is safe in Node. Create the charts in the browser.
+- **Size.** 17 kB gzipped with one line chart, 105 kB with all 128.
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 vemox.

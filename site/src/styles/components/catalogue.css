@@ -1,0 +1,102 @@
+@layer components {
+  .catalogue {
+    @apply mt-section;
+    scroll-margin-top: 2rem;
+  }
+  .catalogue__head {
+    @apply flex flex-wrap items-end justify-between gap-4 px-gutter pb-8;
+  }
+  .catalogue__status {
+    @apply font-mono text-note text-soft;
+  }
+  .catalogue__tools {
+    @apply grid grid-cols-2 gap-2 border-y border-line bg-ground px-gutter py-2;
+    @apply sm:flex;
+  }
+  .catalogue__tools .field {
+    @apply col-span-2 flex-1;
+  }
+  .catalogue__tools .select {
+    @apply max-sm:col-span-2;
+  }
+  .catalogue__tools .select__input {
+    @apply max-sm:flex-1;
+  }
+  @media (width >= 64rem) and (height >= 40rem) {
+    .catalogue__tools {
+      @apply sticky z-10;
+      top: calc(var(--spacing-bar) + 1px);
+    }
+  }
+  .catalogue__body {
+    @apply lg:grid lg:grid-cols-[14rem_minmax(0,1fr)];
+  }
+
+  .families {
+    @apply flex overflow-x-auto border-b border-line px-gutter;
+    @apply lg:sticky lg:block lg:self-start lg:border-b-0 lg:px-0 lg:py-4;
+    top: calc(var(--spacing-bar) + 5rem);
+    scrollbar-width: none;
+  }
+  .families__item {
+    @apply flex min-h-11 shrink-0 items-center gap-3 pr-5 text-left text-note text-soft;
+    @apply transition-colors duration-100 hover:text-mark;
+    @apply aria-pressed:font-semibold aria-pressed:text-ink;
+    @apply lg:w-full lg:justify-between lg:pr-6 lg:pl-gutter;
+  }
+  .families__item:focus-visible {
+    outline-offset: -4px;
+  }
+  .families__count {
+    @apply font-mono font-normal text-soft;
+  }
+
+  /* A proof sheet: cells share their rules, nothing floats. */
+  .catalogue__grid {
+    @apply min-w-0 overflow-hidden border-line lg:border-l;
+  }
+  .cells {
+    @apply grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    margin-right: -1px;
+  }
+  .cells__name {
+    @apply px-4 pt-10 pb-4 text-lead font-semibold;
+    @apply border-b border-line;
+  }
+  .catalogue__grid > .cells__name:first-child {
+    @apply pt-6;
+  }
+  .cell {
+    @apply grid min-w-0 border-r border-b border-line;
+    grid-template-rows: auto 13rem auto;
+  }
+  .cell__open {
+    @apply flex min-h-11 items-center justify-between gap-3 px-4 pt-2 text-left font-medium;
+    @apply transition-colors duration-100 hover:text-mark;
+  }
+  .cell__open:focus-visible {
+    outline-offset: -4px;
+  }
+  .cell__open app-icon {
+    @apply text-soft;
+  }
+  .cell__open:hover app-icon {
+    @apply text-mark;
+  }
+  .cell__plot {
+    @apply overflow-hidden px-2;
+  }
+  .cell__plot .cc-plot {
+    @apply h-52;
+  }
+  .cell__plot .cc-canvas {
+    cursor: pointer;
+  }
+  .cell__note {
+    @apply px-4 pt-2 pb-4 text-note text-soft;
+  }
+  .empty {
+    @apply grid justify-items-start gap-4 px-gutter py-16 text-soft;
+  }
+}

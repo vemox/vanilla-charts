@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), "../src/charts");
+const files = readdirSync(dir).filter((name) => name.endsWith(".ts"));
+
+/** Offending lines as `file:line  text`. */
+function scan(pattern) {
+  const hits = [];
+  for (const name of files) {
+    readFileSync(join(dir, name), "utf8")
+      .split("\n")
+      .forEach((line, i) => {
+        if (pattern.test(line)) hits.push(`${name}:${i + 1}  ${line.trim().slice(0, 120)}`);
+      });
+  }
+  return hits;
+}
+
+describe("charts paint from the theme", () => {
+  it("reads every chart file", () => {
+    assert.ok(files.length >= 128, `only ${files.length} files`);
+  });
+  it("has no literal color", () => {
+    assert.deepEqual(scan(/["'`:]#[0-9a-fA-F]{3,8}\b|rgba?\(\s*[0-9]|["'`]rgba?\(|hsla?\(/), []);
+  });
+  it("has no hard-coded canvas font", () => {
+    assert.deepEqual(scan(/\d+px\s+(?:"|'|Inter|[A-Z][a-z]+,)|sans-serif/), []);
+  });
+});

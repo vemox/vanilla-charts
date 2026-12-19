@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>vanilla-charts docs</title>
+    <meta name="description" content="Guide, CSS variables, and chart types for vanilla-charts." />
+    <meta name="theme-color" content="#0e1517" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/styles/app.css" />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#article">Skip to the text</a>
+    <header class="bar">
+      <a class="bar__mark" href="./index.html">vanilla-charts <span class="bar__version" data-version></span></a>
+      <nav class="bar__nav" aria-label="Site">
+        <a class="bar__link" href="./index.html#charts">Charts</a>
+        <a class="bar__link" href="./index.html#theming">Theming</a>
+        <a class="bar__link" href="./index.html#speed">Speed</a>
+        <a class="bar__link" href="./index.html#use">Use</a>
+        <a class="bar__link" href="./docs.html" aria-current="page">Docs</a>
+      </nav>
+      <div class="bar__tools">
+        <button class="btn" data-shape="icon" type="button" data-theme-toggle aria-label="Use the light theme">
+          <app-icon name="sun"></app-icon>
+        </button>
+      </div>
+    </header>
+    <div class="docs">
+      <nav class="docs__nav" aria-label="Documents" data-docs-nav></nav>
+      <main class="docs__article" id="article" tabindex="-1" data-docs-article></main>
+    </div>
+    <footer class="foot">
+      <p>vanilla-charts <span data-version></span></p>
+      <a class="foot__link" href="./index.html">Back to the charts</a>
+    </footer>
+  </body>
+</html>

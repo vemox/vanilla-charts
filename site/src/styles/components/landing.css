@@ -1,0 +1,328 @@
+@layer components {
+  .bar {
+    @apply sticky top-0 z-20 flex items-center gap-x-6 px-gutter;
+    @apply border-b border-line bg-ground;
+    height: calc(var(--spacing-bar) + 1px);
+  }
+  .bar__mark {
+    @apply flex min-h-11 items-center gap-2 font-semibold;
+  }
+  .bar__version {
+    @apply font-mono text-note font-normal text-soft;
+  }
+  .bar__nav {
+    @apply hidden md:flex;
+  }
+  .bar__link {
+    @apply flex min-h-11 items-center px-3 text-note text-soft;
+    @apply transition-colors duration-100 hover:text-mark aria-[current=page]:text-ink;
+  }
+  .bar__tools {
+    @apply ml-auto flex gap-2;
+  }
+  .bar .btn {
+    @apply min-h-9;
+  }
+  .bar .btn[data-shape="icon"] {
+    @apply w-9;
+  }
+  .bar .key {
+    @apply hidden lg:inline;
+  }
+  @media (width < 30rem) {
+    .bar .btn__label {
+      @apply sr-only;
+    }
+  }
+  @media (pointer: coarse) {
+    .bar .btn {
+      @apply min-h-11 min-w-11;
+    }
+  }
+
+  .hero {
+    @apply grid gap-8 px-gutter pt-10 pb-8;
+    @apply lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end lg:gap-12 lg:pt-16 lg:pb-10;
+  }
+  .hero__title {
+    @apply text-display font-semibold;
+    font-stretch: 75%;
+    letter-spacing: -0.035em;
+    margin-left: -0.04em;
+  }
+  /* Alone on its row the headline takes the full width. */
+  @media (width < 64rem) {
+    .hero__title {
+      font-size: 18.6vw;
+    }
+  }
+  .hero__lead {
+    @apply text-lead text-soft;
+    text-wrap: pretty;
+  }
+  .hero__actions {
+    @apply mt-6 flex flex-wrap gap-2;
+  }
+
+  .strip__plot {
+    @apply border-y border-line;
+    --charts-line-width: 1px;
+    --charts-series-1: var(--color-mark);
+  }
+  .strip__plot,
+  .strip__plot .cc-plot {
+    height: clamp(15rem, 40svh, 25rem);
+  }
+  .strip__plot .cc-plot {
+    min-height: 0;
+  }
+  /* The trace is drawn left to right once, the way a chart recorder does it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .strip__plot[data-drawn] .cc-canvas {
+      animation: trace 900ms cubic-bezier(0.3, 0, 0.2, 1);
+    }
+  }
+  @keyframes trace {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  .readouts {
+    @apply grid grid-cols-2 border-b border-line lg:grid-cols-[auto_1fr_1fr_1.4fr];
+  }
+  .readout {
+    @apply min-w-0 border-l border-line px-4 py-4 first:border-l-0 lg:px-6;
+  }
+  .readout:first-child {
+    @apply pl-gutter;
+  }
+  .readout[data-wide] {
+    @apply col-span-2 border-b border-line lg:col-span-1 lg:border-b-0;
+  }
+  .readout__label {
+    @apply mb-2 text-note text-soft;
+  }
+  .readout__value {
+    @apply truncate font-mono;
+    font-size: 1.375rem;
+    line-height: 2.75rem;
+  }
+  .readout__value[data-idle] {
+    @apply font-sans text-body text-soft;
+    line-height: 2.75rem;
+  }
+  @media (width < 64rem) {
+    .readout:nth-child(2) {
+      @apply border-l-0 pl-gutter;
+    }
+    .readout:nth-child(4) {
+      @apply col-span-2 border-t border-l-0 border-line pl-gutter;
+    }
+    /* Nothing hovers on a phone, so the line starts with the numbers. */
+    .readout__value {
+      line-height: 1.6;
+    }
+  }
+  .strip__note {
+    @apply px-gutter py-5 text-note text-soft;
+    max-width: 92ch;
+  }
+
+  .theming {
+    @apply mt-section grid border-t border-line;
+    @apply lg:grid-cols-[22rem_minmax(0,1fr)];
+  }
+  .theming__head {
+    @apply grid gap-6 px-gutter pt-section pb-12 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:items-end;
+  }
+  .theming__controls {
+    @apply grid content-start items-start gap-6 border-t border-line px-gutter py-8 sm:grid-cols-2 lg:grid-cols-1 lg:pr-8;
+  }
+  .theming__plates {
+    @apply grid min-w-0 border-t border-line sm:grid-cols-2 lg:border-l;
+  }
+  .theming__plate {
+    @apply min-w-0 border-b border-line sm:odd:border-r;
+  }
+  .theming__plate:nth-last-child(-n + 2) {
+    @apply sm:border-b-0;
+  }
+  .theming__plate,
+  .theming__plate .cc-chart {
+    @apply h-full;
+  }
+  .theming__plate .cc-chart {
+    @apply justify-between;
+  }
+  .theming__plate .cc-plot {
+    height: 15.5rem;
+  }
+  .theming__plate .cc-legend {
+    @apply min-h-9;
+  }
+  .theming__code {
+    @apply min-w-0 border-y border-line lg:col-span-2;
+  }
+
+  .group {
+    @apply grid gap-2;
+  }
+  .group__label {
+    @apply text-note text-soft;
+  }
+  .presets {
+    @apply grid;
+  }
+  .presets__item {
+    @apply relative flex min-h-11 items-center justify-between gap-4 border-b border-line first:border-t;
+    @apply text-note transition-colors duration-100 hover:text-mark;
+  }
+  .presets__item input {
+    @apply absolute inset-0 m-0 size-full appearance-none;
+    cursor: inherit;
+  }
+  .presets__item:has(:checked) {
+    @apply font-semibold text-mark;
+  }
+  .presets__chips {
+    @apply flex;
+  }
+  .presets__chip {
+    @apply size-4;
+  }
+  .swatches {
+    @apply grid grid-cols-6 gap-2;
+  }
+  .swatch {
+    @apply h-11 w-full appearance-none rounded-control border border-line bg-transparent p-1 hover:border-mark;
+  }
+  .swatch::-webkit-color-swatch-wrapper {
+    @apply p-0;
+  }
+  .swatch::-webkit-color-swatch {
+    border: 0;
+    border-radius: 1px;
+  }
+  .swatch::-moz-color-swatch {
+    border: 0;
+    border-radius: 1px;
+  }
+  .range {
+    @apply grid grid-cols-[1fr_auto] items-center gap-x-4 text-note;
+  }
+  .range output {
+    @apply font-mono;
+  }
+  .range input {
+    @apply col-span-2 h-8 w-full;
+    accent-color: var(--color-mark);
+  }
+
+  .speed {
+    @apply grid border-b border-line lg:grid-cols-[22rem_minmax(0,1fr)];
+  }
+  .speed__head {
+    @apply grid content-start justify-items-start gap-6 px-gutter py-section lg:border-r lg:border-line lg:pr-8;
+  }
+  .speed__status {
+    @apply min-h-6 text-note text-soft;
+  }
+  .speed .table-scroll {
+    @apply border-t border-line pt-4 lg:border-t-0 lg:pt-section;
+  }
+
+  .use {
+    @apply grid border-b border-line lg:grid-cols-[22rem_minmax(0,1fr)];
+  }
+  .use > .title {
+    @apply px-gutter pt-section pb-8 lg:pr-8;
+  }
+  .use__tabs {
+    @apply flex overflow-x-auto border-y border-line lg:col-start-1 lg:block lg:border-b-0 lg:border-r lg:pb-section;
+  }
+  .use__tab {
+    @apply flex min-h-12 shrink-0 items-center px-gutter text-left text-note text-soft lg:w-full lg:border-b lg:border-line;
+    @apply transition-colors duration-100 hover:text-mark;
+    @apply aria-selected:font-semibold aria-selected:text-ink;
+  }
+  .use__tab:focus-visible {
+    outline-offset: -4px;
+  }
+  .use__tab[aria-selected="true"] {
+    box-shadow: inset 0 -2px 0 var(--color-mark);
+  }
+  .use__panel {
+    @apply min-w-0 bg-panel lg:col-start-2 lg:row-span-2 lg:row-start-1;
+    min-height: 26rem;
+  }
+  @media (width >= 64rem) {
+    .use__tab[aria-selected="true"] {
+      box-shadow: inset 2px 0 0 var(--color-mark);
+    }
+    .use__panel {
+      @apply border-l border-line;
+      margin-left: -1px;
+    }
+    .use__panel .code pre {
+      @apply py-section;
+    }
+    .use__panel .code__copy {
+      top: var(--spacing-section);
+      right: var(--spacing-gutter);
+    }
+  }
+
+  .spec {
+    @apply grid gap-10 px-gutter py-section lg:grid-cols-[minmax(0,1fr)_minmax(0,46rem)];
+  }
+  .spec__row {
+    @apply grid gap-1 border-t border-line py-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6;
+  }
+  .spec__row:last-child {
+    @apply border-b;
+  }
+  .spec dt {
+    @apply font-semibold;
+  }
+  .spec dd {
+    @apply text-soft;
+    text-wrap: pretty;
+  }
+  .spec code {
+    @apply text-ink;
+  }
+
+  .reading__row {
+    @apply grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-t border-line px-gutter py-6 sm:grid-cols-[18rem_minmax(0,1fr)_auto];
+    @apply transition-colors duration-100 hover:bg-panel hover:text-mark;
+  }
+  .reading__row:focus-visible {
+    outline-offset: -4px;
+  }
+  .reading__name {
+    @apply font-semibold;
+    font-size: 1.5rem;
+    font-stretch: 85%;
+  }
+  .reading__text {
+    @apply text-soft max-sm:col-start-1;
+  }
+  .reading__row app-icon {
+    @apply max-sm:col-start-2 max-sm:row-start-1;
+  }
+
+  .foot {
+    @apply flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line px-gutter py-8;
+    @apply text-note text-soft;
+    padding-bottom: max(3rem, env(safe-area-inset-bottom));
+  }
+  .foot__nav {
+    @apply flex flex-wrap gap-x-6;
+  }
+  .foot__link {
+    @apply flex min-h-11 items-center text-ink hover:text-mark;
+  }
+}

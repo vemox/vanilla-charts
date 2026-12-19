@@ -1,0 +1,134 @@
+@layer components {
+  dialog {
+    @apply m-auto max-h-none max-w-none border border-line bg-ground p-0 text-ink;
+    border-radius: var(--radius-control);
+  }
+  dialog::backdrop {
+    background: color-mix(in srgb, #060a0b 78%, transparent);
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  .search {
+    @apply w-[min(58rem,100vw-2rem)];
+    margin-top: min(12vh, 6rem);
+  }
+  .search__top {
+    @apply flex items-center gap-3 border-b border-line pr-2 pl-5 text-soft;
+  }
+  .search__input {
+    @apply min-h-14 w-full min-w-0 bg-transparent text-lead text-ink outline-none placeholder:text-soft;
+  }
+  .search__input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  .search__body {
+    @apply md:grid md:grid-cols-[minmax(0,1fr)_24rem];
+  }
+  .search__list {
+    @apply overflow-y-auto overscroll-contain;
+    height: min(25rem, 60svh);
+  }
+  .search__hit {
+    @apply flex min-h-11 items-baseline justify-between gap-4 px-5 py-3;
+    cursor: pointer;
+  }
+  .search__hit[aria-selected="true"] {
+    @apply bg-mark text-on-mark;
+  }
+  .search__hit-name {
+    @apply font-medium;
+  }
+  .search__hit-group {
+    @apply text-note;
+    opacity: 0.82;
+  }
+  .search__empty {
+    @apply px-5 py-8 text-soft;
+  }
+  .search__preview {
+    @apply hidden content-start gap-4 border-l border-line p-4 md:grid;
+  }
+  .search__preview .cc-plot {
+    @apply h-64;
+  }
+  .search__note {
+    @apply text-note text-soft;
+  }
+
+  .sheet {
+    @apply overflow-y-auto overscroll-contain;
+    width: min(72rem, 100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+  .sheet__head {
+    @apply sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-ground py-2 pr-2 pl-6;
+  }
+  .sheet__title {
+    @apply mr-auto font-semibold;
+    font-size: 1.5rem;
+    font-stretch: 85%;
+  }
+  .sheet__steps {
+    @apply flex gap-2;
+  }
+  .sheet__note {
+    @apply px-6 pt-5 text-soft;
+  }
+  .sheet__plot {
+    @apply px-4 pt-2 pb-4;
+  }
+  .sheet__plot .cc-head {
+    @apply hidden;
+  }
+  .sheet__plot .cc-plot {
+    height: clamp(16rem, 44svh, 25rem);
+  }
+  .sheet__tools {
+    @apply flex flex-wrap items-center gap-2 border-t border-line px-6 py-3;
+  }
+  .sheet__facts {
+    @apply ml-auto font-mono text-note text-soft;
+  }
+  .sheet__code {
+    @apply grid border-t border-line md:grid-cols-2;
+  }
+  .sheet__half {
+    @apply min-w-0 md:last:border-l md:last:border-line;
+    @apply bg-panel;
+  }
+  .sheet__label {
+    @apply px-6 pt-5 text-note text-soft;
+  }
+  .sheet .code pre {
+    @apply px-6 pt-3 pb-6;
+  }
+  @media (width < 40rem) {
+    .sheet,
+    .search {
+      @apply m-0 w-screen border-0;
+      max-height: none;
+      height: 100dvh;
+      border-radius: 0;
+    }
+    .search__list {
+      height: calc(100dvh - 3.5rem);
+    }
+  }
+
+  /* Both dialogs fade. Nothing slides or scales. */
+  @media (prefers-reduced-motion: no-preference) {
+    dialog,
+    dialog::backdrop {
+      transition: opacity 120ms ease-out;
+    }
+    @starting-style {
+      dialog[open],
+      dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+}
