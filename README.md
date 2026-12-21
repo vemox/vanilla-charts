@@ -8,6 +8,7 @@ No framework, no dependencies, and every color comes from your CSS.
 [![npm](https://img.shields.io/npm/v/%40vemox%2Fvanilla-charts?color=2bbbad&label=npm)](https://www.npmjs.com/package/@vemox/vanilla-charts)
 [![JSR](https://img.shields.io/jsr/v/%40vemox/vanilla-charts?color=2bbbad&label=jsr)](https://jsr.io/@vemox/vanilla-charts)
 [![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-2bbbad)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/p1mo)
 
 [Live demo](https://vemox.github.io/vanilla-charts/) · [Guide](docs/guide.md) · [All charts](docs/charts.md) · [CSS variables](docs/css-variables.md)
 
