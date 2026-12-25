@@ -8,6 +8,8 @@ Any color the browser accepts works: hex, `rgb()`, `hsl()`, named colors, `var()
 
 `getComputedStyle` runs when the chart is first drawn and when `style` or `class` changes on the container, the card, or the document element. It does not run on every frame.
 
+You do not have to write them by hand: the [style studio](https://vemox.github.io/vanilla-charts/studio.html) shows every variable on live charts and gives you the CSS.
+
 ## Colors
 
 | Variable | Default | Effect |

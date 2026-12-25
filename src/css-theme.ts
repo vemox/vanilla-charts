@@ -340,9 +340,10 @@ export function overlayTheme(base: Theme, raw: Record<string, string>): Resolved
     tooltip: {
       background: color("--charts-tooltip-background") ?? "",
       color: color("--charts-tooltip-color") ?? "",
-      border: color("--charts-tooltip-border-color") ?? "",
+      border: color("--charts-tooltip-border-color") ?? (primary ? rgba(primary, 0.35) : ""),
       radius: px(raw["--charts-tooltip-radius"] ?? "", 10, 0, 28) + "px",
-      title: color("--charts-tooltip-title-color") ?? "",
+      // On a custom surface the title follows the text there, see `Tooltip.show`.
+      title: color("--charts-tooltip-title-color") ?? (color("--charts-tooltip-background") ? "" : (primary ?? "")),
       vars: Object.fromEntries(
         TOOLTIP_VARS.map((name) => [
           name,

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Style studio | vanilla-charts</title>
+    <meta name="description" content="Style every part of a chart and copy the CSS: presets, palettes for dark and light, contrast checks, and all 130 variables with a live preview." />
+    <meta name="theme-color" content="#0e1517" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/styles/app.css" />
+    <script type="module" src="./src/studio.ts"></script>
+  </head>
+  <body class="studio-page">
+    <a class="skip" href="#settings">Skip to the settings</a>
+    <header class="bar">
+      <a class="bar__mark" href="./index.html">vanilla-charts <span class="bar__version" data-version></span></a>
+      <nav class="bar__nav" aria-label="Site">
+        <a class="bar__link" href="./index.html#charts">Charts</a>
+        <a class="bar__link" href="./studio.html" aria-current="page">Style studio</a>
+        <a class="bar__link" href="./index.html#speed">Speed</a>
+        <a class="bar__link" href="./index.html#use">Use</a>
+        <a class="bar__link" href="./docs.html">Docs</a>
+      </nav>
+      <div class="bar__tools">
+        <button class="btn" data-shape="icon" type="button" data-theme-toggle aria-label="Use the light theme">
+          <app-icon name="sun"></app-icon>
+        </button>
+      </div>
+    </header>
+
+    <main class="studio">
+      <h1 class="sr-only">Style studio</h1>
+      <div class="studio__top">
+        <input class="studio__name" type="text" data-name-field aria-label="Name of this style" maxlength="40" spellcheck="false" autocomplete="off" />
+        <div class="studio__tools">
+          <button class="btn" type="button" data-save><app-icon name="save"></app-icon><span>Save</span></button>
+          <button class="btn" data-shape="icon" type="button" data-undo aria-label="Undo" title="Undo"><app-icon name="undo"></app-icon></button>
+          <button class="btn" data-shape="icon" type="button" data-redo aria-label="Redo" title="Redo"><app-icon name="redo"></app-icon></button>
+          <button class="btn" type="button" data-compare aria-pressed="false" title="Show the charts without your style"><app-icon name="eye"></app-icon><span>Compare</span></button>
+          <button class="btn" type="button" data-reset-all><app-icon name="reset"></app-icon><span>Reset</span></button>
+        </div>
+        <div class="studio__tools studio__tools--end">
+          <button class="btn" type="button" data-import><app-icon name="upload"></app-icon><span>Import</span></button>
+          <button class="btn" type="button" data-share><app-icon name="link"></app-icon><span>Copy link</span></button>
+          <button class="btn" data-variant="solid" type="button" data-output-toggle aria-expanded="false" aria-controls="output"><app-icon name="code"></app-icon><span>Get the CSS</span></button>
+        </div>
+      </div>
+
+      <nav class="rail" aria-label="Setting groups" data-rail></nav>
+
+      <section class="panel" id="settings" aria-label="Settings" tabindex="-1">
+        <div class="panel__top">
+          <div class="field">
+            <app-icon name="search"></app-icon>
+            <input class="field__input" type="search" data-find placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false" />
+            <kbd class="key">/</kbd>
+          </div>
+          <div class="panel__head">
+            <div>
+              <h2 class="panel__title" data-panel-title></h2>
+              <p class="panel__note" data-panel-note></p>
+            </div>
+            <div class="segments" role="radiogroup" aria-label="Colors of which theme" data-scheme-switch>
+              <label class="segments__item"><input type="radio" name="scheme" value="dark" />Dark</label>
+              <label class="segments__item"><input type="radio" name="scheme" value="light" />Light</label>
+            </div>
+          </div>
+        </div>
+        <div class="panel__body" data-panel-body></div>
+      </section>
+
+      <section class="stage" aria-label="Preview">
+        <div class="stage__bar">
+          <button class="btn" type="button" data-pick aria-pressed="false"><app-icon name="pick"></app-icon><span>Pick on the chart</span></button>
+          <div class="segments" role="radiogroup" aria-label="Layout of the preview">
+            <label class="segments__item"><input type="radio" name="stage-layout" value="board" />Board</label>
+            <label class="segments__item"><input type="radio" name="stage-layout" value="one" />One</label>
+            <label class="segments__item"><input type="radio" name="stage-layout" value="both" />Dark + light</label>
+          </div>
+          <label class="select stage__charts"><span class="sr-only">Charts</span><select class="select__input" data-stage-charts></select></label>
+          <label class="select"><span class="sr-only">Width of the preview</span>
+            <select class="select__input" data-stage-width>
+              <option value="full">Full width</option>
+              <option value="tablet">Tablet</option>
+              <option value="phone">Phone</option>
+            </select>
+          </label>
+          <label class="select stage__vision"><span class="sr-only">Seen by</span>
+            <select class="select__input" data-stage-vision>
+              <option value="normal">All colors</option>
+              <option value="deutan">As green-blind</option>
+              <option value="protan">As red-blind</option>
+              <option value="tritan">As blue-blind</option>
+              <option value="gray">In grayscale</option>
+            </select>
+          </label>
+          <button class="btn" data-shape="icon" type="button" data-replay aria-label="Play the entrance again" title="Play the entrance again"><app-icon name="play"></app-icon></button>
+          <button class="btn" data-shape="icon" type="button" data-new-rows aria-label="New data" title="New data"><app-icon name="shuffle"></app-icon></button>
+        </div>
+        <div class="stage__view" data-stage-view></div>
+      </section>
+
+      <aside class="output" id="output" aria-label="CSS of this style" data-output hidden></aside>
+    </main>
+
+    <p class="toast" role="status" data-toast hidden></p>
+    <dialog class="import" data-import-dialog aria-labelledby="import-title"></dialog>
+  </body>
+</html>

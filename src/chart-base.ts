@@ -2311,6 +2311,8 @@ export class ChartBase<T extends object = ChartDatum> {
   }
 
   private showTip(cx: number, cy: number): string {
+    // The pointer can be faster than the first draw after a change of style.
+    this.applyStyles();
     // The tooltip stays for the moment the mark stays lit. `animate` closes it.
     if (this.hoverIdx < 0 || this.hoverIdx >= this.hoverCount()) return "";
     const at = Math.min(this.hoverIdx, this.rowCount - 1);

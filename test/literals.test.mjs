@@ -47,6 +47,14 @@ describe("the CSS reference", () => {
       [],
     );
   });
+  it("has a control in the style studio for each of them", async () => {
+    const { SETTINGS } = await import("../site/src/studio/settings.ts");
+    const offered = new Set(SETTINGS.map(({ name }) => `--charts-${name}`));
+    assert.deepEqual([...told].filter((name) => !offered.has(name)), []);
+    assert.equal(offered.size, SETTINGS.length);
+    // The page and the docs name the number.
+    assert.equal(SETTINGS.length, 130);
+  });
   it("lists no variable that nothing reads", () => {
     assert.deepEqual(
       [...told].filter((name) => !used.has(name)),
