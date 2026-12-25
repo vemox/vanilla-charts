@@ -1,4 +1,4 @@
-import { ChartBase, clamp, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow, clamp, fillBox, rgba } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -62,32 +62,32 @@ export class KpiGridChart extends ChartBase<Row> {
       rows = Math.ceil(this.data.length / cols);
     const cw = this.w / cols,
       ch = this.h / rows;
+    this.rule(cw, 6, cw, this.h - 6, this.theme.grid);
+    for (let r = 1; r < rows; r++) this.rule(0, r * ch, this.w, r * ch, this.theme.grid);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const x0 = (i % cols) * cw,
         y0 = Math.floor(i / cols) * ch;
-      if (hov) {
-        ctx.fillStyle = rgba(this.highlight, 0.4);
-        ctx.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4);
+      if (this.lit(i) > 0) {
+        ctx.fillStyle = rgba(this.highlight, 0.4 * this.lit(i));
+        fillBox(ctx, x0 + 2, y0 + 2, cw - 4, ch - 4);
       }
-      ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(600, 9);
+      const y = y0 + ch / 2;
       ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(d.label.toUpperCase(), x0 + 8, y0 + 6);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = this.theme.muted;
+      ctx.font = this.textFont(500, 11.5);
+      ctx.fillText(this.cut(d.label, cw - 20, ctx.font), x0 + 10, y - 6);
       ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(800, 15);
-      ctx.fillText(this.short(d.value), x0 + 8, y0 + 18);
+      ctx.font = this.textFont(700, 18);
+      const text = this.short(d.value);
+      ctx.fillText(text, x0 + 10, y + 15);
       if (!Number.isFinite(d.delta)) continue;
+      const after = x0 + 18 + ctx.measureText(text).width;
       const up = d.delta >= 0;
       ctx.fillStyle = up ? this.theme.good : this.theme.bad;
-      ctx.font = this.textFont(700, 10);
-      ctx.fillText(
-        (up ? "\u2191" : "\u2193") + " " + Math.abs(Math.round(d.delta)) + "%",
-        x0 + 8,
-        y0 + ch - 16,
-      );
+      ctx.font = this.textFont(600, 11.5);
+      ctx.fillText((up ? "\u2191" : "\u2193") + " " + Math.abs(Math.round(d.delta)) + "%", after, y + 15);
     }
   }
 }

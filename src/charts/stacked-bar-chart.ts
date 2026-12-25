@@ -1,18 +1,21 @@
 import {
-  type Scale,
-  sumOf,
-  crisp,
   ChartBase,
-  PALETTE,
-  fillStackedColumn,
-  bandLayout,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Scale,
   type TooltipRow,
+  bandLayout,
+  fillStackedColumn,
+  slotAt,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class StackedBarChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Stacked Bar", "stacked", { maxPts: 10, showStats: false, ...options });
     this.labelMode = "slot";
@@ -50,42 +53,11 @@ export class StackedBarChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    this.hit = null;
-    this.hoverIdx = -1;
-    if (this.data.length === 0) return;
-    const rows = this.rows();
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.axis();
-    const span = axis.hi - axis.lo;
-    const baseline = PAD.top + h - axis.inside(0) * h;
-    const band = bandLayout(w, rows.length, 0.72);
-    for (let i = 0; i < rows.length; i++) {
-      const bx = PAD.left + i * band.slot + (band.slot - band.size) / 2;
-      if (this.mx < bx || this.mx > bx + band.size) continue;
-      let p = 0,
-        n = 0,
-        vs = rows[i].values || [];
-      for (let s = 0; s < vs.length; s++) {
-        if (vs[s] >= 0) p += vs[s];
-        else n += vs[s];
-      }
-      const yTop = baseline - (p / span) * h;
-      const yBot = baseline - (n / span) * h;
-      if (this.my >= yTop && this.my <= yBot) {
-        this.hoverIdx = i;
-        this.hit = {
-          datum: rows[i],
-          sourceIndex: i,
-          markType: "stack",
-          distancePx: 0,
-          anchorX: bx + band.size / 2,
-          anchorY: (yTop + yBot) / 2,
-        };
-        return;
-      }
-    }
+    const { left, right, top, bottom } = this.pad;
+    const w = this.w - left - right;
+    const n = this.data.length;
+    this.hoverIdx = slotAt(this.mx, left, w, n);
+    this.hitSeries("stack", left + ((this.hoverIdx + 0.5) / n) * w, 1, () => (top + this.h - bottom) / 2);
   }
 
   override render(): void {
@@ -105,23 +77,19 @@ export class StackedBarChart extends ChartBase<Row> {
     const baseline = PAD.top + h - axis.inside(0) * h;
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     if (axis.lo < 0) {
-      ctx.strokeStyle = this.theme.hairline;
-      ctx.beginPath();
-      ctx.moveTo(PAD.left, crisp(baseline));
-      ctx.lineTo(PAD.left + w, crisp(baseline));
-      ctx.stroke();
+      this.rule(PAD.left, baseline, PAD.left + w, baseline, this.theme.hairline);
     }
     const band = bandLayout(w, this.data.length, 0.72);
     const barW = band.size;
     for (let i = 0; i < this.data.length; i++) {
       const bx = PAD.left + i * band.slot + (band.slot - barW) / 2;
-      const hov = i === this.hoverIdx;
+
       const pieces = [];
       const vals2 = data[i].values ?? [];
       for (let s = 0; s < vals2.length; s++) {
-        pieces.push({ size: (vals2[s] / span) * h, fillStyle: PALETTE[s % PALETTE.length].a });
+        pieces.push({ size: (vals2[s] / span) * h * this.growth, fillStyle: PALETTE[s % PALETTE.length].a });
       }
-      ctx.globalAlpha = hov ? 1 : 0.92;
+      ctx.globalAlpha = this.focus(i);
       fillStackedColumn(ctx, bx, baseline, barW, pieces, this.barRadius);
       ctx.globalAlpha = 1;
     }

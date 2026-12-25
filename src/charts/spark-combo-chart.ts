@@ -1,18 +1,22 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
   PALETTE,
-  rgba,
+  type Point,
+  type TooltipRow,
+  barCorners,
   drawSmoothPath,
-  distToSegment,
   maxOf,
   minOf,
-  type ChartOptions,
-  type TooltipRow,
+  roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SparkComboChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spark Combo", "sparkcombo", {
       streamable: true,
@@ -57,37 +61,7 @@ export class SparkComboChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length) return;
-    const w = this.w,
-      h = this.h,
-      slot = w / data.length,
-      barW = slot * 0.55;
-    const maxBar = maxOf(data.map((d: Row) => d.bar)) * 1.2 || 1;
-    const i = Math.floor(this.mx / slot);
-    if (i < 0 || i >= data.length) return;
-    const bh = (data[i].bar / maxBar) * h * 0.6;
-    const bx = i * slot + (slot - barW) / 2;
-    const onBar = this.mx >= bx - 1 && this.mx <= bx + barW + 1 && this.my >= h - bh - 2 && this.my <= h + 2;
-    const vals = data.map((d: Row) => d.line);
-    const maxL = maxOf(vals),
-      minL = minOf(vals);
-    let best = 99,
-      lineIdx = -1;
-    for (let j = 0; j < data.length - 1; j++) {
-      const x0 = j * slot + slot / 2,
-        x1 = (j + 1) * slot + slot / 2;
-      const y0 = 4 + h * 0.5 - ((data[j].line - minL) / (maxL - minL || 1)) * (h * 0.45);
-      const y1 = 4 + h * 0.5 - ((data[j + 1].line - minL) / (maxL - minL || 1)) * (h * 0.45);
-      const hit = distToSegment(this.mx, this.my, x0, y0, x1, y1);
-      if (hit.dist < best) {
-        best = hit.dist;
-        lineIdx = hit.t < 0.5 ? j : j + 1;
-      }
-    }
-    if (onBar) this.hoverIdx = i;
-    else if (best <= 10) this.hoverIdx = lineIdx;
+    this.hoverIdx = slotAt(this.mx, 0, this.w, this.data.length);
   }
 
   override render(): void {
@@ -103,17 +77,20 @@ export class SparkComboChart extends ChartBase<Row> {
       h = this.h;
     const maxBar = maxOf(data.map((d: Row) => d.bar)) * 1.2 || 1;
     const slot = w / this.data.length;
-    const barW = slot * 0.55;
+    const barW = Math.max(1, Math.floor(slot * 0.62));
     for (let i = 0; i < this.data.length; i++) {
       const bh = (data[i].bar / maxBar) * h * 0.6;
-      const hov = i === this.hoverIdx;
-      ctx.fillStyle = hov ? PALETTE[6].a : rgba(PALETTE[6].a, 0.55);
-      ctx.fillRect(i * slot + (slot - barW) / 2, h - bh, barW, bh);
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = this.wash(PALETTE[6].a, 0.6);
+      const left = i * slot + (slot - barW) / 2;
+      roundRect(ctx, left, h - bh, barW, bh, barCorners(barW, bh, 2, "up"));
+      if (bh > 0) ctx.fill();
     }
+    ctx.globalAlpha = 1;
     const vals = data.map((d: Row) => d.line);
     const maxL = maxOf(vals),
       minL = minOf(vals);
-    const pts = [];
+    const pts: Point[] = [];
     for (let j = 0; j < this.data.length; j++) {
       const x = j * slot + slot / 2;
       const y = 4 + h * 0.5 - ((data[j].line - minL) / (maxL - minL || 1)) * (h * 0.45);
@@ -124,5 +101,6 @@ export class SparkComboChart extends ChartBase<Row> {
     ctx.strokeStyle = PALETTE[4].a;
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
+    pts.forEach((point, i) => this.drawCursorDot(point.x, point.y, PALETTE[4].a, this.lit(i)));
   }
 }

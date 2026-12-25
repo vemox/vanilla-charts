@@ -1,17 +1,19 @@
 import {
   ChartBase,
-  maxOf,
-  layoutArcs,
-  arcGap,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
   angleInSpan,
   fillWedge,
-  type ChartOptions,
-  type TooltipRow,
+  hair,
+  layoutArcs,
+  maxOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class RadialHistogramChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Radial Histogram", "radialhistogram", {
       streamable: false,
@@ -32,7 +34,12 @@ export class RadialHistogramChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [{ label: this.fmt(item.value), color: this.tone(item).a }];
+    return [{ label: this.fmt(item.value), color: this.shade(item).a }];
+  }
+
+  /** The bars are one series, so they share a color unless a row brings its own. */
+  private shade(row: Row): { a: string; b: string } {
+    return this.tone(row.color || row._raw.idx != null ? row : { idx: 0 });
   }
 
   override updateHover(): void {
@@ -40,17 +47,17 @@ export class RadialHistogramChart extends ChartBase<Row> {
     const cx = this.w / 2,
       cy = this.h / 2;
     const dist = Math.hypot(this.mx - cx, this.my - cy);
-    const rInner = 18,
-      rMax = Math.max(12, Math.min(this.w, this.h) / 2 - 14);
+    const rInner = Math.min(18, this.h / 8),
+      rMax = this.ringRadius(
+        data.map((row) => row.label),
+        20,
+      );
     if (dist < rInner || dist > rMax + 4) {
       this.hoverIdx = -1;
       return;
     }
     const ang = Math.atan2(this.my - cy, this.mx - cx);
-    const spans = layoutArcs(
-      this.data.map(() => 1),
-      { start: 0, gap: arcGap(rMax, 1.4) },
-    );
+    const spans = layoutArcs(this.data.map(() => 1));
     this.hoverIdx = -1;
     for (let i = 0; i < spans.length; i++) {
       if (angleInSpan(ang, spans[i].a0, spans[i].a1)) {
@@ -76,23 +83,36 @@ export class RadialHistogramChart extends ChartBase<Row> {
     }
     const cx = this.w / 2,
       cy = this.h / 2;
-    const rInner = 18,
-      rMax = Math.max(12, Math.min(this.w, this.h) / 2 - 14);
+    const rInner = Math.min(18, this.h / 8),
+      rMax = this.ringRadius(
+        data.map((row) => row.label),
+        20,
+      );
     const maxC = maxOf(data.map((d: Row) => d.value)) || 1;
-    const spans = layoutArcs(
-      this.data.map(() => 1),
-      { start: 0, gap: arcGap(rMax, 1.4) },
-    );
+    const spans = layoutArcs(this.data.map(() => 1));
+    ctx.strokeStyle = this.theme.grid;
+    ctx.lineWidth = hair(this.gridWidth);
+    for (const share of [0.5, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, rInner + share * (rMax - rInner), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.font = this.font;
+    ctx.textBaseline = "middle";
+    const every = Math.max(1, Math.ceil(spans.length / 12));
     for (let i = 0; i < spans.length; i++) {
       const span = spans[i];
       const d = data[span.index];
-      const hov = span.index === this.hoverIdx;
-      const col = this.tone(d);
-      const r = rInner + (Math.max(0, d.value || 0) / maxC) * (rMax - rInner);
-      const grad = ctx.createRadialGradient(cx, cy, rInner, cx, cy, Math.max(r, rInner + 1));
-      grad.addColorStop(0, col.b);
-      grad.addColorStop(1, col.a);
-      fillWedge(ctx, cx, cy, rInner, hov ? r + 2 : r, span.a0, span.a1, grad);
+      const r = rInner + (Math.max(0, d.value || 0) / maxC) * (rMax - rInner) * this.growth;
+      ctx.globalAlpha = this.focus(span.index);
+      fillWedge(ctx, cx, cy, rInner, r, span.a0, span.a1, this.shade(d).a, this.css.gap);
+      ctx.globalAlpha = 1;
+      if (span.index % every !== 0) continue;
+      const angle = (span.a0 + span.a1) / 2;
+      const side = Math.cos(angle);
+      ctx.textAlign = side > 0.2 ? "left" : side < -0.2 ? "right" : "center";
+      ctx.fillStyle = this.theme.muted;
+      ctx.fillText(this.cut(d.label, 60), cx + side * (rMax + 6), cy + Math.sin(angle) * (rMax + 10));
     }
   }
 }

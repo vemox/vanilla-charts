@@ -1,4 +1,4 @@
-import { ChartBase, rgba, sumOf, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow, sumOf } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -10,6 +10,7 @@ interface Disc {
 
 /** Circle area follows `value`. */
 export class CirclePackingChart extends ChartBase<Row> {
+  protected override morphs = false;
   private discs: Disc[] = [];
 
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -97,23 +98,20 @@ export class CirclePackingChart extends ChartBase<Row> {
     this.discs.forEach((d, i) => {
       if (!(d.r > 0)) return;
       const tone = this.tone(rows[i]);
-      const fill = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
-      fill.addColorStop(0, rgba(tone.a, 0.9));
-      fill.addColorStop(1, rgba(tone.b, 0.5));
       ctx.beginPath();
-      ctx.arc(d.x, d.y, i === this.hoverIdx ? d.r + 2 : d.r, 0, Math.PI * 2);
-      ctx.fillStyle = fill;
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = tone.a;
       ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = rgba(tone.a, 0.9);
-      ctx.stroke();
-      if (d.r <= 16) return;
-      const font = this.textFont(700, 11);
-      ctx.fillStyle = this.textOn(rgba(tone.a, 0.9));
-      ctx.font = font;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(this.cut(rows[i].label, d.r * 1.7, font), d.x, d.y);
+      if (d.r > 16) {
+        const font = this.textFont(700, 11);
+        ctx.fillStyle = this.textOn(tone.a);
+        ctx.font = font;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(this.cut(rows[i].label, d.r * 1.7, font), d.x, d.y);
+      }
+      ctx.globalAlpha = 1;
     });
   }
 }

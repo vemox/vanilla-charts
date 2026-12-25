@@ -1,11 +1,11 @@
+import { enclose, packCircles } from "../pack.ts";
 import {
   ChartBase,
-  buildTree,
-  rgba,
-  sumOf,
   type ChartOptions,
   type TooltipRow,
   type TreeRow,
+  buildTree,
+  measureText,
 } from "../core.ts";
 
 interface Circle {
@@ -21,6 +21,9 @@ interface Circle {
 
 /** Groups as outlined circles, their children as filled ones. Area follows `value`. */
 export class CircularTreemapChart extends ChartBase<TreeRow> {
+  protected override morphs = false;
+  private kept: { key: string; circles: Circle[] } | null = null;
+
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Circular Treemap", "circulartreemap", {
       streamable: false,
@@ -44,51 +47,65 @@ export class CircularTreemapChart extends ChartBase<TreeRow> {
     return this.circles().length;
   }
 
+  private list(): { name: string; value: string; color: string }[] {
+    return buildTree(this.data).map((group, idx) => ({
+      name: group.label,
+      value: this.short(group.value),
+      color: this.tone({ idx, color: group.color }).a,
+    }));
+  }
+
   private circles(): Circle[] {
-    const groups = buildTree(this.data);
-    const cols = Math.max(
-      1,
-      Math.min(groups.length, Math.round(Math.sqrt((groups.length * this.w) / this.h)) || 1),
-    );
-    const rows = Math.ceil(groups.length / cols);
-    const cell = { w: this.w / cols, h: this.h / rows };
-    const reach = Math.max(6, Math.min(cell.w, cell.h) / 2 - 5);
-    const most = groups.reduce((m, group) => Math.max(m, group.value), 0) || 1;
+    const place = this.roundWithList(this.list(), 2);
+    const key = `${this.dataGen}:${place.cx}:${place.cy}:${place.radius}`;
+    if (this.kept?.key === key && this.data.length > 200) return this.kept.circles;
+    const groups = buildTree(this.data).map((group) => {
+      const kids = (group.children.length > 0 ? group.children : [group])
+        .filter((kid) => kid.value > 0)
+        .sort((a, b) => b.value - a.value)
+        .map((kid) => ({ kid, x: 0, y: 0, r: Math.sqrt(kid.value) }));
+      // A little air between children, relative to the group.
+      const air = Math.sqrt(group.value) * 0.02;
+      for (const kid of kids) kid.r += air;
+      packCircles(kids);
+      const hull = enclose(kids);
+      return { group, kids, hull, air, x: 0, y: 0, r: hull.r * 1.05 + air };
+    });
+    const shown = groups.filter((item) => item.kids.length > 0).sort((a, b) => b.r - a.r);
+    for (const item of shown) item.r *= 1.03;
+    packCircles(shown);
+    const all = enclose(shown);
+    const scale = all.r > 0 ? place.radius / all.r : 0;
     const out: Circle[] = [];
-    groups.forEach((group, g) => {
-      const x = cell.w * ((g % cols) + 0.5);
-      const y = cell.h * (Math.floor(g / cols) + 0.5);
-      const r = reach * Math.max(0.35, Math.sqrt(group.value / most));
+    for (const item of shown) {
+      const x = place.cx + (item.x - all.x) * scale;
+      const y = place.cy + (item.y - all.y) * scale;
+      const g = groups.indexOf(item);
+      const { group, hull } = item;
+      const same = { group: g, color: group.color };
       out.push({
+        ...same,
         x,
         y,
-        r,
-        group: g,
+        r: (item.r / 1.03) * scale,
         label: group.label,
         value: group.value,
         leaf: false,
-        color: group.color,
       });
-      const kids = group.children;
-      const total = sumOf(kids.map((kid) => kid.value)) || 1;
-      const ring = kids.length > 1 ? r * 0.54 : 0;
-      const fit =
-        kids.length > 1 ? Math.min(r - ring - 2, ring * Math.sin(Math.PI / kids.length) - 1) : r * 0.72;
-      const top = kids.reduce((m, kid) => Math.max(m, kid.value), 0) / total || 1;
-      kids.forEach((kid, k) => {
-        const angle = -Math.PI / 2 + (k / kids.length) * Math.PI * 2;
+      for (const { kid, ...spot } of item.kids) {
         out.push({
-          x: x + Math.cos(angle) * ring,
-          y: y + Math.sin(angle) * ring,
-          r: Math.max(1.5, fit * Math.sqrt(kid.value / total / top)),
+          x: x + (spot.x - hull.x) * scale,
+          y: y + (spot.y - hull.y) * scale,
+          r: Math.max(0.5, (spot.r - item.air) * scale),
           group: g,
           label: kid.label,
           value: kid.value,
           leaf: true,
           color: kid.color ?? group.color,
         });
-      });
-    });
+      }
+    }
+    this.kept = { key, circles: out };
     return out;
   }
 
@@ -110,18 +127,35 @@ export class CircularTreemapChart extends ChartBase<TreeRow> {
   override render(): void {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.w, this.h);
-    this.circles().forEach((c, i) => {
+    const circles = this.circles();
+    if (circles.length === 0) return this.drawEmpty("No values above zero");
+    const font = this.textFont(600, 11);
+    circles.forEach((c, i) => {
       const color = this.tone({ idx: c.group, color: c.color }).a;
       ctx.beginPath();
       ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-      if (c.leaf) {
-        ctx.fillStyle = i === this.hoverIdx ? color : rgba(color, 0.7);
+      if (!c.leaf) {
+        ctx.fillStyle = this.wash(color, this.tint(i, 0.14, 0.28, 0.1));
         ctx.fill();
-      } else {
-        ctx.strokeStyle = rgba(color, i === this.hoverIdx ? 1 : 0.5);
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        return;
       }
+      ctx.globalAlpha = this.focus(i, 0.6);
+      ctx.fillStyle = color;
+      ctx.fill();
+      const text = this.short(c.value);
+      if (measureText(ctx, font, text) + 6 < c.r * 2) {
+        ctx.fillStyle = this.textOn(color);
+        ctx.font = font;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, c.x, c.y + 0.5);
+      }
+      ctx.globalAlpha = 1;
     });
+    const { x, cy } = this.roundWithList(this.list(), 2);
+    // A group is lit with any of its circles.
+    this.sideList(x, cy, this.list(), (group) =>
+      circles.reduce((sum, c, i) => (c.group === group ? sum + this.lit(i) : sum), 0),
+    );
   }
 }

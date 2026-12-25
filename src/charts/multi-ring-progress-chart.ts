@@ -1,16 +1,18 @@
 import {
   ChartBase,
-  clamp,
-  strokeRing,
-  ringStack,
-  angleInSpan,
   type ChartOptions,
+  type Entrance,
   type TooltipRow,
+  angleInSpan,
+  clamp,
+  ringStack,
+  strokeRing,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class MultiRingProgressChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Multi-Ring Progress", "multiring", {
       streamable: true,
@@ -60,9 +62,14 @@ export class MultiRingProgressChart extends ChartBase<Row> {
   }
 
   private ringGeom() {
-    const outer = Math.max(16, Math.min(this.w, this.h) / 2 - 6);
-    const inner = outer * 0.28;
-    return { cx: this.w / 2, cy: this.h / 2, rings: ringStack(inner, outer, this.data.length, 3) };
+    const list = this.rows().map((row) => ({
+      name: row.label,
+      value: this.percent(row.value),
+      color: this.tone(row).a,
+    }));
+    const { cx, cy, radius, x } = this.roundWithList(list, 6);
+    const outer = Math.max(16, radius);
+    return { cx, cy, x, list, rings: ringStack(outer * 0.34, outer, this.data.length, 3) };
   }
 
   override render(): void {
@@ -80,7 +87,10 @@ export class MultiRingProgressChart extends ChartBase<Row> {
       const col = this.tone(d);
       const ring = geom.rings[i];
       const frac = clamp(d.value / this.full, 0, 1);
+      ctx.globalAlpha = this.focus(i);
       strokeRing(ctx, geom.cx, geom.cy, ring.mid, frac, ring.width, col.a, this.track);
+      ctx.globalAlpha = 1;
     }
+    this.sideList(geom.x, geom.cy, geom.list);
   }
 }

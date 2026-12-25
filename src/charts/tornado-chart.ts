@@ -1,5 +1,15 @@
 /* Tornado: ranked two-sided sensitivity bars around a center baseline. */
-import { ChartBase, bandLayout, fitRadius, roundRect, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  bandLayout,
+  fitRadius,
+  roundRect,
+  slotAt,
+  snap,
+} from "../core.ts";
 
 type Row = { label?: string; down?: number; up?: number };
 
@@ -13,6 +23,7 @@ interface Laid {
 }
 
 export class TornadoChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Tornado Chart", "tornado", {
       streamable: false,
@@ -45,9 +56,10 @@ export class TornadoChart extends ChartBase<Row> {
     ];
   }
 
-  private layout(): { bars: Laid[]; max: number } {
+  private layout(): { bars: Laid[]; max: number; cx: number; left: number } {
     const PAD = this.pad;
-    const plotW = Math.max(0, this.w - PAD.left - PAD.right);
+    const left = this.gutter(24);
+    const plotW = Math.max(0, this.w - left - PAD.right);
     const plotH = Math.max(0, this.h - PAD.top - PAD.bottom);
     const rows = this.rows();
     const order: number[] = [];
@@ -64,8 +76,8 @@ export class TornadoChart extends ChartBase<Row> {
       const db = Math.max(Math.abs(Number(rows[b].down) || 0), Math.abs(Number(rows[b].up) || 0));
       return db - da;
     });
-    const band = bandLayout(plotH, Math.max(rows.length, 1), 0.62);
-    const cx = PAD.left + plotW / 2;
+    const band = bandLayout(plotH, Math.max(rows.length, 1), 0.7);
+    const cx = snap(left + plotW / 2);
     const bars: Laid[] = [];
     const span = max || 1;
     for (let k = 0; k < order.length; k++) {
@@ -77,37 +89,18 @@ export class TornadoChart extends ChartBase<Row> {
         index,
         y,
         h: band.size,
-        left: (down / span) * (plotW / 2),
-        right: (up / span) * (plotW / 2),
+        left: (down / span) * (plotW / 2) * this.growth,
+        right: (up / span) * (plotW / 2) * this.growth,
         cx,
       });
     }
-    return { bars, max };
+    return { bars, max, cx, left };
   }
 
   override updateHover(): void {
-    this.hit = null;
-    this.hoverIdx = -1;
-    const laid = this.layout().bars;
-    for (let i = 0; i < laid.length; i++) {
-      const bar = laid[i];
-      const onLeft =
-        this.mx >= bar.cx - bar.left && this.mx <= bar.cx && this.my >= bar.y && this.my <= bar.y + bar.h;
-      const onRight =
-        this.mx >= bar.cx && this.mx <= bar.cx + bar.right && this.my >= bar.y && this.my <= bar.y + bar.h;
-      if (!onLeft && !onRight) continue;
-      this.hoverIdx = bar.index;
-      this.hit = {
-        datum: this.data[bar.index],
-        sourceIndex: bar.index,
-        seriesIndex: onRight ? 1 : 0,
-        markType: "tornado",
-        distancePx: 0,
-        anchorX: onRight ? bar.cx + bar.right / 2 : bar.cx - bar.left / 2,
-        anchorY: bar.y + bar.h / 2,
-      };
-      return;
-    }
+    const { top, bottom } = this.pad;
+    const { bars } = this.layout();
+    this.hoverIdx = bars[slotAt(this.my, top, this.h - top - bottom, bars.length)]?.index ?? -1;
   }
 
   override render(): void {
@@ -120,20 +113,14 @@ export class TornadoChart extends ChartBase<Row> {
       return;
     }
     const laid = this.layout();
-    const plotW = this.w - PAD.left - PAD.right;
     const plotH = this.h - PAD.top - PAD.bottom;
-    ctx.strokeStyle = this.theme.hairline;
-    ctx.beginPath();
-    ctx.moveTo(PAD.left + plotW / 2, PAD.top);
-    ctx.lineTo(PAD.left + plotW / 2, PAD.top + plotH);
-    ctx.stroke();
     ctx.font = this.font;
     ctx.textBaseline = "middle";
     for (let i = 0; i < laid.bars.length; i++) {
       const bar = laid.bars[i];
-      const hov = this.hoverIdx === bar.index;
+
       const r = fitRadius(bar.h, Math.max(bar.left, bar.right), this.barRadius * 0.75);
-      ctx.globalAlpha = hov ? 1 : 0.9;
+      ctx.globalAlpha = this.focus(i);
       if (bar.left > 0.5) {
         roundRect(ctx, bar.cx - bar.left, bar.y, bar.left, bar.h, { tl: r, bl: r, tr: 0, br: 0 });
         ctx.fillStyle = this.theme.bad;
@@ -147,7 +134,8 @@ export class TornadoChart extends ChartBase<Row> {
       ctx.globalAlpha = 1;
       ctx.fillStyle = this.theme.muted;
       ctx.textAlign = "right";
-      ctx.fillText(String(data[bar.index].label || ""), PAD.left - 8, bar.y + bar.h / 2, 78);
+      ctx.fillText(this.cut(data[bar.index].label, laid.left - 14), laid.left - 10, bar.y + bar.h / 2 + 0.5);
     }
+    this.rule(laid.cx, PAD.top, laid.cx, PAD.top + plotH, this.theme.hairline);
   }
 }

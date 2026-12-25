@@ -45,7 +45,21 @@
     @apply text-soft;
   }
   .select__input {
-    @apply min-h-10 bg-ground text-note font-medium text-ink outline-none;
+    @apply min-h-10 appearance-none bg-transparent pr-6 text-note font-medium text-ink outline-none;
+  }
+  .select__input option,
+  .select__input optgroup {
+    @apply bg-ground;
+  }
+  /* The same arrow in every browser. */
+  .select {
+    @apply relative;
+  }
+  .select::after {
+    @apply pointer-events-none absolute top-1/2 right-3.5 size-[7px] border-r border-b border-ink;
+    content: "";
+    translate: 0 -70%;
+    rotate: 45deg;
   }
 
   /* One choice out of a few. The native radio keeps the keyboard behavior. */

@@ -1,4 +1,14 @@
-import { clamp, safeDiv, maxOf, ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  clamp,
+  fillBox,
+  maxOf,
+  safeDiv,
+  NONE,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -6,6 +16,7 @@ type Row = Record<string, any>;
 const LAST = 63;
 
 export class AlluvialChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Alluvial Diagram", "alluvial", { streamable: false, showStats: false, ...options });
     this.start();
@@ -139,7 +150,6 @@ export class AlluvialChart extends ChartBase<Row> {
     for (let i = 0; i < F.flows.length; i++) {
       const f = F.flows[i];
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const midx = (f.x0 + f.x1) / 2;
       ctx.beginPath();
@@ -148,7 +158,7 @@ export class AlluvialChart extends ChartBase<Row> {
       ctx.lineTo(f.x1, f.ty1);
       ctx.bezierCurveTo(midx, f.ty1, midx, f.sy1, f.x0, f.sy1);
       ctx.closePath();
-      ctx.fillStyle = rgba(col.a, hov ? 0.75 : 0.4);
+      ctx.fillStyle = this.wash(col.a, this.tint(i, 0.5, 0.85, 0.2));
       ctx.fill();
     }
     // A stage without rows has no nodes.
@@ -156,8 +166,8 @@ export class AlluvialChart extends ChartBase<Row> {
     for (let c = 0; c < pos.length; c++) {
       for (let i2 = 0; i2 < pos[c].length; i2++) {
         const nd = pos[c][i2];
-        ctx.fillStyle = this.ink(0.6);
-        ctx.fillRect(nd.x - 2, nd.y0, 4, nd.y1 - nd.y0);
+        ctx.fillStyle = this.theme.muted;
+        fillBox(ctx, nd.x - 3, nd.y0, 6, nd.y1 - nd.y0);
         ctx.fillStyle = c > 0 && c < pos.length - 1 ? this.theme.fg : this.theme.muted;
         ctx.font = FONT;
         ctx.textAlign = c === 0 ? "right" : "left";
@@ -165,7 +175,11 @@ export class AlluvialChart extends ChartBase<Row> {
         const lx = c === 0 ? nd.x - 8 : nd.x + 8;
         const ly = c > 0 && c < pos.length - 1 ? nd.y0 + 9 : (nd.y0 + nd.y1) / 2;
         const room = c === 0 ? lx - 4 : c === pos.length - 1 ? this.w - lx - 4 : xAfter(c) - lx - 8;
-        ctx.fillText(this.cut(stages[c][i2], room), lx, ly);
+        const text = this.cut(stages[c][i2], room);
+        ctx.lineWidth = this.css.haloWidth || NONE;
+        ctx.strokeStyle = this.theme.marker;
+        ctx.strokeText(text, lx, ly);
+        ctx.fillText(text, lx, ly);
       }
     }
   }

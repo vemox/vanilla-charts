@@ -1,11 +1,14 @@
 import {
   ChartBase,
-  rgba,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  cellBox,
+  mixColor,
   numericColumns,
   pearson,
   pointInCell,
-  type ChartOptions,
-  type TooltipRow,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, number | string>;
@@ -15,6 +18,7 @@ type Row = Record<string, number | string>;
  * Cells are coefficients in [-1, 1].
  */
 export class CorrelogramChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Correlogram", "correlogram", { streamable: false, showStats: false, ...options });
     this.start();
@@ -81,26 +85,29 @@ export class CorrelogramChart extends ChartBase<Row> {
     ctx.textBaseline = "bottom";
     ctx.fillStyle = this.theme.muted;
     for (let i = 0; i < n; i++) {
-      ctx.fillText(info.keys[i], box.x0 + (i + 0.5) * box.cw, box.y0 - 4);
+      ctx.fillText(this.cut(info.keys[i], box.cw - 4), box.x0 + (i + 0.5) * box.cw, box.y0 - 6);
     }
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (let i = 0; i < n; i++) {
-      ctx.fillText(info.keys[i], box.x0 - 6, box.y0 + (i + 0.5) * box.ch);
+      ctx.fillText(this.cut(info.keys[i], box.x0 - 8), box.x0 - 8, box.y0 + (i + 0.5) * box.ch);
     }
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         const value = info.matrix[r * n + c];
-        const cell = pointBox(box.x0 + c * box.cw, box.y0 + r * box.ch, box.cw, box.ch);
-        const hot = this.hoverIdx === r * n + c;
-        const fill = hot ? this.theme.fg : corrColor(value, this.theme.bad, this.theme.good, this.track);
+        const cell = cellBox(box.x0 + c * box.cw, box.y0 + r * box.ch, box.cw, box.ch);
+        const fill = corrColor(value, this.theme.bad, this.theme.good, this.track, this.theme.marker);
         ctx.fillStyle = fill;
-        ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+        roundRect(ctx, cell.x, cell.y, cell.w, cell.h, cell.r);
+        ctx.fill();
+        this.outline(r * n + c);
         if (box.cw > 36 && Number.isFinite(value)) {
           ctx.fillStyle = this.textOn(fill);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(value.toFixed(2), cell.x + cell.w / 2, cell.y + cell.h / 2);
+          this.cellText(cell.x + cell.w / 2, () =>
+            ctx.fillText(value.toFixed(2), cell.x + cell.w / 2, cell.y + cell.h / 2),
+          );
         }
       }
     }
@@ -118,7 +125,7 @@ export class CorrelogramChart extends ChartBase<Row> {
 
   private grid(n: number): { x0: number; y0: number; cw: number; ch: number } | null {
     if (n < 1) return null;
-    const left = Math.max(this.pad.left, 36);
+    const left = this.gutter(28, this.matrix().keys);
     const top = this.pad.top + 8;
     const w = this.w - left - 12;
     const h = this.h - top - 12;
@@ -127,19 +134,8 @@ export class CorrelogramChart extends ChartBase<Row> {
   }
 }
 
-function pointBox(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): { x: number; y: number; w: number; h: number } {
-  const gx = Math.min(w * 0.12, 3);
-  const gy = Math.min(h * 0.12, 3);
-  return { x: x + gx / 2, y: y + gy / 2, w: Math.max(0, w - gx), h: Math.max(0, h - gy) };
-}
-
-/** Sign picks the hue and strength picks the opacity, so a weak pair stays quiet. */
-function corrColor(value: number, neg: string, pos: string, missing: string): string {
+/** Sign picks the hue and strength picks the shade, so a weak pair stays quiet. */
+function corrColor(value: number, neg: string, pos: string, missing: string, card: string): string {
   if (!Number.isFinite(value)) return missing;
-  return rgba(value >= 0 ? pos : neg, 0.1 + 0.9 * Math.min(1, Math.abs(value)));
+  return mixColor(card, value >= 0 ? pos : neg, 0.1 + 0.9 * Math.min(1, Math.abs(value)));
 }

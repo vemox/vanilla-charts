@@ -1,4 +1,4 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -31,6 +31,7 @@ const WORDS = [
 
 /** Text size follows `value`. Words are placed largest first on a spiral. A word that finds no room is left out. */
 export class WordCloudChart extends ChartBase<Row> {
+  protected override morphs = false;
   private words: Word[] = [];
   private placed = "";
 
@@ -56,7 +57,7 @@ export class WordCloudChart extends ChartBase<Row> {
     const most = items[0]?.value || 1;
     const out: Word[] = [];
     for (const { index, value } of items) {
-      const size = 10 + (value / most) * Math.min(30, h / 6);
+      const size = 11 + (value / most) * Math.min(38, h / 5, w / 9);
       ctx.font = this.textFont(700, size);
       const width = ctx.measureText(rows[index].label).width;
       for (let step = 0; step < 600; step++) {
@@ -101,8 +102,10 @@ export class WordCloudChart extends ChartBase<Row> {
     for (const word of this.words) {
       const color = this.tone(rows[word.index]).a;
       ctx.font = this.textFont(700, word.size);
-      ctx.fillStyle = word.index === this.hoverIdx ? color : rgba(color, 0.8);
+      ctx.globalAlpha = this.focus(word.index);
+      ctx.fillStyle = color;
       ctx.fillText(rows[word.index].label, word.x, word.y);
+      ctx.globalAlpha = 1;
     }
   }
 }

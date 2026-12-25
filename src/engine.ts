@@ -7,6 +7,12 @@ export interface EngineChart {
   dirty: boolean;
   streamable: boolean;
   simActive?: boolean;
+  /** The chart is on screen for certain, not only by default. */
+  seen?: boolean;
+  /** Move on to the time `ts`. Returns true while there is more to come. */
+  animate?(ts: number): boolean;
+  /** Jump to the end of every movement. */
+  settle?(): void;
   wrap: HTMLElement;
   addData(): void;
   updateStats(): void;
@@ -43,6 +49,8 @@ export class RenderEngine {
   /** Upper bound passed to charts that don't set their own `maxDpr`. */
   maxDpr = 3;
   reducedMotion = false;
+  /** Movement of all charts on the page. `false` turns it off, whatever the charts ask for. */
+  animation = true;
   addInterval = 1400;
   onError: ErrorReporter | null = null;
 
@@ -72,7 +80,10 @@ export class RenderEngine {
           this.report(error, inst, "resize");
         }
         // A new size empties the canvas. Waiting for the next frame would show it blank.
-        if (inst.dirty && inst.visible) this.paint(inst);
+        if (inst.dirty && inst.visible) {
+          inst.animate?.(performance.now());
+          this.paint(inst);
+        }
       }
     });
     if (typeof IntersectionObserver === "function") {
@@ -83,7 +94,8 @@ export class RenderEngine {
             if (!inst?.alive) continue;
             const was = inst.visible;
             inst.visible = entries[i].isIntersecting;
-            if (!was && inst.visible && inst.dirty) this.request();
+            inst.seen ||= inst.visible;
+            if (!was || inst.visible) this.request();
           }
         },
         { rootMargin: "120px" },
@@ -104,7 +116,11 @@ export class RenderEngine {
     window.addEventListener(
       "beforeprint",
       () => {
-        for (const chart of [...this.charts]) if (chart.alive && chart.dirty) this.paint(chart);
+        for (const chart of [...this.charts])
+          if (chart.alive) {
+            chart.settle?.();
+            this.paint(chart);
+          }
       },
       { signal },
     );
@@ -164,6 +180,8 @@ export class RenderEngine {
     if (this.charts.includes(chart)) return;
     this.charts.push(chart);
     (chart.wrap as Host).__chart = chart;
+    // Without an observer nothing will ever report the chart as seen.
+    if (!this.io) chart.seen = true;
     this.observeSize(chart.wrap);
     this.io?.observe(chart.wrap);
     this.request();
@@ -294,6 +312,13 @@ export class RenderEngine {
             chart.flushPending();
           } catch (error) {
             this.report(error, chart, "stream");
+          }
+        }
+        if (chart.visible && chart.animate) {
+          try {
+            if (chart.animate(ts)) again = true;
+          } catch (error) {
+            this.report(error, chart, "tick");
           }
         }
         if (!chart.dirty || !chart.visible) continue;

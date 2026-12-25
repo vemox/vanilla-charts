@@ -1,11 +1,13 @@
 import {
-  type Scale,
   ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type OhlcBar,
+  type Scale,
+  type TooltipRow,
   genOhlcBar,
   heikinAshi,
-  type ChartOptions,
-  type OhlcBar,
-  type TooltipRow,
+  slotAt,
 } from "../core.ts";
 
 type Row = OhlcBar;
@@ -15,6 +17,7 @@ type Row = OhlcBar;
  * the raw candlestick glyph.
  */
 export class HeikinAshiChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "wipe";
   last = 100;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Heikin-Ashi", "heikinashi", { maxPts: 24, showStats: false, ...options });
@@ -52,26 +55,8 @@ export class HeikinAshiChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    this.hoverIdx = -1;
-    const bars = this.transformed();
-    const n = bars.length;
-    const pad = this.pad;
-    const w = this.w - pad.left - pad.right;
-    const h = this.h - pad.top - pad.bottom;
-    if (n === 0 || !(w > 0) || !(h > 0)) return;
-    const slot = w / n;
-    const i = Math.floor((this.mx - pad.left) / slot);
-    if (i < 0 || i >= n) return;
-    const { y } = this.scaler(bars, h);
-    const bar = bars[i];
-    const x = pad.left + i * slot + slot / 2;
-    const bodyW = slot * 0.55;
-    const top = Math.min(y(bar.o), y(bar.c));
-    const bot = Math.max(y(bar.o), y(bar.c));
-    const onWick = Math.abs(this.mx - x) <= 4 && this.my >= y(bar.h) - 2 && this.my <= y(bar.l) + 2;
-    const onBody =
-      this.mx >= x - bodyW / 2 && this.mx <= x + bodyW / 2 && this.my >= top && this.my <= bot + 2;
-    if (onWick || onBody) this.hoverIdx = i;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.transformed().length);
   }
 
   override render(): void {
@@ -89,24 +74,14 @@ export class HeikinAshiChart extends ChartBase<Row> {
     this.drawYAxis(pad.left, pad.top, w, h, axis);
     if (this.rows()[0].named) this.drawRowLabels(pad.left, pad.top + h, w, "slot");
     const slot = w / bars.length;
-    const bodyW = Math.max(2, slot * 0.55);
+
     for (let i = 0; i < bars.length; i++) {
       const bar = bars[i];
       const up = bar.c >= bar.o;
       const col = up ? this.theme.good : this.theme.bad;
       const x = pad.left + i * slot + slot / 2;
-      const hot = i === this.hoverIdx;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = hot ? 2 : 1.3;
-      ctx.beginPath();
-      ctx.moveTo(x, y(bar.h));
-      ctx.lineTo(x, y(bar.l));
-      ctx.stroke();
-      const top = Math.min(y(bar.o), y(bar.c));
-      const bh = Math.max(1.5, Math.abs(y(bar.c) - y(bar.o)));
-      ctx.globalAlpha = hot ? 1 : 0.9;
-      ctx.fillStyle = col;
-      ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
+      ctx.globalAlpha = this.focus(i);
+      this.candle(x, slot * 0.6, y(bar.h), y(bar.l), y(bar.o), y(bar.c), col);
       ctx.globalAlpha = 1;
     }
   }

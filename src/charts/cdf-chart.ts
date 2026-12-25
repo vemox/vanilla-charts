@@ -1,17 +1,19 @@
 import {
-  niceScale,
-  type Scale,
-  fixedScale,
   ChartBase,
-  PALETTE,
-  nearestSeriesSegment,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type Scale,
   type TooltipRow,
+  fixedScale,
+  niceScale,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class CDFChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "CDF Plot", "cdfplot", { streamable: false, showStats: false, ...options });
     this.nameSeries([], [5]);
@@ -52,28 +54,20 @@ export class CDFChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (this.data.length < 2 || !(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
+    const { left, right } = this.pad;
+    const w = this.w - left - right;
     const rows = this.curve();
     const axis = this.axis(rows);
-    const idx: number[] = [];
-    for (let i = 0; i < rows.length; i++) idx.push(i);
-    const base = PAD.top + h;
-    const hit = nearestSeriesSegment(
-      this.mx,
-      this.my,
-      idx,
-      (i: number) => PAD.left + axis.at(rows[i].x) * w,
-      (_s: number, i: number) => base - (rows[i].cum / 100) * h,
-      1,
-      14,
-    );
-    this.hoverIdx = hit ? hit.sourceIndex : -1;
+    this.hoverIdx = -1;
+    if (this.mx < left - 12 || this.mx > left + w + 12) return;
+    let near = Infinity;
+    rows.forEach((row, i) => {
+      const gap = Math.abs(this.mx - left - axis.at(row.x) * w);
+      if (gap < near) {
+        near = gap;
+        this.hoverIdx = i;
+      }
+    });
   }
 
   override render(): void {
@@ -91,8 +85,9 @@ export class CDFChart extends ChartBase<Row> {
     const axis = this.axis(data);
     this.drawGrid(PAD.left, PAD.top, w, h);
     this.drawYLabels(PAD.left, PAD.top, h, 100, 5, "", "%");
+    this.openWipe({ x: PAD.left, w });
     const col = PALETTE[5];
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < data.length; i++) {
       const x = PAD.left + axis.at(data[i].x) * w;
       const y = PAD.top + h - (data[i].cum / 100) * h;
@@ -105,15 +100,16 @@ export class CDFChart extends ChartBase<Row> {
     ctx.strokeStyle = col.a;
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
-    if (this.hoverIdx >= 0 && this.hoverIdx < pts.length) {
-      const hp = pts[this.hoverIdx];
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = this.between(cursor.at, (i) => pts[i].x);
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
+      this.drawCursorDot(
+        x,
+        this.between(cursor.at, (i) => pts[i].y),
+        col.a,
+        cursor.alpha,
+      );
     }
     this.drawXAxis(PAD.left, PAD.top + h, w, axis);
   }

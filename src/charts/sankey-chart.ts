@@ -1,8 +1,12 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, fillBox } from "../core.ts";
 
 type Row = Record<string, any>;
 
+/** Width of a node. */
+const BAR = 6;
+
 export class SankeyChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Sankey Diagram", "sankey", { streamable: false, showStats: false, ...options });
     this.start();
@@ -39,110 +43,107 @@ export class SankeyChart extends ChartBase<Row> {
   }
 
   private layout() {
-    const data = this.rows();
-
-    const h = this.h - 40;
-    const sources = this.sources,
-      targets = this.targets;
-    const x1 = this.gutter(70, sources),
-      x2 = this.w - this.gutter(70, targets);
-    const sTot = {} as Record<string, any>,
-      tTot = {} as Record<string, any>;
-    data.forEach((d: Row) => {
-      sTot[d.s] = (sTot[d.s] || 0) + d.value;
-      tTot[d.t] = (tTot[d.t] || 0) + d.value;
-    });
-    const total = data.reduce((a, b) => a + b.value, 0) || 1;
-    const sY = {} as Record<string, any>,
-      tY = {} as Record<string, any>;
-    const gap = 6;
-    const sAvail = Math.max(1, h - gap * Math.max(0, sources.length - 1));
-    const tAvail = Math.max(1, h - gap * Math.max(0, targets.length - 1));
-    let acc = 20;
-    for (let i = 0; i < sources.length; i++) {
-      const hgt = ((sTot[i] || 0) / total) * sAvail;
-      sY[i] = { y0: acc, y1: acc + hgt };
-      acc += hgt + gap;
+    const rows = this.rows();
+    const { sources, targets } = this;
+    const x1 = this.gutter(24, sources) + BAR;
+    const x2 = this.w - this.gutter(24, targets) - BAR;
+    const out = sources.map(() => 0);
+    const into = targets.map(() => 0);
+    let total = 0;
+    for (const d of rows) {
+      out[d.s] += d.value;
+      into[d.t] += d.value;
+      total += d.value;
     }
-    acc = 20;
-    for (let j = 0; j < targets.length; j++) {
-      const hgt2 = ((tTot[j] || 0) / total) * tAvail;
-      tY[j] = { y0: acc, y1: acc + hgt2 };
-      acc += hgt2 + gap;
-    }
-    const sCursor = {} as Record<string, any>,
-      tCursor = {} as Record<string, any>;
-    const flows = [];
-    for (let k = 0; k < this.data.length; k++) {
-      const d = data[k];
-      const fh = (d.value / total) * sAvail;
-      const sy0 = sCursor[d.s] !== undefined ? sCursor[d.s] : sY[d.s].y0;
-      const ty0 = tCursor[d.t] !== undefined ? tCursor[d.t] : tY[d.t].y0;
-      const fh2 = (d.value / total) * tAvail;
-      flows.push({
-        s: d.s,
-        t: d.t,
-        value: d.value,
-        idx: d.idx,
-        color: d.color,
-        sy0: sy0,
-        sy1: sy0 + fh,
-        ty0: ty0,
-        ty1: ty0 + fh2,
+    const gap = Math.min(12, this.h / (4 * Math.max(sources.length, targets.length, 1)));
+    // One scale for both sides, so a ribbon is equally thick from end to end.
+    const tall = this.h - 12 - gap * (Math.max(sources.length, targets.length) - 1);
+    const unit = Math.max(0, tall) / (total || 1);
+    const column = (sums: number[]) => {
+      let y = (this.h - total * unit - gap * (sums.length - 1)) / 2;
+      return sums.map((sum) => {
+        const node = { y0: y, y1: y + sum * unit, at: y };
+        y = node.y1 + gap;
+        return node;
       });
-      sCursor[d.s] = sy0 + fh;
-      tCursor[d.t] = ty0 + fh2;
+    };
+    const left = column(out);
+    const right = column(into);
+    const flows = rows.map((d) => ({ row: d, sy: 0, ty: 0, size: d.value * unit }));
+    // Leave and arrive in the order of the other side. Ribbons of one node then never cross.
+    for (const flow of [...flows].sort((a, b) => a.row.t - b.row.t)) {
+      flow.sy = left[flow.row.s].at;
+      left[flow.row.s].at += flow.size;
     }
-    return { x1: x1, x2: x2, sY: sY, tY: tY, flows: flows };
+    for (const flow of [...flows].sort((a, b) => a.row.s - b.row.s)) {
+      flow.ty = right[flow.row.t].at;
+      right[flow.row.t].at += flow.size;
+    }
+    return { x1, x2, left, right, flows, out, into };
   }
 
   override updateHover(): void {
-    const L = this.layout();
+    const { x1, x2, flows } = this.layout();
+    const share = (this.mx - x1) / (x2 - x1);
     this.hoverIdx = -1;
-    for (let i = 0; i < L.flows.length; i++) {
-      const f = L.flows[i];
-      const t = (this.mx - L.x1) / (L.x2 - L.x1);
-      if (t < 0 || t > 1) continue;
-      const y0 = f.sy0 + (f.ty0 - f.sy0) * t,
-        y1 = f.sy1 + (f.ty1 - f.sy1) * t;
-      if (this.my >= y0 - 2 && this.my <= y1 + 2) {
-        this.hoverIdx = i;
-        break;
-      }
-    }
+    if (!(share >= 0) || share > 1) return;
+    const lift = rise(share);
+    this.hoverIdx = flows.findIndex((flow) => {
+      const y = flow.sy + (flow.ty - flow.sy) * lift;
+      return this.my >= y - 1 && this.my <= y + flow.size + 1;
+    });
   }
 
   override render(): void {
-    const ctx = this.ctx;
+    const { ctx } = this;
     ctx.clearRect(0, 0, this.w, this.h);
-    const L = this.layout();
-    const sources = this.sources,
-      targets = this.targets;
-    for (let i = 0; i < L.flows.length; i++) {
-      const f = L.flows[i];
-      const hov = i === this.hoverIdx;
-      const col = this.tone(f);
+    const { x1, x2, left, right, flows, out, into } = this.layout();
+    const { sources, targets } = this;
+    const mid = (x1 + x2) / 2;
+    flows.forEach((flow, i) => {
+      if (!(flow.size > 0)) return;
       ctx.beginPath();
-      ctx.moveTo(L.x1, f.sy0);
-      ctx.bezierCurveTo(L.x1 + (L.x2 - L.x1) / 2, f.sy0, L.x1 + (L.x2 - L.x1) / 2, f.ty0, L.x2, f.ty0);
-      ctx.lineTo(L.x2, f.ty1);
-      ctx.bezierCurveTo(L.x1 + (L.x2 - L.x1) / 2, f.ty1, L.x1 + (L.x2 - L.x1) / 2, f.sy1, L.x1, f.sy1);
+      ctx.moveTo(x1, flow.sy);
+      ctx.bezierCurveTo(mid, flow.sy, mid, flow.ty, x2, flow.ty);
+      ctx.lineTo(x2, flow.ty + flow.size);
+      ctx.bezierCurveTo(mid, flow.ty + flow.size, mid, flow.sy + flow.size, x1, flow.sy + flow.size);
       ctx.closePath();
-      ctx.fillStyle = rgba(col.a, hov ? 0.75 : 0.4);
+      ctx.fillStyle = this.wash(this.tone(flow.row).a, this.tint(i, 0.38, 0.7, 0.12));
       ctx.fill();
-    }
-    ctx.font = this.textFont(600, 11);
-    ctx.fillStyle = this.theme.fg;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    for (let s = 0; s < sources.length; s++) {
-      const r = L.sY[s];
-      if (r) ctx.fillText(this.cut(sources[s], L.x1 - 12, ctx.font), L.x1 - 8, (r.y0 + r.y1) / 2);
-    }
-    ctx.textAlign = "left";
-    for (let t = 0; t < targets.length; t++) {
-      const r2 = L.tY[t];
-      if (r2) ctx.fillText(this.cut(targets[t], this.w - L.x2 - 12, ctx.font), L.x2 + 8, (r2.y0 + r2.y1) / 2);
-    }
+    });
+    const names = (list: string[], nodes: { y0: number; y1: number }[], sums: number[], onLeft: boolean) => {
+      list.forEach((name, i) => {
+        const { y0, y1 } = nodes[i];
+        if (!(y1 > y0)) return;
+        ctx.fillStyle = onLeft ? this.tone({ idx: i }).a : this.theme.muted;
+        fillBox(ctx, onLeft ? x1 - BAR : x2, y0, BAR, y1 - y0);
+        const x = onLeft ? x1 - BAR - 8 : x2 + BAR + 8;
+        const y = (y0 + y1) / 2;
+        const room = onLeft ? x - 4 : this.w - x - 4;
+        const both = y1 - y0 >= 28;
+        ctx.textAlign = onLeft ? "right" : "left";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = this.theme.fg;
+        ctx.font = this.font;
+        ctx.fillText(this.cut(name, room), x, both ? y - 6.5 : y);
+        if (!both) return;
+        ctx.fillStyle = this.theme.muted;
+        ctx.fillText(this.short(sums[i]), x, y + 7.5);
+      });
+    };
+    names(sources, left, out, true);
+    names(targets, right, into, false);
   }
+}
+
+/** Height of a ribbon's curve at `x`, both 0–1. */
+function rise(x: number): number {
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 16; i++) {
+    const t = (lo + hi) / 2;
+    if (1.5 * t * (1 - t) + t ** 3 < x) lo = t;
+    else hi = t;
+  }
+  return lo * lo * (3 - 2 * lo);
 }

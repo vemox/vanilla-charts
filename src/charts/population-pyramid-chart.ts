@@ -1,17 +1,20 @@
 import {
   ChartBase,
-  PALETTE,
-  roundRect,
-  bandLayout,
-  fitRadius,
-  maxOf,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  bandLayout,
+  barCorners,
+  maxOf,
+  roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class PopulationPyramidChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Population Pyramid", "poppyramid", { streamable: false, showStats: false, ...options });
     this.nameSeries(["Male", "Female"], [6, 5]);
@@ -41,25 +44,8 @@ export class PopulationPyramidChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length) return;
-    const cx = this.w / 2,
-      w = (this.w - PAD.left - PAD.right) / 2,
-      h = this.h - PAD.top - PAD.bottom;
-    const band = bandLayout(h, data.length, 0.62);
-    if (!(band.slot > 0)) return;
-    const maxV = maxOf(data.map((d: Row) => Math.max(d.left, d.right))) * 1.15 || 1;
-    const i = Math.floor((this.my - PAD.top) / band.slot);
-    if (i < 0 || i >= data.length) return;
-    const cy = PAD.top + band.slot * i + band.slot / 2;
-    if (this.my < cy - band.size / 2 - 2 || this.my > cy + band.size / 2 + 2) return;
-    const mw = (data[i].left / maxV) * (w - 30),
-      fw = (data[i].right / maxV) * (w - 30);
-    const onM = mw > 0.5 && this.mx >= cx - 30 - mw - 2 && this.mx <= cx - 28;
-    const onF = fw > 0.5 && this.mx >= cx + 28 && this.mx <= cx + 30 + fw + 2;
-    if (onM || onF) this.hoverIdx = i;
+    const { top, bottom } = this.pad;
+    this.hoverIdx = slotAt(this.my, top, this.h - top - bottom, this.data.length);
   }
 
   override render(): void {
@@ -74,10 +60,10 @@ export class PopulationPyramidChart extends ChartBase<Row> {
       return;
     }
     const cx = this.w / 2;
-    const w = (this.w - PAD.left - PAD.right) / 2;
+    const w = this.w / 2 - 12;
     const h = this.h - PAD.top - PAD.bottom;
-    const band = bandLayout(h, this.data.length, 0.62);
-    const maxV = maxOf(data.map((d: Row) => Math.max(d.left, d.right))) * 1.15 || 1;
+    const band = bandLayout(h, this.data.length, 0.74);
+    const maxV = maxOf(data.map((d: Row) => Math.max(d.left, d.right))) || 1;
     const colM = PALETTE[6],
       colF = PALETTE[5];
     ctx.textAlign = "center";
@@ -86,27 +72,21 @@ export class PopulationPyramidChart extends ChartBase<Row> {
     ctx.fillStyle = this.theme.muted;
     for (let i = 0; i < this.data.length; i++) {
       const cy = PAD.top + band.slot * i + band.slot / 2;
-      const hov = i === this.hoverIdx;
+
       ctx.fillStyle = this.theme.muted;
       ctx.fillText(data[i].label, cx, cy);
-      const mw = (data[i].left / maxV) * (w - 30),
-        fw = (data[i].right / maxV) * (w - 30);
+      const mw = (data[i].left / maxV) * (w - 30) * this.growth,
+        fw = (data[i].right / maxV) * (w - 30) * this.growth;
       const bh = band.size;
-      ctx.globalAlpha = hov ? 1 : 0.88;
+      ctx.globalAlpha = this.focus(i);
       if (mw > 0.5) {
-        const gradM = ctx.createLinearGradient(cx - 30 - mw, 0, cx - 30, 0);
-        gradM.addColorStop(0, colM.b);
-        gradM.addColorStop(1, colM.a);
-        roundRect(ctx, cx - 30 - mw, cy - bh / 2, mw, bh, fitRadius(mw, bh, this.barRadius));
-        ctx.fillStyle = gradM;
+        roundRect(ctx, cx - 30 - mw, cy - bh / 2, mw, bh, barCorners(mw, bh, this.barRadius, "left"));
+        ctx.fillStyle = colM.a;
         ctx.fill();
       }
       if (fw > 0.5) {
-        const gradF = ctx.createLinearGradient(cx + 30, 0, cx + 30 + fw, 0);
-        gradF.addColorStop(0, colF.a);
-        gradF.addColorStop(1, colF.b);
-        roundRect(ctx, cx + 30, cy - bh / 2, fw, bh, fitRadius(fw, bh, this.barRadius));
-        ctx.fillStyle = gradF;
+        roundRect(ctx, cx + 30, cy - bh / 2, fw, bh, barCorners(fw, bh, this.barRadius, "right"));
+        ctx.fillStyle = colF.a;
         ctx.fill();
       }
       ctx.globalAlpha = 1;

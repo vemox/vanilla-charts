@@ -1,8 +1,18 @@
-import { type Scale, ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  REACH,
+  type Scale,
+  type TooltipRow,
+  hair,
+  snap,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class RadarChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Radar Chart", "radar", { streamable: false, showStats: false, ...options });
 
@@ -23,10 +33,7 @@ export class RadarChart extends ChartBase<Row> {
   }
 
   private axis(): Scale {
-    return this.valueScale(
-      this.rows().flatMap((row) => row.values ?? []),
-      1,
-    );
+    return this.valueScale(this.rows().flatMap((row) => row.values ?? []));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
@@ -41,12 +48,12 @@ export class RadarChart extends ChartBase<Row> {
     const data = this.rows();
 
     const cx = this.w / 2,
-      cy = this.h / 2 + 6;
+      cy = snap(this.h / 2 + (this.axes.length % 2 ? 6 : 0));
     const axis = this.axis();
     const n = this.axes.length;
     let best = -1,
       bestD = Infinity;
-    const rMax = Math.max(12, Math.min(this.w, this.h) / 2 - 32);
+    const rMax = this.ringRadius(this.axes, 22);
     for (let s = 0; s < this.data.length; s++) {
       for (let a = 0; a < n; a++) {
         const ang = -Math.PI / 2 + (a / n) * Math.PI * 2;
@@ -54,7 +61,7 @@ export class RadarChart extends ChartBase<Row> {
         const x = cx + Math.cos(ang) * r,
           y = cy + Math.sin(ang) * r;
         const d = Math.hypot(this.mx - x, this.my - y);
-        if (d < 8 && d < bestD) {
+        if (d < REACH && d < bestD) {
           bestD = d;
           best = s;
         }
@@ -70,19 +77,19 @@ export class RadarChart extends ChartBase<Row> {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const cx = this.w / 2,
-      cy = this.h / 2 + 6;
+      cy = snap(this.h / 2 + (this.axes.length % 2 ? 6 : 0));
     const axes = this.axes;
     const axis = this.axis();
     const n = axes.length;
     if (n < 3) return this.drawEmpty("Need at least three axes");
-    const rMax = Math.max(12, Math.min(this.w, this.h) / 2 - 32);
-    ctx.strokeStyle = this.theme.grid;
-    ctx.lineWidth = 1;
-    for (let ring = 1; ring <= 4; ring++) {
+    const rMax = this.ringRadius(this.axes, 22);
+    ctx.strokeStyle = this.theme.gridStrong;
+    ctx.lineWidth = hair(this.gridWidth);
+    for (let ring = 1; ring <= axis.steps; ring++) {
       ctx.beginPath();
       for (let a = 0; a <= n; a++) {
         const ang = -Math.PI / 2 + ((a % n) / n) * Math.PI * 2;
-        const r = (rMax * ring) / 4;
+        const r = (rMax * ring) / axis.steps;
         const x = cx + Math.cos(ang) * r,
           y = cy + Math.sin(ang) * r;
         a === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
@@ -95,7 +102,7 @@ export class RadarChart extends ChartBase<Row> {
     ctx.textBaseline = "middle";
     for (let a2 = 0; a2 < n; a2++) {
       const ang2 = -Math.PI / 2 + (a2 / n) * Math.PI * 2;
-      ctx.strokeStyle = this.theme.grid;
+      ctx.strokeStyle = this.theme.gridStrong;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(ang2) * rMax, cy + Math.sin(ang2) * rMax);
@@ -104,11 +111,11 @@ export class RadarChart extends ChartBase<Row> {
         ly = cy + Math.sin(ang2) * (rMax + 14);
       const side = Math.cos(ang2);
       ctx.textAlign = side > 0.2 ? "left" : side < -0.2 ? "right" : "center";
-      ctx.fillText(axes[a2], lx, ly);
+      ctx.fillText(this.cut(axes[a2], side > 0.2 ? this.w - lx - 2 : side < -0.2 ? lx - 2 : 140), lx, ly);
     }
     for (let s2 = 0; s2 < this.data.length; s2++) {
       const d = data[s2];
-      const hov = s2 === this.hoverIdx;
+      ctx.globalAlpha = this.focus(s2, 0.25);
       const col = this.tone(d);
       ctx.beginPath();
       for (let a3 = 0; a3 <= n; a3++) {
@@ -120,21 +127,19 @@ export class RadarChart extends ChartBase<Row> {
         a3 === 0 ? ctx.moveTo(x3, y3) : ctx.lineTo(x3, y3);
       }
       ctx.closePath();
-      ctx.fillStyle = rgba(col.a, hov ? 0.35 : 0.18);
+      ctx.fillStyle = this.wash(col.a, 0.2);
       ctx.fill();
       ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth * (hov ? 1.2 : 0.8);
+      ctx.lineWidth = this.lineWidth;
       ctx.stroke();
       for (let a4 = 0; a4 < n; a4++) {
         const ang4 = -Math.PI / 2 + (a4 / n) * Math.PI * 2;
         const r4 = axis.at(d.values[a4]) * rMax;
         const x4 = cx + Math.cos(ang4) * r4,
           y4 = cy + Math.sin(ang4) * r4;
-        ctx.beginPath();
-        ctx.arc(x4, y4, hov ? 4.5 : 3, 0, Math.PI * 2);
-        ctx.fillStyle = col.a;
-        ctx.fill();
+        this.dot(x4, y4, this.pointRadius, col.a);
       }
+      ctx.globalAlpha = 1;
     }
   }
 }

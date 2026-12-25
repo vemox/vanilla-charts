@@ -1,14 +1,16 @@
 import {
   ChartBase,
-  finiteRange,
-  fmtStep,
-  niceStep,
-  pointAndFigure,
-  priceOf,
   type ChartOptions,
+  type Entrance,
   type FigureColumn,
   type PriceRow,
   type TooltipRow,
+  finiteRange,
+  fmtStep,
+  hair,
+  niceStep,
+  pointAndFigure,
+  priceOf,
 } from "../core.ts";
 
 export interface PointFigureOptions extends ChartOptions {
@@ -33,6 +35,8 @@ const MIN_CELL = 5;
 
 /** X columns rise, O columns fall. Time is discarded. */
 export class PointFigureChart extends ChartBase<PriceRow> {
+  protected override morphs = false;
+  protected override entrance: Entrance = "reveal";
   boxSize: number | null;
   reversal: number;
   private painted: { gen: number; value: FigureColumn[] } | null = null;
@@ -94,7 +98,7 @@ export class PointFigureChart extends ChartBase<PriceRow> {
     const i = box.first + Math.floor((this.mx - box.x(box.first)) / box.cellW);
     const col = cols[i];
     if (!col || i < box.first) return;
-    if (this.my >= box.y(col.high) && this.my <= box.y(col.low) + box.cellH) this.hoverIdx = i;
+    this.hoverIdx = i;
   }
 
   override render(): void {
@@ -112,33 +116,29 @@ export class PointFigureChart extends ChartBase<PriceRow> {
     }
     const pad = this.pad;
     const w = this.w - pad.left - pad.right;
-    const rows = box.high - box.low + 1;
     const step = Math.max(1, Math.ceil(18 / box.cellH));
     const size = this.box();
     ctx.font = this.font;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     ctx.strokeStyle = this.theme.grid;
-    ctx.lineWidth = this.gridWidth;
+    ctx.lineWidth = hair(this.gridWidth);
     ctx.fillStyle = this.theme.muted;
-    ctx.beginPath();
-    for (let r = 0; r < rows; r += step) {
-      const level = box.low + r;
-      const y = Math.round(box.y(level) + box.cellH) + 0.5;
-      ctx.moveTo(pad.left, y);
-      ctx.lineTo(pad.left + w, y);
-      ctx.fillText(fmtStep(level * size, fine(size)), pad.left - 8, box.y(level) + box.cellH / 2);
+    // Labels sit on round multiples of the step. Lines run between the boxes.
+    const from = Math.ceil(box.low / step) * step;
+    for (let level = from; level <= box.high; level += step) {
+      const y = box.y(level) + box.cellH;
+      this.rule(pad.left, y, pad.left + w, y, this.theme.grid, this.gridWidth);
+      ctx.fillText(fmtStep(level * size, fine(step * size)), pad.left - 8, y);
     }
-    ctx.stroke();
-
-    const rx = Math.max(1, box.cellW / 2 - Math.max(1, box.cellW * 0.16));
-    const ry = Math.max(1, box.cellH / 2 - Math.max(1, box.cellH * 0.14));
-    ctx.lineWidth = Math.min(this.lineWidth * 0.8, Math.max(1, Math.min(rx, ry) * 0.6));
+    const rx = Math.max(1, Math.min(box.cellW / 2 - Math.max(1, box.cellW * 0.16), box.cellH * 0.62));
+    const ry = Math.max(1, box.cellH / 2 - Math.max(1, box.cellH * 0.12));
+    ctx.lineWidth = Math.min(this.lineWidth, Math.max(1, Math.min(rx, ry) * 0.6));
     ctx.lineCap = "round";
     for (let i = box.first; i < cols.length; i++) {
       const col = cols[i];
       const cx = box.x(i) + box.cellW / 2;
-      ctx.globalAlpha = this.hoverIdx < 0 || i === this.hoverIdx ? 1 : 0.45;
+      ctx.globalAlpha = this.focus(i);
       ctx.strokeStyle = col.dir > 0 ? this.theme.good : this.theme.bad;
       ctx.beginPath();
       for (let level = col.low; level <= col.high; level++) {

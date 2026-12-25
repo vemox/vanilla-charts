@@ -1,4 +1,12 @@
-import { ChartBase, rgba, fillSmoothBand, maxOf, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type Point,
+  type TooltipRow,
+  fillSmoothBand,
+  maxOf,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -14,6 +22,7 @@ function ranksOf(values: readonly unknown[]): number[] {
 }
 
 export class BumpAreaChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bump Area Chart", "bumparea", { streamable: false, showStats: false, ...options });
 
@@ -99,9 +108,8 @@ export class BumpAreaChart extends ChartBase<Row> {
     for (let s = 0; s < this.data.length; s++) {
       const d = data[s];
       const col = this.tone(d);
-      const hov = s === this.hoverIdx;
-      const topPts = [],
-        botPts = [];
+      const topPts: Point[] = [],
+        botPts: Point[] = [];
       for (let t2 = 0; t2 < p; t2++) {
         const rank = ranks[t2][s];
         const bandH = (d.values[t2] / maxVal) * slotH * 0.75;
@@ -109,17 +117,20 @@ export class BumpAreaChart extends ChartBase<Row> {
         topPts.push({ x: PAD.left + (t2 / (p - 1)) * w, y: y0 });
         botPts.push({ x: PAD.left + (t2 / (p - 1)) * w, y: y0 + bandH });
       }
-      const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + h);
-      grad.addColorStop(0, rgba(col.a, hov ? 0.8 : 0.5));
-      grad.addColorStop(1, rgba(col.a, 0.15));
       fillSmoothBand(ctx, topPts, botPts);
-      ctx.fillStyle = grad;
+      ctx.globalAlpha = this.focus(s, 0.25);
+      ctx.fillStyle = col.a;
       ctx.fill();
+      ctx.globalAlpha = 1;
+      // Bands that cross are parted by a line of the card.
+      ctx.strokeStyle = this.theme.marker;
+      ctx.lineWidth = Math.max(0.01, this.css.gap / 2);
+      ctx.stroke();
     }
     ctx.fillStyle = this.theme.muted;
     ctx.font = FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    for (let t3 = 0; t3 < p; t3++) ctx.fillText(periods[t3], PAD.left + (t3 / (p - 1)) * w, PAD.top + h + 8);
+    this.drawXLabels(PAD.left, PAD.top + h, w, periods, "point");
   }
 }

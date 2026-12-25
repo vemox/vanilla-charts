@@ -1,17 +1,20 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
   PALETTE,
+  type TooltipRow,
+  barCorners,
   clamp,
   fitRadius,
   roundRect,
-  type ChartOptions,
-  type TooltipRow,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 /** The first row's `value` against its `target`, on a scale of `max` (default 100). */
 export class SparkBulletChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spark Bullet", "sparkbullet", { showStats: false, mini: true, ...options });
     this.start();
@@ -52,42 +55,34 @@ export class SparkBulletChart extends ChartBase<Row> {
     const full = Number(row.max) > 0 ? Number(row.max) : this.full;
     const y = this.h / 2 + 4;
     const bandH = this.h * 0.4;
-    const w = this.w - 12;
+    const w = this.w - 4;
     ctx.clearRect(0, 0, this.w, this.h);
     ctx.fillStyle = this.track;
-    roundRect(ctx, 6, y - bandH / 2, w, bandH, fitRadius(w, bandH, this.barRadius));
+    roundRect(ctx, 2, y - bandH / 2, w, bandH, fitRadius(w, bandH, this.barRadius));
     ctx.fill();
     const size = clamp(row.value / full, 0, 1) * w;
-    const fill = ctx.createLinearGradient(6, 0, 6 + size, 0);
-    fill.addColorStop(0, PALETTE[0].a);
-    fill.addColorStop(1, PALETTE[0].b);
     roundRect(
       ctx,
-      6,
-      y - bandH * 0.3,
+      2,
+      y - bandH * 0.25,
       size,
-      bandH * 0.6,
-      fitRadius(size, bandH * 0.6, this.barRadius * 0.75),
+      bandH * 0.5,
+      barCorners(size, bandH * 0.5, this.barRadius * 0.75, "right"),
     );
-    ctx.fillStyle = fill;
+    ctx.fillStyle = PALETTE[0].a;
     ctx.fill();
     if (Number.isFinite(row.target)) {
-      const x = 6 + clamp(row.target / full, 0, 1) * w;
-      ctx.strokeStyle = this.theme.fg;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x, y - bandH * 0.55);
-      ctx.lineTo(x, y + bandH * 0.55);
-      ctx.stroke();
+      const x = 2 + clamp(row.target / full, 0, 1) * w;
+      this.rule(x - 1, y - bandH * 0.38, x - 1, y + bandH * 0.38, this.theme.fg, this.css.targetWidth);
     }
-    const font = this.textFont(700, 12);
+    const font = this.textFont(600, 13);
     ctx.fillStyle = this.theme.fg;
     ctx.font = font;
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
     ctx.fillText(
       this.cut(`${this.short(row.value)}${row.named ? ` ${row.label}` : ""}`, w, font),
-      6,
+      2,
       y - bandH / 2 - 5,
     );
   }

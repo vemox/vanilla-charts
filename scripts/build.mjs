@@ -1,6 +1,6 @@
 /** Compile src/ to dist/ and check what came out. */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -8,9 +8,7 @@ const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const css = readFileSync(at("src/style.css"), "utf8");
 
 // The stylesheet as a module, for JSR and for pages without a CSS loader.
-writeFileSync(
-  at("src/styles.ts"),
-  `/** Generated from style.css by \`npm run build\`. Edit that file instead. */
+const styles = `/** Generated from style.css by \`npm run build\`. Edit that file instead. */
 
 /** The stylesheet that \`@vemox/vanilla-charts/style.css\` holds. */
 export const css: string = ${JSON.stringify(css)};
@@ -26,8 +24,10 @@ export function injectStyles(target: Document = document): HTMLStyleElement {
   target.head.append(style);
   return style;
 }
-`,
-);
+`;
+// Untouched when nothing changed, so a running dev server does not reload for it.
+if (!existsSync(at("src/styles.ts")) || readFileSync(at("src/styles.ts"), "utf8") !== styles)
+  writeFileSync(at("src/styles.ts"), styles);
 
 rmSync(at("dist"), { recursive: true, force: true });
 const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");

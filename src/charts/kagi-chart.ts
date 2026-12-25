@@ -1,15 +1,20 @@
 import {
-  type Scale,
   ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type KagiLine,
+  type PriceRow,
+  type Scale,
+  type TooltipRow,
+  fillBox,
   finiteRange,
   fmtStep,
+  hair,
   kagiLines,
   niceStep,
   priceOf,
-  type ChartOptions,
-  type KagiLine,
-  type PriceRow,
-  type TooltipRow,
+  slotAt,
+  snap,
 } from "../core.ts";
 
 export interface KagiOptions extends ChartOptions {
@@ -30,6 +35,8 @@ const MIN_SLOT = 5;
 
 /** Price turns, not time. Line weight carries the yin or yang state. */
 export class KagiChart extends ChartBase<PriceRow> {
+  protected override morphs = false;
+  protected override entrance: Entrance = "wipe";
   reversal: number | null;
   private painted: { gen: number; value: KagiLine[] } | null = null;
 
@@ -77,17 +84,12 @@ export class KagiChart extends ChartBase<PriceRow> {
   }
 
   override updateHover(): void {
-    this.hoverIdx = -1;
     const lines = this.lines();
     const box = this.layout(lines);
-    if (!box) return;
-    const reach = Math.min(8, box.slot / 2);
-    const i = box.first + Math.round((this.mx - box.x(box.first)) / box.slot);
-    const line = lines[i];
-    if (!line || i < box.first || Math.abs(this.mx - box.x(i)) > reach) return;
-    const a = box.y(line.from);
-    const b = box.y(line.to);
-    if (this.my >= Math.min(a, b) - 3 && this.my <= Math.max(a, b) + 3) this.hoverIdx = i;
+    const i = box
+      ? slotAt(this.mx, this.pad.left, this.w - this.pad.left - this.pad.right, lines.length - box.first)
+      : -1;
+    this.hoverIdx = box && i >= 0 ? box.first + i : -1;
   }
 
   override render(): void {
@@ -107,28 +109,27 @@ export class KagiChart extends ChartBase<PriceRow> {
     const w = this.w - pad.left - pad.right;
     const h = this.h - pad.top - pad.bottom;
     this.drawYAxis(pad.left, pad.top, w, h, box.axis);
-    const thick = Math.max(2, Math.round(this.lineWidth * 2));
-    const thin = Math.max(1, Math.round(this.lineWidth * 0.6));
+    const thick = Math.max(2, Math.round(this.lineWidth * 3));
+    const thin = this.lineWidth;
     for (let i = box.first; i < lines.length; i++) {
       const line = lines[i];
-      const x = Math.round(box.x(i));
-      const hot = i === this.hoverIdx;
-      ctx.globalAlpha = this.hoverIdx < 0 || hot ? 1 : 0.45;
+      const x = snap(box.x(i));
+      ctx.globalAlpha = this.focus(i);
       for (const piece of line.pieces) {
-        const size = piece.yang ? thick : thin;
-        const top = Math.round(Math.min(box.y(piece.from), box.y(piece.to)));
-        const end = Math.round(Math.max(box.y(piece.from), box.y(piece.to)));
+        const size = hair(piece.yang ? thick : thin);
+        const top = snap(Math.min(box.y(piece.from), box.y(piece.to)));
+        const end = snap(Math.max(box.y(piece.from), box.y(piece.to)));
         ctx.fillStyle = piece.yang ? this.theme.good : this.theme.bad;
-        ctx.fillRect(x - Math.floor(size / 2), top, size, Math.max(1, end - top));
+        fillBox(ctx, x - snap(size / 2 - 0.01), top, size, Math.max(1, end - top));
       }
       if (i + 1 < lines.length) {
         const last = line.pieces[line.pieces.length - 1];
-        const size = last.yang ? thick : thin;
-        const next = Math.round(box.x(i + 1));
+        const size = hair(last.yang ? thick : thin);
+        const next = snap(box.x(i + 1));
         ctx.fillStyle = last.yang ? this.theme.good : this.theme.bad;
         // The shoulder covers both stems so the corners meet square.
-        const left = x - Math.floor(size / 2);
-        ctx.fillRect(left, Math.round(box.y(line.to)) - Math.floor(size / 2), next - x + size, size);
+        const left = x - snap(size / 2 - 0.01);
+        fillBox(ctx, left, snap(box.y(line.to)) - snap(size / 2 - 0.01), next - x + size, size);
       }
     }
     ctx.globalAlpha = 1;

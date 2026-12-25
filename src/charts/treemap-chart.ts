@@ -1,4 +1,4 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow, fitRadius, roundRect, snap } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -11,7 +11,11 @@ interface Tile {
 }
 
 /** Squarified treemap: area follows `value`, and tiles stay close to square. */
+/** Space between tiles. */
+const GAP = 2;
+
 export class TreemapChart extends ChartBase<Row> {
+  protected override morphs = false;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Treemap", "treemap", { streamable: false, showStats: false, ...options });
     this.start();
@@ -30,8 +34,8 @@ export class TreemapChart extends ChartBase<Row> {
       .sort((a, b) => b.value - a.value);
     const total = items.reduce((sum, item) => sum + item.value, 0);
     const out: Tile[] = [];
-    let box = { x: 0, y: 0, w: this.w, h: this.h };
-    const unit = (this.w * this.h) / (total || 1);
+    let box = { x: 0, y: 0, w: this.w + GAP, h: this.h + GAP };
+    const unit = ((this.w + GAP) * (this.h + GAP)) / (total || 1);
     let at = 0;
     while (at < items.length) {
       const side = Math.min(box.w, box.h) || 1;
@@ -96,20 +100,29 @@ export class TreemapChart extends ChartBase<Row> {
     if (tiles.length === 0) return this.drawEmpty("No values above zero");
     for (const tile of tiles) {
       const row = rows[tile.index];
-      const fill = rgba(this.tone(row).a, tile.index === this.hoverIdx ? 1 : 0.82);
-      const x = Math.round(tile.x);
-      const y = Math.round(tile.y);
-      const w = Math.round(tile.x + tile.w) - x - 1;
-      const h = Math.round(tile.y + tile.h) - y - 1;
+      const fill = this.tone(row).a;
+      const x = snap(tile.x);
+      const y = snap(tile.y);
+      const w = snap(tile.x + tile.w) - x - GAP;
+      const h = snap(tile.y + tile.h) - y - GAP;
+      if (!(w > 0) || !(h > 0)) continue;
+      ctx.globalAlpha = this.focus(tile.index);
+      roundRect(ctx, x, y, w, h, fitRadius(w, h, 4));
       ctx.fillStyle = fill;
-      ctx.fillRect(x, y, Math.max(0, w), Math.max(0, h));
-      if (w < 44 || h < 24) continue;
-      const font = this.textFont(600, 11);
-      ctx.fillStyle = this.textOn(fill);
-      ctx.font = font;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(this.cut(row.label, w - 12, font), x + 6, y + 6);
+      ctx.fill();
+      if (w >= 40 && h >= 24) {
+        const font = this.textFont(600, 12);
+        ctx.fillStyle = this.textOn(fill);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = font;
+        ctx.fillText(this.cut(row.label, w - 18, font), x + 9, y + 9);
+        if (h >= 44) {
+          ctx.font = this.textFont(400, 11);
+          ctx.fillText(this.short(row.value), x + 9, y + 26);
+        }
+      }
+      ctx.globalAlpha = 1;
     }
   }
 }

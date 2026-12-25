@@ -40,7 +40,7 @@ const chart = new LineChart(document.querySelector("#sales"), {
 });
 ```
 
-Every chart has the same constructor: an element and an options object. The chart fills the width of the element. Its plot is 270px tall. Set another height with `.cc-plot { height: … }`.
+Every chart has the same constructor: an element and an options object. The chart fills the width of the element. Its plot is 270px tall. Set another height with `--charts-plot-height`.
 
 A chart without rows shows “No data”. `sample: true` fills it with made-up rows, which is useful for a gallery or a first look.
 
@@ -78,10 +78,14 @@ chart.clear();
 | `tooltip` | built in | `(row, index) => ({ title, rows })`. Leave a field out to keep the built-in text |
 | `caption` | depends on the chart | Short text inside a gauge, donut, or stat card |
 | `theme` | `"dark"` | `"dark"`, `"light"`, or an object with theme colors |
-| `padding` | `{ top: 28, right: 18, bottom: 36, left: 48 }` | Space around the plot |
+| `padding` | `{ top: 16, right: 16, bottom: 30, left: 44 }` | Space around the plot |
 | `showStats` | `false` | Row count, average, and maximum below the plot |
 | `fontFamily`, `fontSize` | page font stack, `11` | Canvas text |
 | `maxDpr` | `3` | Upper limit for the canvas resolution |
+| `animation` | `true` | `false`, or durations. See [Motion](#motion) |
+| `zoom` | `false` | `true`, or an object. See [Zoom](#zoom) |
+| `onZoom` | none | `({ from, to }) => void` with the rows in view, after a person zoomed or moved the chart |
+| `arrays` | none | Number arrays instead of rows, for line and area charts. See [Large series](#large-series) |
 | `sample` | `false` | Made-up rows |
 | `onError` | console | Called when this chart fails to draw |
 
@@ -112,13 +116,121 @@ chart.appendData(rows, {
 
 A hidden page does not draw. Rows wait in the queue, up to `maxPendingPoints` (200,000), and the call returns how many were accepted and dropped. `chart.flushPending()` applies the queue at once.
 
-`transition: { enabled: true }` lets the value axis of line and area charts glide to a new range.
+A zoomed chart that shows the newest row keeps showing it. `transition: { enabled: true }` lets the value axis of line and area charts glide to a new range.
+
+## Motion
+
+Charts enter when they scroll into view, move from old to new rows, and fade marks in and out under the pointer. All of it can be turned off or timed:
+
+```ts
+import { Engine, LineChart } from "@vemox/vanilla-charts";
+
+Engine.animation = false; // every chart on the page
+
+new LineChart(element, { data, animation: false }); // one chart
+new LineChart(element, { data, animation: { enter: 300, update: 200, hover: 80, easing: "linear" } });
+
+chart.setAnimation(false); // later
+chart.replay(); // enter again
+```
+
+```css
+.dashboard {
+  --charts-animation: none; /* or single durations: */
+  --charts-enter-duration: 300ms;
+}
+```
+
+`enter` is 600 ms, `update` 400 ms, and `hover` 140 ms. The first of these that applies wins: the system setting for reduced motion, `Engine.animation = false`, the `animation` option, CSS. More than 2,000 rows are swapped without a transition, and `appendData` never waits for one.
+
+## Zoom
+
+```ts
+const chart = new CandleChart(element, {
+  data: bars,
+  zoom: true,
+  onZoom: ({ from, to }) => console.log(from, to),
+});
+
+chart.zoomTo(200, 320); // rows by index, both included
+chart.view; // { from: 200, to: 320 }
+chart.resetZoom();
+```
+
+| Input | Effect |
+|---|---|
+| Drag over the plot | Zoom into the marked part |
+| Shift and drag, or a sideways wheel | Move the view |
+| Ctrl or ⌘ and the wheel, or a trackpad pinch | Zoom at the pointer |
+| Two fingers, one finger sideways | Zoom, and move the view |
+| Double click | Show everything |
+| `+` `−` `0`, Shift with `←` `→` | Zoom in, zoom out, everything, move. The plot needs the focus |
+| Strip below the plot | Drag the window, pull its ends, or press beside it |
+
+The wheel alone scrolls the page. Pass an object to change that and the rest:
+
+```ts
+zoom: {
+  wheel: true, // zoom with the wheel alone
+  drag: "pan", // a drag moves the view instead of marking a part
+  overview: false, // no strip
+  buttons: false, // no buttons
+  minRows: 20, // fewest rows in view. Default 5
+}
+```
+
+`zoom` works on charts with an order along x: Area, Multi-Series Line, Smooth Trend Lines, Layered Area, Stacked Area, 100% Stacked Area, Step Line, Step Area, Range Area, Dual-Axis Line, Stream Graph, Gradient Bar, Stacked Bar, Grouped Bar, 100% Stacked Bar, Diverging Bar, Lollipop, Candlestick, OHLC, Price / Volume, 1D Heatmap, and Error Bar. Other charts ignore it. The value axis fits the rows in view.
+
+`zoomTo` does not call `onZoom`, so two charts can follow each other without a loop:
+
+```ts
+const price = new LineChart(a, { data, zoom: true, onZoom: ({ from, to }) => volume.zoomTo(from, to) });
+const volume = new AreaChart(b, { data, zoom: true, onZoom: ({ from, to }) => price.zoomTo(from, to) });
+```
 
 ## Large series
 
-Line and area charts reduce a long series to the lowest and highest row per pixel column, so a one-row spike stays visible. Scatter charts above 2,000 rows draw one mark per screen cell, and the tooltip says how many rows share it. Hover always finds a real row.
+Line and area charts build an index over a long series: the lowest, highest, and mean value of blocks of rows. A draw reads a few blocks for each pixel, so a hundred million rows draw as fast as a thousand. Where many rows share a pixel, the chart shows their range as a band and their mean as a line. A one-row spike stays visible. Zoomed in, the band turns into a line and then into single points.
 
-The other charts draw every row. They are meant for what a person can read: hundreds of marks, not a hundred thousand.
+Row objects are fine up to about a million. For more, pass plain arrays. A `Float32Array` takes 4 bytes for each value, an object about 100.
+
+```ts
+const chart = new LineChart(element, {
+  zoom: true,
+  series: ["Voltage"],
+  arrays: {
+    y: voltage, // a typed array, or one array for each series. NaN is a gap
+    start: Date.UTC(2026, 0, 1), // x of the first row. Default 1
+    step: 1000, // distance between rows. Default 1
+    time: true, // x is milliseconds, so show dates and times
+  },
+});
+
+chart.setArrays({ y: next }); // other rows
+```
+
+The chart keeps your arrays and does not copy them. After a change in place, call `setArrays` again.
+
+The index takes a few milliseconds for a million rows and several hundred for a hundred million. Build it in a worker to keep the page free. The arrays move over without a copy:
+
+```ts
+// worker.ts
+import { buildIndex } from "@vemox/vanilla-charts/arrays";
+
+addEventListener("message", async ({ data: url }) => {
+  const y = new Float32Array(await (await fetch(url)).arrayBuffer());
+  const index = buildIndex(y);
+  const parts = index.levels.flatMap(({ min, max, mean }) => [min.buffer, max.buffer, mean.buffer]);
+  postMessage({ y, index }, { transfer: [y.buffer, ...parts] });
+});
+
+// page.ts
+worker.addEventListener("message", ({ data }) => chart.setArrays(data));
+```
+
+A hundred million rows are 400 MB. That is fine on a desktop and too much for most phones.
+
+Scatter charts above 2,000 rows draw one mark per screen cell, and the tooltip says how many rows share it. The other charts draw every row in view. They are meant for what a person can read: hundreds of marks at a time, not a hundred thousand. With `zoom`, bar and price charts can hold long series and show a part of them.
 
 ## Import one chart
 
@@ -143,7 +255,7 @@ CSS variables do the same without code, and follow your page. See [CSS variables
   --charts-background: var(--surface);
   --charts-foreground: var(--text);
   --charts-series-1: oklch(0.72 0.14 185);
-  --charts-line-width: 3px;
+  --charts-line-width: 1.5px;
 }
 ```
 
@@ -154,6 +266,8 @@ CSS variables do the same without code, and follow your page. See [CSS variables
 | `update()` | Draws on the next frame |
 | `resize()` | Measures the element again. A `ResizeObserver` calls it for you |
 | `setTheme(theme)` | Swaps the colors |
+| `setAnimation(value)` | Changes the `animation` option |
+| `replay()` | Lets the chart enter once more |
 | `restyle()` | Reads the CSS variables again. A changed `class` or `data-theme` on any parent, and a new color scheme, do this for you |
 | `destroy()` | Removes the listeners and the elements, and lets go of your rows |
 
@@ -179,10 +293,10 @@ The transforms are exported as functions: `heikinAshi`, `renkoBricks`, `kagiLine
 
 ## Accessibility
 
-- The canvas is focusable and has the title as its name, with `description` after it. Arrow keys, Home, and End step through the marks and announce each one. Escape closes the tooltip.
+- The canvas is focusable and has the title as its name, with `description` after it. Arrow keys, Home, and End step through the marks and announce each one. Escape closes the tooltip. On a chart with `zoom`, plus, minus, and 0 change the view, and Shift with the arrow keys moves it.
 - On a touch screen a tap opens the tooltip. It stays until the next tap or scroll.
 - The tooltip and the legend are HTML text. Values are never parsed as HTML.
-- Under `prefers-reduced-motion`, transitions and sample streams are off.
+- Under `prefers-reduced-motion`, all motion and sample streams are off. No option turns them back on.
 - A canvas has no structure for a screen reader. If the numbers matter, put a table with the same rows next to the chart.
 
 ## Your own chart

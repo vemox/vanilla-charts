@@ -1,4 +1,4 @@
-import { ChartBase, PALETTE, clamp, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, PALETTE, type TooltipRow, clamp, fillBox, rgba } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -59,24 +59,21 @@ export class StatusListChart extends ChartBase<Row> {
     const rowH = this.h / this.data.length;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const y = rowH * i + rowH / 2;
-      if (hov) {
-        ctx.fillStyle = rgba(this.highlight, 0.4);
-        ctx.fillRect(0, rowH * i, this.w, rowH);
+      if (i > 0) this.rule(0, rowH * i, this.w, rowH * i, this.theme.grid);
+      if (this.lit(i) > 0) {
+        ctx.fillStyle = rgba(this.highlight, 0.4 * this.lit(i));
+        fillBox(ctx, 0, rowH * i, this.w, rowH);
       }
       const col = d.status === "ok" ? this.theme.good : d.status === "fail" ? this.theme.bad : PALETTE[4].a;
-      ctx.beginPath();
-      ctx.arc(10, y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = col;
-      ctx.fill();
+      this.dot(12, y, 4, col, 0);
       ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(600, 11);
+      ctx.font = this.textFont(500, 12);
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.cut(d.label, this.w * 0.6, ctx.font), 22, y);
+      ctx.fillText(this.cut(d.label, this.w * 0.6, ctx.font), 24, y);
       ctx.fillStyle = col;
-      ctx.font = this.textFont(700, 10);
+      ctx.font = this.textFont(600, 11);
       ctx.textAlign = "right";
       ctx.fillText(d.status.toUpperCase(), this.w - 8, y);
     }

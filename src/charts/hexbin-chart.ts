@@ -1,4 +1,4 @@
-import { ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, PALETTE, type TooltipRow, mixColor } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -28,21 +28,32 @@ export class HexbinChart extends ChartBase<Row> {
     return this.bins().hexes.length;
   }
 
+  /** Distance from the center of a hexagon to its corners. */
+  private get size(): number {
+    return Math.max(6, Math.min((this.w - this.pad.left - this.pad.right) / 26, 16));
+  }
+
+  /** The axes end this far inside the plot, so the outer hexagons stay whole. */
+  private get inset(): number {
+    return Math.min(this.size, this.h / 6);
+  }
+
   private bins(): { hexes: Hex[]; size: number } {
     const PAD = this.pad;
     const w = Math.max(1, this.w - PAD.left - PAD.right);
     const h = Math.max(1, this.h - PAD.top - PAD.bottom);
     const key = `${this.dataGen}:${this.data.length}:${w}x${h}`;
     if (this.kept?.key === key) return this.kept;
-    const size = Math.max(6, Math.min(w / 24, 16));
+    const size = this.size;
     const stepX = size * Math.sqrt(3);
     const stepY = size * 1.5;
     const ax = this.xScale();
     const ay = this.yScale();
+    const inset = this.inset;
     const found = new Map<string, Hex>();
     for (const row of this.rows()) {
-      const px = ax.at(row.x) * w;
-      const py = h - ay.at(row.y) * h;
+      const px = inset + ax.at(row.x) * (w - inset * 2);
+      const py = h - inset - ay.at(row.y) * (h - inset * 2);
       if (!(px >= 0) || !(py >= 0) || px > w || py > h) continue;
       // The two candidate rows overlap by half a step. The nearer center wins.
       let best: { id: string; x: number; y: number } | null = null;
@@ -78,8 +89,12 @@ export class HexbinChart extends ChartBase<Row> {
     const PAD = this.pad;
     const ax = this.xScale();
     const ay = this.yScale();
-    const x = ax.lo + ((hex.x - PAD.left) / (this.w - PAD.left - PAD.right)) * (ax.hi - ax.lo);
-    const y = ay.hi - ((hex.y - PAD.top) / (this.h - PAD.top - PAD.bottom)) * (ay.hi - ay.lo);
+    const x =
+      ax.lo +
+      ((hex.x - PAD.left - this.inset) / (this.w - PAD.left - PAD.right - this.inset * 2)) * (ax.hi - ax.lo);
+    const y =
+      ay.hi -
+      ((hex.y - PAD.top - this.inset) / (this.h - PAD.top - PAD.bottom - this.inset * 2)) * (ay.hi - ay.lo);
     return [
       {
         label: `Around X ${this.fmt(+x.toPrecision(3))}, Y ${this.fmt(+y.toPrecision(3))}`,
@@ -99,25 +114,24 @@ export class HexbinChart extends ChartBase<Row> {
     ctx.clearRect(0, 0, this.w, this.h);
     const w = this.w - PAD.left - PAD.right;
     const h = this.h - PAD.top - PAD.bottom;
-    this.drawYAxis(PAD.left, PAD.top, w, h, this.yScale());
+    const inset = this.inset;
+    this.drawYAxis(PAD.left, PAD.top + inset, w, h - inset * 2, this.yScale());
     const { hexes, size } = this.bins();
     const most = hexes.reduce((m, hex) => Math.max(m, hex.count), 1);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(PAD.left, PAD.top, w, h);
-    ctx.clip();
     hexes.forEach((hex, i) => {
       ctx.beginPath();
       for (let k = 0; k < 6; k++) {
         const angle = Math.PI / 6 + (k * Math.PI) / 3;
-        ctx.lineTo(hex.x + Math.cos(angle) * (size - 0.75), hex.y + Math.sin(angle) * (size - 0.75));
+        ctx.lineTo(
+          hex.x + Math.cos(angle) * (size - this.css.gap * 0.4),
+          hex.y + Math.sin(angle) * (size - this.css.gap * 0.4),
+        );
       }
       ctx.closePath();
-      ctx.fillStyle =
-        i === this.hoverIdx ? this.theme.fg : rgba(PALETTE[1].a, 0.15 + (hex.count / most) * 0.8);
+      ctx.fillStyle = mixColor(this.theme.marker, PALETTE[1].a, 0.16 + (hex.count / most) * 0.84);
       ctx.fill();
+      this.outline(i);
     });
-    ctx.restore();
-    this.drawXAxis(PAD.left, PAD.top + h, w, this.xScale());
+    this.drawXAxis(PAD.left + inset, PAD.top + h, w - inset * 2, this.xScale());
   }
 }

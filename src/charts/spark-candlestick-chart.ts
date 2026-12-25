@@ -1,8 +1,18 @@
-import { ChartBase, genOhlcBar, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  clamp,
+  genOhlcBar,
+  measureText,
+  slotAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SparkCandlestickChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   last = 100;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spark Candles", "sparkcandles", {
@@ -38,32 +48,14 @@ export class SparkCandlestickChart extends ChartBase<Row> {
     return [{ label: this.price(item.c), color: item.c >= item.o ? this.theme.good : this.theme.bad }];
   }
 
+  /** Room for the last price, right of the candles. */
+  private get side(): number {
+    const last = this.rows()[this.data.length - 1]?.c;
+    return measureText(this.ctx, this.textFont(700, 12), this.price(last)) + 10;
+  }
+
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length) return;
-    let lo = Infinity,
-      hi = -Infinity;
-    for (let i = 0; i < data.length; i++) {
-      lo = Math.min(lo, data[i].l);
-      hi = Math.max(hi, data[i].h);
-    }
-    const room = (hi - lo) * 0.04 || Math.abs(hi) * 0.01 || 1;
-    lo -= room;
-    hi += room;
-    const slot = this.w / data.length,
-      h = this.h - 16;
-    const yFor = (v: number) => 4 + h - ((v - lo) / (hi - lo || 1)) * h;
-    const iSlot = Math.floor(this.mx / slot);
-    if (iSlot < 0 || iSlot >= data.length) return;
-    const d = data[iSlot],
-      x = iSlot * slot + slot / 2,
-      bw = slot * 0.4;
-    const top = Math.min(yFor(d.o), yFor(d.c)),
-      bh = Math.max(1.5, Math.abs(yFor(d.c) - yFor(d.o)));
-    const onWick = Math.abs(this.mx - x) <= 4 && this.my >= yFor(d.h) - 2 && this.my <= yFor(d.l) + 2;
-    const onBody = this.mx >= x - bw / 2 && this.mx <= x + bw / 2 && this.my >= top && this.my <= top + bh;
-    if (onWick || onBody) this.hoverIdx = iSlot;
+    this.hoverIdx = slotAt(this.mx, 0, this.w - this.side, this.data.length);
   }
 
   override render(): void {
@@ -84,35 +76,24 @@ export class SparkCandlestickChart extends ChartBase<Row> {
     const room = (hi - lo) * 0.04 || Math.abs(hi) * 0.01 || 1;
     lo -= room;
     hi += room;
-    const slot = this.w / this.data.length;
-    const h = this.h - 16;
+    const slot = (this.w - this.side) / this.data.length;
+    const h = this.h - 8;
     const yFor = (v: any) => 4 + h - ((v - lo) / (hi - lo || 1)) * h;
     const last = data[this.data.length - 1].c,
       first = data[0].o;
     ctx.fillStyle = last >= first ? this.theme.good : this.theme.bad;
     ctx.font = this.textFont(700, 12);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(this.price(last), 4, this.h);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(this.price(last), this.w, clamp(yFor(last), 8, this.h - 8));
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const d = data[i2];
       const x = i2 * slot + slot / 2;
       const up = d.c >= d.o;
       const col = up ? this.theme.good : this.theme.bad;
-      const hov = i2 === this.hoverIdx;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = hov ? 2 : 1.2;
-      ctx.beginPath();
-      ctx.moveTo(x, yFor(d.h));
-      ctx.lineTo(x, yFor(d.l));
-      ctx.stroke();
-      const bw = slot * 0.4;
-      const yO = yFor(d.o),
-        yC = yFor(d.c);
-      const top = Math.min(yO, yC),
-        bh = Math.max(1.5, Math.abs(yC - yO));
-      ctx.fillStyle = col;
-      ctx.fillRect(x - bw / 2, top, bw, bh);
+      ctx.globalAlpha = this.focus(i2);
+      this.candle(x, Math.max(3, slot * 0.6), yFor(d.h), yFor(d.l), yFor(d.o), yFor(d.c), col);
+      ctx.globalAlpha = 1;
     }
   }
 }

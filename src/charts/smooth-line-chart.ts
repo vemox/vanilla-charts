@@ -1,12 +1,14 @@
 import {
-  type Scale,
   ChartBase,
-  PALETTE,
-  drawSmoothPath,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type Scale,
   type TooltipRow,
+  drawSmoothPath,
+  pointAt,
 } from "../core.ts";
-import { nearestSmoothSeries, nearestSeriesSegment, decimateUnion } from "../lod.ts";
 
 type Row = Record<string, any>;
 
@@ -17,6 +19,8 @@ function valueOf(row: Row, s: number): number {
 }
 
 export class SmoothLineChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Smooth Trend Lines", "smooth", { streamable: false, showStats: false, ...options });
     this.nameSeries("values");
@@ -34,10 +38,7 @@ export class SmoothLineChart extends ChartBase<Row> {
   }
 
   private axis(): Scale {
-    return this.valueScale(
-      this.rows().flatMap((row) => row.values ?? [row.y]),
-      1.05,
-    );
+    return this.valueScale(this.rows().flatMap((row) => row.values ?? [row.y]));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
@@ -53,54 +54,19 @@ export class SmoothLineChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    this.hit = null;
+    const { left, right, top, bottom } = this.pad;
     const n = this.data.length;
-    if (n < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
+    const w = this.w - left - right;
+    const h = this.h - top - bottom;
     const rows = this.rows();
-    const count = this.seriesCount();
     const axis = this.axis();
-    const xAt = (i: number) => PAD.left + (i / (n - 1)) * w;
-    const yAt = (s: number, i: number) => PAD.top + h - axis.at(valueOf(rows[i], s)) * h;
-    const hit =
-      n <= 64
-        ? nearestSmoothSeries(this.mx, this.my, n, xAt, yAt, count, 16)
-        : nearestSeriesSegment(
-            this.mx,
-            this.my,
-            decimateUnion(
-              n,
-              count,
-              (s: number, i: number) => valueOf(rows[i], s),
-              Math.max(8, Math.ceil(w * 2)),
-            ),
-            xAt,
-            yAt,
-            count,
-            14,
-          );
-    if (!hit) {
-      this.hoverIdx = -1;
-      return;
-    }
-    this.hoverIdx = hit.sourceIndex;
-    this.hit = {
-      datum: rows[hit.sourceIndex],
-      sourceIndex: hit.sourceIndex,
-      seriesIndex: hit.seriesIndex,
-      sourceRange: [hit.left, hit.right],
-      markType: "smooth",
-      distancePx: hit.dist,
-      anchorX: hit.x,
-      anchorY: hit.y,
-      aggregated: hit.right - hit.left > 1,
-      aggregateCount: hit.right - hit.left + 1,
-    };
+    this.hoverIdx = pointAt(this.mx, left, w, n);
+    this.hitSeries(
+      "smooth",
+      left + (this.hoverIdx / (n - 1)) * w,
+      this.seriesCount(),
+      (s) => top + h - axis.at(valueOf(rows[this.hoverIdx], s)) * h,
+    );
   }
 
   override render(): void {
@@ -120,7 +86,7 @@ export class SmoothLineChart extends ChartBase<Row> {
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     for (let s = 0; s < count; s++) {
       const col = PALETTE[s % PALETTE.length];
-      const pts = [];
+      const pts: Point[] = [];
       for (let i = 0; i < this.data.length; i++) {
         const x = PAD.left + (i / (this.data.length - 1)) * w;
         const y = PAD.top + h - axis.at(valueOf(data[i], s)) * h;
@@ -131,22 +97,18 @@ export class SmoothLineChart extends ChartBase<Row> {
       ctx.beginPath();
       drawSmoothPath(ctx, pts);
       ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth * 1.2;
+      ctx.lineWidth = this.lineWidth;
       ctx.lineJoin = "round";
       ctx.stroke();
       ctx.restore();
-      if (this.hoverIdx >= 0) {
-        const hp = {
-          x: PAD.left + (this.hoverIdx / (this.data.length - 1)) * w,
-          y: PAD.top + h - axis.at(valueOf(data[this.hoverIdx], s)) * h,
-        };
-        ctx.beginPath();
-        ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = this.theme.bg;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = col.a;
-        ctx.stroke();
+    }
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = PAD.left + (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
+      for (let s = 0; s < count; s++) {
+        const y = this.between(cursor.at, (i) => PAD.top + h - axis.at(valueOf(data[i], s)) * h);
+        this.drawCursorDot(x, y, PALETTE[s % PALETTE.length].a, cursor.alpha);
       }
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);

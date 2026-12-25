@@ -66,6 +66,21 @@ export class FakeElement {
   setAttribute(name, value) {
     this.attributes[name] = String(value);
   }
+  toggleAttribute(name, on = !(name in this.attributes)) {
+    if (on) this.attributes[name] = "";
+    else delete this.attributes[name];
+  }
+  after(...nodes) {
+    this.parent?.append(...nodes);
+  }
+  get clientWidth() {
+    return size.w;
+  }
+  get clientHeight() {
+    return this.className === "cc-zoom-strip" ? 32 : size.h;
+  }
+  offsetLeft = 0;
+  offsetTop = 0;
   removeAttribute(name) {
     delete this.attributes[name];
   }

@@ -1,22 +1,19 @@
 import {
-  measureText,
   ChartBase,
-  Engine,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
   angleInSpan,
-  arcGap,
   clamp,
   fillWedge,
   layoutArcs,
-  type ChartOptions,
-  type TooltipRow,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 /** One arc per row on a full circle of `max` (default 100). The center shows the sum. */
 export class GaugeChart extends ChartBase<Row> {
-  private shown: number | null = null;
-
+  protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Radial Gauge", "gauge", { showStats: false, ...options });
     this.start();
@@ -39,39 +36,37 @@ export class GaugeChart extends ChartBase<Row> {
     return this.rows().reduce((sum, row) => sum + Math.max(0, Number(row.value) || 0), 0);
   }
 
-  override tick(): void {
-    const total = this.total;
-    if (this.shown == null || Engine.reducedMotion) this.shown = total;
-    if (this.shown === total) {
-      this.simActive = false;
-      return;
-    }
-    this.shown += (total - this.shown) * 0.14;
-    if (Math.abs(this.shown - total) < this.full * 0.002) this.shown = total;
-    this.dirty = true;
-  }
-
   override tooltipRows(item: Row): TooltipRow[] {
     return [{ label: `${this.fmt(item.value)} — ${this.percent(item.value)}`, color: this.tone(item).a }];
   }
 
+  private list(): { name: string; value: string; color: string }[] {
+    return this.rows().map((row) => ({
+      name: row.label,
+      value: this.short(row.value),
+      color: this.tone(row).a,
+    }));
+  }
+
   private layout() {
-    const widest = this.rows().reduce(
-      (m, row) => Math.max(m, measureText(this.ctx, this.font, row.label)),
-      0,
-    );
-    const outer = Math.max(12, Math.min(this.h / 2 - 30, this.w / 2 - Math.min(widest, this.w * 0.2) - 18));
-    const inner = outer * 0.72;
+    const { cx, cy, radius: outer, x } = this.roundWithList(this.list());
     const values = this.rows().map((row) => Number(row.value) || 0);
     const capacity = Math.max(this.full, this.total);
-    return { outer, inner, spans: layoutArcs(values, { capacity, gap: arcGap((outer + inner) / 2, 1.75) }) };
+    return {
+      cx,
+      cy,
+      x,
+      outer,
+      inner: Math.round(outer * (1 - (this.css.donutThickness || 0.24))),
+      spans: layoutArcs(values, { capacity }),
+    };
   }
 
   override updateHover(): void {
     this.hoverIdx = -1;
-    const { outer, inner, spans } = this.layout();
-    const dx = this.mx - this.w / 2;
-    const dy = this.my - this.h / 2;
+    const { cx, cy, outer, inner, spans } = this.layout();
+    const dx = this.mx - cx;
+    const dy = this.my - cy;
     const reach = Math.hypot(dx, dy);
     if (reach < inner || reach > outer + 4) return;
     const angle = Math.atan2(dy, dx);
@@ -81,47 +76,26 @@ export class GaugeChart extends ChartBase<Row> {
   override render(): void {
     const { ctx } = this;
     const rows = this.rows();
-    const cx = this.w / 2;
-    const cy = this.h / 2;
     ctx.clearRect(0, 0, this.w, this.h);
-    if (this.shown == null) this.shown = this.total;
-    if (this.shown !== this.total) this.simActive = true;
-    const { outer, inner, spans } = this.layout();
+    const { cx, cy, x, outer, inner, spans } = this.layout();
     ctx.beginPath();
     ctx.arc(cx, cy, outer, 0, Math.PI * 2);
     ctx.arc(cx, cy, inner, 0, Math.PI * 2, true);
     ctx.fillStyle = this.track;
     ctx.fill();
-    ctx.textBaseline = "middle";
     for (const span of spans) {
-      const row = rows[span.index];
-      const hot = span.index === this.hoverIdx;
-      fillWedge(ctx, cx, cy, inner, hot ? outer + 3 : outer, span.a0, span.a1, this.tone(row).a);
-      const mid = (span.a0 + span.a1) / 2;
-      const x = cx + Math.cos(mid) * (outer + 12);
-      const y = cy + Math.sin(mid) * (outer + 12);
-      const right = Math.cos(mid) >= 0;
-      const room = right ? this.w - x - 4 : x - 4;
-      ctx.textAlign = right ? "left" : "right";
-      ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(700, 12);
-      ctx.fillText(this.short(row.value), x, y - 7);
-      ctx.fillStyle = this.theme.muted;
-      ctx.font = this.font;
-      ctx.fillText(this.cut(row.label, room), x, y + 7);
+      ctx.globalAlpha = this.focus(span.index);
+      fillWedge(ctx, cx, cy, inner, outer, span.a0, span.a1, this.tone(rows[span.index]).a, this.css.gap);
     }
+    ctx.globalAlpha = 1;
     ctx.textAlign = "center";
     ctx.fillStyle = this.theme.fg;
-    ctx.font = this.textFont(800, Math.min(30, Math.max(12, inner * 0.5)));
-    const whole = this.total % 1 === 0;
-    ctx.fillText(this.short(whole ? Math.round(this.shown) : this.shown), cx, cy - 4);
+    ctx.textBaseline = "alphabetic";
+    ctx.font = this.textFont(700, Math.min(34, Math.max(12, Math.round(inner * 0.48))));
+    ctx.fillText(this.short(this.total), cx, cy + 7);
     ctx.fillStyle = this.theme.muted;
-    const font = this.textFont(600, 11);
-    ctx.font = font;
-    ctx.fillText(
-      this.cut(this.options.caption ?? `of ${this.short(this.full)}`, inner * 1.6, font),
-      cx,
-      cy + 17,
-    );
+    ctx.font = this.font;
+    ctx.fillText(this.cut(this.options.caption ?? `of ${this.short(this.full)}`, inner * 1.6), cx, cy + 24);
+    this.sideList(x, cy, this.list());
   }
 }

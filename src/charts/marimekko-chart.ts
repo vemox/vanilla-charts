@@ -1,8 +1,16 @@
-import { sumOf, ChartBase, rgba, fillStackedColumn, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  fillStackedColumn,
+  sumOf,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class MarimekkoChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   private _hitSeg = -1;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Marimekko Chart", "marimekko", {
@@ -55,7 +63,7 @@ export class MarimekkoChart extends ChartBase<Row> {
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
     const totalW = data.reduce((a, b) => a + b.width, 0) || 1;
-    const colGap = this.data.length > 1 ? Math.min(8, Math.max(2, w * 0.012)) : 0;
+    const colGap = this.data.length > 1 ? 2 : 0;
     const usable = w - colGap * Math.max(0, this.data.length - 1);
     let x = PAD.left;
     this.hoverIdx = -1;
@@ -63,7 +71,7 @@ export class MarimekkoChart extends ChartBase<Row> {
     for (let g = 0; g < this.data.length; g++) {
       const grp = data[g];
       const gw = (grp.width / totalW) * usable;
-      if (this.mx >= x && this.mx <= x + gw) {
+      if (this.mx >= x && this.mx <= x + gw + colGap) {
         let y = PAD.top + h;
         for (let s = grp.segs.length - 1; s >= 0; s--) {
           const sh = (grp.segs[s].value / grp.total) * h;
@@ -91,8 +99,9 @@ export class MarimekkoChart extends ChartBase<Row> {
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
     const totalW = data.reduce((a, b) => a + b.width, 0) || 1;
-    const colGap = this.data.length > 1 ? Math.min(8, Math.max(2, w * 0.012)) : 0;
+    const colGap = this.data.length > 1 ? 2 : 0;
     const usable = w - colGap * Math.max(0, this.data.length - 1);
+    this.drawYLabels(PAD.left, PAD.top, h, 100, 5, "", "%");
     let x = PAD.left;
     for (let g = 0; g < this.data.length; g++) {
       const grp = data[g];
@@ -101,15 +110,16 @@ export class MarimekkoChart extends ChartBase<Row> {
       for (let s = grp.segs.length - 1; s >= 0; s--) {
         const seg = grp.segs[s];
         const col = this.tone(seg);
-        const hot = this.hoverIdx === g && this._hitSeg === s;
-        pieces.push({ size: (seg.value / (grp.total || 1)) * h, fillStyle: hot ? col.a : rgba(col.a, 0.9) });
+        pieces.push({ size: (seg.value / (grp.total || 1)) * h, fillStyle: col.a });
       }
-      fillStackedColumn(ctx, x, PAD.top + h, Math.max(gw, 1), pieces, this.barRadius * 0.75);
+      ctx.globalAlpha = this.focus(g);
+      fillStackedColumn(ctx, x, PAD.top + h, Math.max(gw, 1), pieces, this.barRadius);
+      ctx.globalAlpha = 1;
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      if (gw > 18) ctx.fillText(this.cut(grp.label, gw), x + gw / 2, PAD.top + h + 6);
+      if (gw > 18) ctx.fillText(this.cut(grp.label, gw), x + gw / 2, PAD.top + h + 8);
       x += gw + colGap;
     }
   }

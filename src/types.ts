@@ -1,3 +1,6 @@
+import type { AnimationOptions } from "./motion.ts";
+import type { SeriesArrays } from "./arrays.ts";
+import type { ZoomOptions, ZoomView } from "./zoom.ts";
 /** A numeric canvas point in CSS pixels. */
 export interface Point {
   x: number;
@@ -121,6 +124,21 @@ export interface ChartOptions {
   padding?: Partial<Padding>;
   /** Caps `devicePixelRatio` when sizing the backing store. Default 3. */
   maxDpr?: number;
+  /**
+   * Movement: `false` for none, or durations in milliseconds. On by default. CSS can set
+   * the same with `--charts-animation` and the `--charts-*-duration` variables. The
+   * system setting for reduced motion always wins.
+   */
+  animation?: boolean | AnimationOptions;
+  /**
+   * Let people zoom into the rows: drag over a part, Ctrl or ⌘ and the wheel, pinch, or the
+   * keys + − 0. Works on line, area, bar, and price charts with an order along x. Off by default.
+   */
+  zoom?: boolean | ZoomOptions;
+  /** Called with the first and last row in view when someone zooms or moves the chart. */
+  onZoom?: (view: ZoomView) => void;
+  /** Values of a line or area chart as plain arrays, for a million rows and more. See `setArrays`. */
+  arrays?: SeriesArrays;
   fontFamily?: string;
   fontSize?: number;
   /** Called instead of the engine reporter for this instance. */

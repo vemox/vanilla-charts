@@ -1,8 +1,17 @@
-import { ChartBase, clamp, rgba, roundRect, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  clamp,
+  roundRect,
+  slotAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class ProgressBarListChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Progress Bars", "progressbars", {
       streamable: true,
@@ -32,15 +41,7 @@ export class ProgressBarListChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length || !(this.h > 0)) return;
-    const rowH = this.h / data.length;
-    const i = Math.floor(this.my / rowH);
-    if (i < 0 || i >= data.length) return;
-    const y = rowH * i + rowH / 2;
-    if (Math.abs(this.my - y) > 6) return;
-    if (this.mx >= 0 && this.mx <= this.w - 36) this.hoverIdx = i;
+    this.hoverIdx = slotAt(this.my, 0, this.h, this.data.length);
   }
 
   override render(): void {
@@ -51,29 +52,27 @@ export class ProgressBarListChart extends ChartBase<Row> {
     const rowH = this.h / this.data.length;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const y = rowH * i + rowH / 2;
       ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(600, 10);
+      ctx.font = this.textFont(500, 11.5);
       ctx.textAlign = "left";
       ctx.textBaseline = "bottom";
-      ctx.fillText(d.label, 2, y - 3);
+      ctx.fillText(this.cut(d.label, this.w - 60), 2, y - 1);
       ctx.fillStyle = this.track;
-      roundRect(ctx, 2, y, this.w - 40, 5, 2.5);
+      roundRect(ctx, 2, y + 2, this.w - 56, 8, 4);
       ctx.fill();
-      const bw = clamp(d.value / this.full, 0, 1) * (this.w - 40);
-      const grad = ctx.createLinearGradient(2, 0, 2 + bw, 0);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      ctx.fillStyle = hov ? grad : rgba(col.a, 0.8);
-      roundRect(ctx, 2, y, bw, 5, 2.5);
+      const bw = clamp(d.value / this.full, 0, 1) * (this.w - 56);
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = col.a;
+      roundRect(ctx, 2, y + 2, bw, 8, Math.min(4, bw / 2));
       ctx.fill();
-      ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(600, 10);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = this.theme.fg;
+      ctx.font = this.textFont(600, 12);
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.percent(d.value), this.w - 4, y + 2);
+      ctx.fillText(this.percent(d.value), this.w - 4, y + 6.5);
     }
   }
 }

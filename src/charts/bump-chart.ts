@@ -1,8 +1,19 @@
-import { maxOf, ChartBase, rgba, distToSegment, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  REACH,
+  type TooltipRow,
+  crisp,
+  distToSegment,
+  hair,
+  maxOf,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class BumpChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bump Chart", "bumpchart", { streamable: false, showStats: false, ...options });
 
@@ -24,6 +35,10 @@ export class BumpChart extends ChartBase<Row> {
     this.data = teams.map((label, i) => ({ label, ranks: ranks[i] }));
   }
 
+  override shape(row: Row, index: number): Row {
+    return { ...super.shape(row, index), ranks: Array.isArray(row.ranks) ? row.ranks : [] };
+  }
+
   get periods(): string[] {
     return this.positions("ranks");
   }
@@ -43,11 +58,11 @@ export class BumpChart extends ChartBase<Row> {
     this.hoverIdx = -1;
     if (data.length === 0 || this.periods.length < 2) return;
     const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
+      h = this.h - PAD.top - PAD.bottom - 6;
     const n = this.periods.length;
     const places = this.places;
     let best = -1,
-      bestD = 8;
+      bestD = REACH;
     for (let i = 0; i < data.length; i++) {
       for (let t = 0; t < n - 1; t++) {
         const x0 = PAD.left + (t / (n - 1)) * w,
@@ -72,7 +87,7 @@ export class BumpChart extends ChartBase<Row> {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
+      h = this.h - PAD.top - PAD.bottom - 6;
     const periods = this.periods;
     const n = periods.length;
     const places = this.places;
@@ -81,28 +96,35 @@ export class BumpChart extends ChartBase<Row> {
     ctx.font = FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    for (let t = 0; t < n; t++) ctx.fillText(periods[t], PAD.left + (t / (n - 1)) * w, PAD.top + h + 8);
+    this.drawXLabels(PAD.left, PAD.top + h + 6, w, periods, "point");
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const every = Math.max(1, Math.ceil((places * 16) / Math.max(1, h)));
+    for (let place = 1; place <= places; place += every) {
+      const y = PAD.top + ((place - 1) / (places - 1)) * h;
+      this.rule(PAD.left, y, PAD.left + w, y, this.theme.grid, this.gridWidth);
+      ctx.fillText(String(place), PAD.left - 14, y);
+    }
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
-      ctx.strokeStyle = hov ? col.a : rgba(col.a, 0.55);
-      ctx.lineWidth = this.lineWidth * (hov ? 1.3 : 0.8);
+      ctx.globalAlpha = this.focus(i, 0.25);
+      ctx.strokeStyle = col.a;
+      const stroke = hair(this.lineWidth);
+      ctx.lineWidth = stroke;
       ctx.beginPath();
       for (let t2 = 0; t2 < n; t2++) {
         const x = PAD.left + (t2 / (n - 1)) * w,
-          y = PAD.top + ((d.ranks[t2] - 1) / (places - 1)) * h;
+          y = crisp(PAD.top + ((d.ranks[t2] - 1) / (places - 1)) * h, stroke);
         t2 === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       ctx.stroke();
       for (let t3 = 0; t3 < n; t3++) {
         const x2 = PAD.left + (t3 / (n - 1)) * w,
-          y2 = PAD.top + ((d.ranks[t3] - 1) / (places - 1)) * h;
-        ctx.beginPath();
-        ctx.arc(x2, y2, hov ? 5.5 : 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = col.a;
-        ctx.fill();
+          y2 = crisp(PAD.top + ((d.ranks[t3] - 1) / (places - 1)) * h, stroke);
+        this.dot(x2, y2, this.pointRadius + 1, col.a);
       }
+      ctx.globalAlpha = 1;
     }
   }
 }

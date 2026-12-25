@@ -1,19 +1,20 @@
 import {
   ChartBase,
-  PALETTE,
+  type ChartOptions,
+  type Entrance,
+  type Point,
+  type TooltipRow,
   clamp,
-  rgba,
   drawSmoothPath,
-  hitEvenFill,
   maxOf,
   minOf,
-  type ChartOptions,
-  type TooltipRow,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SparklineChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Sparkline", "sparkline", {
       streamable: true,
@@ -42,32 +43,18 @@ export class SparklineChart extends ChartBase<Row> {
     if (this.data.length > 30) this.data.shift();
   }
 
+  /** Green when the last value is at least the first, else red. */
+  private get trend(): string {
+    const rows = this.rows();
+    return rows[rows.length - 1].y >= rows[0].y ? this.theme.good : this.theme.bad;
+  }
+
   override tooltipRows(item: Row): TooltipRow[] {
-    return [{ label: this.fmt(item.y), color: PALETTE[2].a }];
+    return [{ label: this.fmt(item.y), color: this.trend }];
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    if (data.length < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w,
-      h = this.h - 4;
-    const vals = data.map((d: Row) => d.y);
-    const maxY = maxOf(vals),
-      minY = minOf(vals);
-    const span = maxY - minY || 1;
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      data.length,
-      0,
-      w,
-      (i: number) => 2 + h - 4 - ((data[i].y - minY) / span) * (h * 0.62),
-      h + 2,
-      8,
-    );
+    this.hoverIdx = pointAt(this.mx, 0, this.w, this.data.length);
   }
 
   override render(): void {
@@ -81,22 +68,20 @@ export class SparklineChart extends ChartBase<Row> {
     }
     const w = this.w,
       h = this.h - 4;
-    const col = PALETTE[2];
+    const tone = this.trend;
     const vals = data.map((d: Row) => d.y);
     const maxY = maxOf(vals),
       minY = minOf(vals);
     const last = data[this.data.length - 1].y,
       first = data[0].y;
     const delta = last - first;
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
       const x = (i / (this.data.length - 1)) * w;
-      const y = 2 + h - 4 - ((data[i].y - minY) / (maxY - minY || 1)) * (h * 0.62);
+      const y = 2 + h - 4 - ((data[i].y - minY) / (maxY - minY || 1)) * (h - 46);
       pts.push({ x: x, y: y });
     }
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, rgba(col.a, 0.35));
-    grad.addColorStop(1, rgba(col.a, 0));
+    const grad = this.washDown(tone, 0, h, 0.24);
     ctx.beginPath();
     drawSmoothPath(ctx, pts);
     ctx.lineTo(pts[pts.length - 1].x, h + 2);
@@ -106,33 +91,33 @@ export class SparklineChart extends ChartBase<Row> {
     ctx.fill();
     ctx.beginPath();
     drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = delta >= 0 ? this.theme.good : this.theme.bad;
+    ctx.strokeStyle = tone;
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
     ctx.fillStyle = this.theme.fg;
-    ctx.font = this.textFont(800, 18);
+    ctx.font = this.textFont(700, 20);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(this.short(last), 6, 4);
-    ctx.fillStyle = delta >= 0 ? this.theme.good : this.theme.bad;
-    ctx.font = this.textFont(700, 11);
+    ctx.fillText(this.short(last), 2, 0);
+    ctx.fillStyle = tone;
+    ctx.font = this.textFont(600, 11);
     ctx.fillText(
       (delta >= 0 ? "\u2191" : "\u2193") +
         " " +
         Math.abs(Math.round((delta / (Math.abs(first) || 1)) * 100 || 0)) +
         "%",
-      6,
-      24,
+      2,
+      25,
     );
-    if (this.hoverIdx >= 0) {
-      const hp = pts[this.hoverIdx];
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = this.between(cursor.at, (i) => pts[i].x);
+      this.drawCursorDot(
+        x,
+        this.between(cursor.at, (i) => pts[i].y),
+        tone,
+        cursor.alpha,
+      );
     }
   }
 }

@@ -1,8 +1,18 @@
-import { maxOf, ChartBase, mixColor, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  maxOf,
+  measureText,
+  roundRect,
+  snap,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class FunnelChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Funnel Chart", "funnel", {
       streamable: false,
@@ -33,72 +43,69 @@ export class FunnelChart extends ChartBase<Row> {
     ];
   }
 
+  /** Names on the left, value and share on the right, bars centered between them. */
+  private layout() {
+    const rows = this.rows();
+    const most = maxOf(rows.map((d) => d.value)) || 1;
+    const left = this.gutter(24);
+    const font = this.textFont(600, 11.5);
+    const value = maxOf(rows.map((d) => measureText(this.ctx, font, this.short(d.value))));
+    const right = Math.ceil(value) + 52;
+    const top = 6;
+    const slot = (this.h - 12) / Math.max(1, rows.length);
+    const width = Math.max(8, this.w - left - right - 16);
+    const cx = snap(left + 4 + width / 2);
+    const size = Math.max(1, Math.round(Math.min(slot * 0.68, 44)));
+    const bars = rows.map((d, i) => ({
+      y: snap(top + slot * i + (slot - size) / 2),
+      half: Math.max(0.5, Math.round(((Math.max(0, d.value) || 0) / most) * (width / 2))),
+    }));
+    return { left, cx, size, bars, most };
+  }
+
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length || !(data[0].value > 0)) return;
-    const top = PAD.top,
-      h = this.h - top - 20,
-      rowH = h / data.length;
-    const maxW = this.w * 0.7,
-      cx = this.w / 2,
-      maxV = maxOf(data.map((d) => d.value));
-    const i = Math.floor((this.my - top) / rowH);
-    if (i < 0 || i >= data.length) return;
-    const y0 = top + rowH * i,
-      t = (this.my - y0) / rowH;
-    const wTop = ((i === 0 ? maxV : data[i - 1].value) / maxV) * maxW;
-    const wBot = (data[i].value / maxV) * maxW;
-    const half = (wTop + (wBot - wTop) * t) / 2;
-    if (Math.abs(this.mx - cx) <= half + 2) this.hoverIdx = i;
+    const { cx, size, bars } = this.layout();
+    this.hoverIdx = bars.findIndex(
+      (bar) => this.my >= bar.y - 1 && this.my <= bar.y + size + 1 && Math.abs(this.mx - cx) <= bar.half + 6,
+    );
   }
 
   override render(): void {
-    const data = this.rows();
-    const PAD = this.pad;
-
-    const ctx = this.ctx;
+    const { ctx } = this;
+    const rows = this.rows();
     ctx.clearRect(0, 0, this.w, this.h);
-    if (this.data.length === 0) {
-      this.drawEmpty();
-      return;
-    }
-    const top = PAD.top,
-      h = this.h - top - 20;
-    const rowH = h / this.data.length;
-    const maxW = this.w * 0.7;
-    const cx = this.w / 2;
-    const maxV = maxOf(data.map((d) => d.value)) || 1;
-    for (let i = 0; i < this.data.length; i++) {
-      const d = data[i];
-      const hov = i === this.hoverIdx;
-      const wTop = ((i === 0 ? maxV : data[i - 1].value) / maxV) * maxW;
-      const wBot = (d.value / maxV) * maxW;
-      const y0 = top + rowH * i - (i === 0 ? 0 : 0.75),
-        y1 = top + rowH * (i + 1);
-      const col = this.tone(d);
-      const grad = ctx.createLinearGradient(0, y0, 0, y1);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      ctx.beginPath();
-      ctx.moveTo(cx - wTop / 2, y0);
-      ctx.lineTo(cx + wTop / 2, y0);
-      ctx.lineTo(cx + wBot / 2, y1);
-      ctx.lineTo(cx - wBot / 2, y1);
-      ctx.closePath();
-      ctx.globalAlpha = hov ? 1 : 0.9;
-      ctx.fillStyle = grad;
+    const { left, cx, size, bars } = this.layout();
+    const first = rows[0].value || 1;
+    ctx.textBaseline = "middle";
+    rows.forEach((d, i) => {
+      const bar = bars[i];
+      const next = bars[i + 1];
+      const color = this.tone(d).a;
+      const y = bar.y + size / 2 + 0.5;
+      ctx.globalAlpha = this.focus(i);
+      if (next) {
+        // What is lost on the way to the next step.
+        ctx.beginPath();
+        ctx.moveTo(cx - bar.half, bar.y + size);
+        ctx.lineTo(cx + bar.half, bar.y + size);
+        ctx.lineTo(cx + next.half, next.y);
+        ctx.lineTo(cx - next.half, next.y);
+        ctx.closePath();
+        ctx.fillStyle = this.wash(color, 0.18);
+        ctx.fill();
+      }
+      roundRect(ctx, cx - bar.half, bar.y, bar.half * 2, size, 3);
+      ctx.fillStyle = color;
       ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.font = this.textFont(600, 11);
-      ctx.fillStyle =
-        ctx.measureText(d.label + " · " + this.short(d.value)).width + 8 < (wTop + wBot) / 2
-          ? this.textOn(mixColor(col.a, col.b, 0.5))
-          : this.theme.fg;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(d.label + " · " + this.short(d.value), cx, (y0 + y1) / 2);
-    }
+      ctx.font = this.font;
+      ctx.textAlign = "right";
+      ctx.fillStyle = this.theme.muted;
+      ctx.fillText(this.cut(d.label, left - 14), left - 10, y);
+      ctx.fillText(`${Math.round((d.value / first) * 100) || 0}%`, this.w - 6, y);
+      ctx.font = this.textFont(600, 11.5);
+      ctx.fillStyle = this.theme.fg;
+      ctx.fillText(this.short(d.value), this.w - 44, y);
+    });
+    ctx.globalAlpha = 1;
   }
 }

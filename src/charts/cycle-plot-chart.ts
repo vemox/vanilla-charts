@@ -1,8 +1,17 @@
-import { ChartBase, PALETTE, rgba, distToSegment, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type TooltipRow,
+  slotAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class CyclePlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Cycle Plot", "cycleplot", { streamable: false, showStats: false, ...options });
     this.yField = "values";
@@ -28,33 +37,18 @@ export class CyclePlotChart extends ChartBase<Row> {
     return [
       {
         label: "Average " + this.fmt(item.years.reduce((a: any, b: any) => a + b, 0) / item.years.length),
-        color: PALETTE[3].a,
+        color: PALETTE[6].a,
       },
     ];
   }
 
+  private get span(): { left: number; w: number } {
+    return { left: this.pad.left, w: this.w - this.pad.left - 8 };
+  }
+
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length || !(this.w > 0)) return;
-    const slot = this.w / data.length;
-    const h = this.h - 20;
-    const i = Math.floor(this.mx / slot);
-    if (i < 0 || i >= data.length) return;
-    const years = data[i].years;
-    const axis = this.yScale();
-    if (years.length < 2) return;
-    const cx0 = slot * i;
-    let best = 99;
-    for (let y = 0; y < years.length - 1; y++) {
-      const x0 = cx0 + ((y + 0.5) / years.length) * slot;
-      const x1 = cx0 + ((y + 1.5) / years.length) * slot;
-      const y0 = 4 + h - axis.at(years[y]) * h;
-      const y1 = 4 + h - axis.at(years[y + 1]) * h;
-      const hit = distToSegment(this.mx, this.my, x0, y0, x1, y1);
-      if (hit.dist < best) best = hit.dist;
-    }
-    if (best <= 10) this.hoverIdx = i;
+    const { left, w } = this.span;
+    this.hoverIdx = slotAt(this.mx, left, w, this.data.length);
   }
 
   override render(): void {
@@ -66,48 +60,40 @@ export class CyclePlotChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const slot = this.w / this.data.length;
-    const h = this.h - 20;
-    const col = PALETTE[3];
+    const { left, w } = this.span;
+    const slot = w / this.data.length;
+    const h = this.h - 34;
+    const col = PALETTE[6];
     const axis = this.yScale();
+    this.drawYAxis(left, 8, w, h, axis);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
-      const cx0 = slot * i;
+      ctx.globalAlpha = this.focus(i);
+      const cx0 = left + slot * i;
       if (i > 0) {
-        ctx.strokeStyle = this.theme.grid;
-        ctx.beginPath();
-        ctx.moveTo(cx0, 4);
-        ctx.lineTo(cx0, h + 4);
-        ctx.stroke();
+        this.rule(cx0, 8, cx0, h + 8, this.theme.grid);
       }
-      const pts = [];
+      const pts: Point[] = [];
       for (let y = 0; y < d.years.length; y++) {
         const x = cx0 + ((y + 0.5) / d.years.length) * slot;
-        const yy = 4 + h - axis.at(d.years[y]) * h;
+        const yy = 8 + h - axis.at(d.years[y]) * h;
         pts.push({ x: x, y: yy });
       }
       const mean = d.years.reduce((a: any, b: any) => a + b, 0) / d.years.length;
-      const meanY = 4 + h - axis.at(mean) * h;
-      ctx.strokeStyle = this.theme.hairline;
-      ctx.beginPath();
-      ctx.moveTo(cx0 + 2, meanY);
-      ctx.lineTo(cx0 + slot - 2, meanY);
-      ctx.stroke();
+      const meanY = 8 + h - axis.at(mean) * h;
+      this.rule(cx0 + 2, meanY, cx0 + slot - 2, meanY, this.theme.hairline);
       ctx.beginPath();
       for (let p = 0; p < pts.length; p++) {
         p === 0 ? ctx.moveTo(pts[p].x, pts[p].y) : ctx.lineTo(pts[p].x, pts[p].y);
       }
-      ctx.strokeStyle = hov ? col.a : rgba(col.a, 0.6);
-      ctx.lineWidth = this.lineWidth * (hov ? 1 : 0.7);
+      ctx.strokeStyle = col.a;
+      ctx.lineWidth = this.lineWidth;
       ctx.stroke();
       for (let q = 0; q < pts.length; q++) {
-        ctx.beginPath();
-        ctx.arc(pts[q].x, pts[q].y, hov ? 3.5 : 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = col.a;
-        ctx.fill();
+        this.dot(pts[q].x, pts[q].y, Math.min(this.pointRadius, 2.5), col.a, this.css.ringWidth / 2);
       }
+      ctx.globalAlpha = 1;
     }
-    this.drawRowLabels(0, h - 2, this.w, "slot");
+    this.drawRowLabels(left, h + 8, w, "slot");
   }
 }

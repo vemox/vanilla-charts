@@ -1,13 +1,15 @@
 import {
   type Bin,
-  sumOf,
-  binValues,
   ChartBase,
+  type Entrance,
   PALETTE,
-  rgba,
-  bandLayout,
-  hitColumn,
   type TooltipRow,
+  barCorners,
+  binEdges,
+  binValues,
+  roundRect,
+  slotAt,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -15,6 +17,7 @@ type Row = Record<string, any>;
 import type { HistogramOptions } from "./histogram-chart.ts";
 
 export class HistogramNormalChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: HistogramOptions) {
     super(container, "Histogram + Normal Fit", "histogramnormal", {
       streamable: false,
@@ -22,7 +25,7 @@ export class HistogramNormalChart extends ChartBase<Row> {
       ...options,
     });
     this.labelMode = "slot";
-    this.nameSeries(["Frequency", "Normal fit"], [0, 7]);
+    this.nameSeries(["Frequency", "Normal fit"], [0, 4]);
     this.start();
   }
 
@@ -103,29 +106,8 @@ export class HistogramNormalChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.bars();
-    if (data.length === 0) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.count),
-      1.25,
-    );
-    this.hoverIdx = hitColumn(
-      this.mx,
-      this.my,
-      PAD.left,
-      PAD.top + h,
-      w,
-      data.length,
-      (i: number) => PAD.top + h - axis.at(data[i].count) * h,
-      0.9,
-      1,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.bars().length);
   }
 
   override render(): void {
@@ -140,27 +122,19 @@ export class HistogramNormalChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.count),
-      1.25,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.count));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
-    const band = bandLayout(w, data.length, 0.9);
     const col = PALETTE[0];
     for (let i = 0; i < data.length; i++) {
       const bh = axis.at(data[i].count) * h;
-      const bx = PAD.left + i * band.slot + (band.slot - band.size) / 2,
-        by = PAD.top + h - bh;
-      const hov = i === this.hoverIdx;
-      const grad = ctx.createLinearGradient(0, by, 0, PAD.top + h);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, rgba(col.b, 0.7));
-      ctx.globalAlpha = hov ? 1 : 0.9;
-      ctx.fillStyle = grad;
-      ctx.fillRect(bx, by, band.size, bh);
+      const bin = binEdges(w, data.length, i);
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = col.a;
+      roundRect(ctx, PAD.left + bin.x, PAD.top + h - bh, bin.size, bh, barCorners(bin.size, bh, 2, "up"));
+      if (bh > 0) ctx.fill();
       ctx.globalAlpha = 1;
     }
-    const col2 = PALETTE[7];
+    const col2 = PALETTE[4];
     const normal = this.normal();
     const pts = normal
       ? Array.from({ length: 61 }, (_, i) => ({
@@ -173,7 +147,7 @@ export class HistogramNormalChart extends ChartBase<Row> {
       p === 0 ? ctx.moveTo(pts[p].x, pts[p].y) : ctx.lineTo(pts[p].x, pts[p].y);
     }
     ctx.strokeStyle = col2.a;
-    ctx.lineWidth = this.lineWidth * 1.1;
+    ctx.lineWidth = this.lineWidth;
     ctx.stroke();
     this.drawEdges(PAD.left, PAD.top + h, w);
   }

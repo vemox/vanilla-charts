@@ -1,4 +1,4 @@
-import { ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, PALETTE, type TooltipRow } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -43,19 +43,24 @@ export class VennDiagramChart extends ChartBase<Row> {
     this.hoverIdx = this.rows().findIndex((row) => row.region === region);
   }
 
+  /** Fill strength of a circle: more under the pointer. */
+  private regionLit(region: string): number {
+    const index = this.rows().findIndex((row) => row.region === region);
+    return this.tint(index, 0.4, 0.6, 0.25);
+  }
+
   override render(): void {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.w, this.h);
     const rows = this.rows();
     const discs = this.discs();
-    const hot = rows[this.hoverIdx]?.region;
     discs.forEach((d, i) => {
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(PALETTE[i === 0 ? 0 : 5].a, hot === REGIONS[i] ? 0.55 : 0.4);
+      ctx.fillStyle = this.wash(PALETTE[i === 0 ? 0 : 5].a, this.regionLit(REGIONS[i]));
       ctx.fill();
       ctx.strokeStyle = this.ink(0.4);
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = this.css.outlineWidth;
       ctx.stroke();
     });
     const [a, b] = discs;

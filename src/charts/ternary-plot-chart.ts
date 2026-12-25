@@ -1,8 +1,9 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow, hair } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class TernaryPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Ternary Plot", "ternaryplot", { streamable: false, showStats: false, ...options });
     this.nameSeries(["A", "B", "C"]);
@@ -29,9 +30,9 @@ export class TernaryPlotChart extends ChartBase<Row> {
   }
 
   private triangle() {
-    const size = Math.min(this.w, this.h) - 50;
+    const size = Math.max(10, Math.min(this.w - 90, (this.h - 34) / 0.87));
     const cx = this.w / 2,
-      topY = (this.h - size * 0.87) / 2;
+      topY = (this.h - size * 0.87) / 2 + 9;
     const p1 = { x: cx, y: topY };
     const p2 = { x: cx - size / 2, y: topY + size * 0.87 };
     const p3 = { x: cx + size / 2, y: topY + size * 0.87 };
@@ -50,11 +51,11 @@ export class TernaryPlotChart extends ChartBase<Row> {
   override tooltipRows(item: Row): TooltipRow[] {
     return [item.a, item.b, item.c].map((share, i) => ({
       label: `${this.series[i]}: ${Math.round(share * 100)}%`,
-      color: this.dot(item),
+      color: this.tag(item),
     }));
   }
 
-  private dot(row: Row): string {
+  private tag(row: Row): string {
     return this.tone(row.color || row._raw.idx != null ? row : { idx: 0 }).a;
   }
 
@@ -67,7 +68,7 @@ export class TernaryPlotChart extends ChartBase<Row> {
       const d = data[i];
       const pt = this.toXY(d.a, d.b, d.c);
       const dist = Math.hypot(this.mx - pt.x, this.my - pt.y);
-      if (dist < 7 && dist < bestD) {
+      if (dist < REACH && dist < bestD) {
         bestD = dist;
         best = i;
       }
@@ -82,14 +83,15 @@ export class TernaryPlotChart extends ChartBase<Row> {
     ctx.clearRect(0, 0, this.w, this.h);
     const tri = this.triangle();
     ctx.strokeStyle = this.theme.hairline;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = hair(this.gridWidth);
     ctx.beginPath();
     ctx.moveTo(tri.p1.x, tri.p1.y);
     ctx.lineTo(tri.p2.x, tri.p2.y);
     ctx.lineTo(tri.p3.x, tri.p3.y);
     ctx.closePath();
     ctx.stroke();
-    ctx.strokeStyle = this.theme.grid;
+    ctx.strokeStyle = this.theme.gridStrong;
+    ctx.lineWidth = hair(this.gridWidth);
     for (let g = 1; g < 5; g++) {
       const t = g / 5;
       const l1a = this.toXY(1 - t, t, 0),
@@ -114,6 +116,7 @@ export class TernaryPlotChart extends ChartBase<Row> {
     ctx.fillStyle = this.theme.muted;
     ctx.font = this.textFont(600, 11);
     ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
     ctx.fillText(this.series[0], tri.p1.x, tri.p1.y - 10);
     ctx.textAlign = "right";
     ctx.fillText(this.series[1], tri.p2.x - 6, tri.p2.y + 4);
@@ -121,13 +124,11 @@ export class TernaryPlotChart extends ChartBase<Row> {
     ctx.fillText(this.series[2], tri.p3.x + 6, tri.p3.y + 4);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
-      const col = this.dot(d);
+      const col = this.tag(d);
       const pt = this.toXY(d.a, d.b, d.c);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, hov ? 7 : 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col, hov ? 1 : 0.75);
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.dot(pt.x, pt.y, 4.5, col, 1);
+      ctx.globalAlpha = 1;
     }
   }
 }

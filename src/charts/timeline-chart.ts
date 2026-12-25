@@ -1,17 +1,23 @@
 import {
-  finiteRange,
-  type Scale,
-  timeOf,
-  fixedScale,
   ChartBase,
-  rgba,
   type ChartOptions,
+  type Entrance,
+  type Scale,
   type TooltipRow,
+  crisp,
+  finiteRange,
+  fixedScale,
+  measureText,
+  timeOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
 export class TimelineChart extends ChartBase<Row> {
+  protected override morphs = false;
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Timeline Chart", "timelinechart", { streamable: false, showStats: false, ...options });
     this.start();
@@ -48,6 +54,10 @@ export class TimelineChart extends ChartBase<Row> {
     ];
   }
 
+  private when(row: Row): string {
+    return row.date == null || !Number.isFinite(row.t) ? this.fmt(row.t) : LONG_DATE.format(row.t);
+  }
+
   override updateHover(): void {
     const data = this.rows();
 
@@ -62,7 +72,7 @@ export class TimelineChart extends ChartBase<Row> {
     for (let i = 0; i < this.data.length; i++) {
       const x = 20 + axis.at(data[i].t) * w;
       const d = Math.abs(this.mx - x);
-      if (d < 10 && d < bestD) {
+      if (d < bestD) {
         bestD = d;
         best = i;
       }
@@ -80,35 +90,38 @@ export class TimelineChart extends ChartBase<Row> {
       return;
     }
     const w = this.w - 40;
-    const midY = this.h / 2;
+    const midY = Math.round(this.h / 2);
     const axis = this.axis();
-    ctx.strokeStyle = this.theme.hairline;
-    ctx.beginPath();
-    ctx.moveTo(20, midY);
-    ctx.lineTo(20 + w, midY);
-    ctx.stroke();
-    for (let i = 0; i < this.data.length; i++) {
+    this.rule(20, midY, 20 + w, midY, this.theme.hairline);
+    // Labels keep clear of each other. One without room is left to the tooltip.
+    const ends = [-Infinity, -Infinity];
+    const order = data.map((_, i) => i).sort((a, b) => data[a].t - data[b].t);
+    for (const i of order) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
+      ctx.globalAlpha = this.focus(i);
       const col = this.tone(d);
       const x = 20 + axis.at(d.t) * w;
       const up = i % 2 === 0;
-      const labelY = up ? midY - 34 : midY + 20;
-      ctx.strokeStyle = rgba(col.a, 0.6);
-      ctx.beginPath();
-      ctx.moveTo(x, midY);
-      ctx.lineTo(x, up ? midY - 14 : midY + 14);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x, midY, hov ? 7 : 5, 0, Math.PI * 2);
-      ctx.fillStyle = col.a;
-      ctx.fill();
+      const reach = Math.round(Math.min(44, this.h * 0.2));
+      const labelY = up ? midY - reach - 20 : midY + reach + 6;
+      this.rule(x, midY, x, up ? midY - reach : midY + reach, col.a);
+      this.dot(crisp(x), crisp(midY), 6, col.a, 2);
       ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(600, 10);
-      const half = ctx.measureText(d.label).width / 2;
-      ctx.textAlign = x - half < 2 ? "left" : x + half > this.w - 2 ? "right" : "center";
+      ctx.font = this.textFont(600, 11.5);
+      const date = this.when(d);
+      const width = Math.max(measureText(ctx, ctx.font, d.label), measureText(ctx, this.font, date));
+      const start = Math.min(Math.max(x - width / 2, 2), Math.max(2, this.w - width - 2));
+      const side = up ? 0 : 1;
+      if (start < ends[side] + 8 && i !== this.hoverIdx) continue;
+      ends[side] = start + width;
+      ctx.textAlign = start > x - width / 2 ? "left" : start < x - width / 2 ? "right" : "center";
+      const at = ctx.textAlign === "left" ? start : ctx.textAlign === "right" ? start + width : x;
       ctx.textBaseline = up ? "bottom" : "top";
-      ctx.fillText(d.label, x, labelY);
+      ctx.fillText(d.label, at, labelY);
+      ctx.fillStyle = this.theme.muted;
+      ctx.font = this.font;
+      ctx.fillText(date, at, labelY + 15);
     }
+    ctx.globalAlpha = 1;
   }
 }

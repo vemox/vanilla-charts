@@ -1,19 +1,23 @@
 import {
-  sumOf,
   ChartBase,
-  PALETTE,
-  roundRect,
-  fitRadius,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  fillStackedRow,
+  fitRadius,
+  roundRect,
+  slotAt,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 /** Color slots from disagree to agree: rose, amber, teal, blue, green. */
-const SLOTS = [3, 4, 7, 6, 2];
+const SLOTS = [3, 4, -1, 6, 2];
 
 export class LikertChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Likert Scale Chart", "likertchart", {
       streamable: false,
@@ -50,7 +54,7 @@ export class LikertChart extends ChartBase<Row> {
   override tooltipRows(item: Row): TooltipRow[] {
     return item.pcts.map((p: number, i: number) => ({
       label: `${this.series[i] ?? `Answer ${i + 1}`}: ${this.fmt(item.values[i])} (${Math.round(p)}%)`,
-      color: PALETTE[SLOTS[i % SLOTS.length]].a,
+      color: this.shade(i),
     }));
   }
 
@@ -66,25 +70,13 @@ export class LikertChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length) return;
-    const padSide = 14,
-      topPad = 16,
-      w = this.w - padSide * 2,
-      rowH = (this.h - topPad - 16) / data.length;
-    const cx = padSide + w / 2,
-      scale = this.halfScale(w / 2);
-    const i = Math.floor((this.my - topPad) / rowH);
-    if (i < 0 || i >= data.length) return;
-    const d = data[i];
-    const bh = Math.min(rowH * 0.46, 22);
-    const y = topPad + i * rowH + (rowH - bh) * 0.55;
-    if (this.my < y - 2 || this.my > y + bh + 2) return;
-    const left = cx - this.before(d.pcts) * scale;
-    let totalW = 0;
-    for (let p = 0; p < d.pcts.length; p++) totalW += Math.max(0, d.pcts[p]) * scale;
-    if (this.mx >= left - 2 && this.mx <= left + totalW + 2) this.hoverIdx = i;
+    this.hoverIdx = slotAt(this.my, 16, this.h - 32, this.data.length);
+  }
+
+  /** Disagree to agree. The middle answer is gray: it has no direction. */
+  private shade(s: number): string {
+    const slot = SLOTS[s % SLOTS.length];
+    return slot < 0 ? this.theme.faint : PALETTE[slot].a;
   }
 
   override render(): void {
@@ -105,31 +97,23 @@ export class LikertChart extends ChartBase<Row> {
     const scale = this.halfScale(w / 2);
     for (let r = 0; r < this.data.length; r++) {
       const d = data[r];
-      const hov = r === this.hoverIdx;
       const bh = Math.min(rowH * 0.46, 22);
       const y = topPad + r * rowH + (rowH - bh) * 0.55;
       const left = cx - this.before(d.pcts) * scale;
       let totalW = 0;
       for (let p = 0; p < d.pcts.length; p++) totalW += Math.max(0, d.pcts[p]) * scale;
+      ctx.globalAlpha = this.focus(r);
+      const pieces = d.pcts.map((pct: number, s: number) => ({
+        size: Math.max(0, pct) * scale,
+        fillStyle: this.shade(s),
+      }));
+      const radius = fitRadius(totalW, bh, this.barRadius);
       ctx.save();
-      roundRect(ctx, left, y, totalW, bh, fitRadius(totalW, bh, this.barRadius));
+      roundRect(ctx, left, y, totalW, bh, radius);
       ctx.clip();
-      let x = left;
-      for (let s = 0; s < d.pcts.length; s++) {
-        const bw = Math.max(0, d.pcts[s]) * scale;
-        if (!(bw > 0)) continue;
-        const bleed = s === 0 ? 0 : 0.75;
-        ctx.fillStyle = PALETTE[SLOTS[s % SLOTS.length]].a;
-        ctx.fillRect(x - bleed, y, bw + bleed, bh);
-        if (hov) {
-          ctx.fillStyle = this.highlight;
-          ctx.fillRect(x - bleed, y, bw + bleed, bh);
-        }
-        x += bw;
-      }
+      fillStackedRow(ctx, y, left, bh, pieces, 0);
       ctx.restore();
-      ctx.fillStyle = this.theme.bg;
-      ctx.fillRect(Math.round(cx), y, 1, bh);
+      ctx.globalAlpha = 1;
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
       ctx.textAlign = "left";

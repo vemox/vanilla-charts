@@ -1,8 +1,21 @@
-import { ChartBase, PALETTE, clamp, rgba, hitEvenStep, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type TooltipRow,
+  clamp,
+  crisp,
+  hair,
+  stepAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class StepAreaChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Step Area Chart", "steparea", { streamable: false, showStats: false, ...options });
     this.nameSeries([], [2]);
@@ -23,28 +36,8 @@ export class StepAreaChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    if (data.length < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.y),
-      1.15,
-    );
-    this.hoverIdx = hitEvenStep(
-      this.mx,
-      this.my,
-      data.length,
-      PAD.left,
-      w,
-      (i: number) => PAD.top + h - axis.at(data[i].y) * h,
-      PAD.top + h - axis.inside(0) * h,
-      8,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = stepAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -59,21 +52,16 @@ export class StepAreaChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.y),
-      1.15,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.y));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const col = PALETTE[2];
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
-      const x = PAD.left + (i / (this.data.length - 1)) * w;
-      const y = PAD.top + h - axis.at(data[i].y) * h;
+      const x = crisp(PAD.left + (i / (this.data.length - 1)) * w, this.lineWidth);
+      const y = crisp(PAD.top + h - axis.at(data[i].y) * h, this.lineWidth);
       pts.push({ x: x, y: y });
     }
-    const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + h);
-    grad.addColorStop(0, rgba(col.a, 0.4));
-    grad.addColorStop(1, rgba(col.a, 0));
+    const grad = this.washDown(col.a, PAD.top, PAD.top + h, 0.28);
     ctx.beginPath();
     const base = PAD.top + h - axis.inside(0) * h;
     ctx.moveTo(pts[0].x, base);
@@ -93,18 +81,10 @@ export class StepAreaChart extends ChartBase<Row> {
       ctx.lineTo(pts[p2].x, pts[p2].y);
     }
     ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth;
+    ctx.lineWidth = hair(this.lineWidth);
+    ctx.lineJoin = "miter";
     ctx.stroke();
-    if (this.hoverIdx >= 0) {
-      const hp = pts[this.hoverIdx];
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    pts.forEach((point, i) => this.drawCursorDot(point.x, point.y, col.a, this.lit(i)));
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }
 }

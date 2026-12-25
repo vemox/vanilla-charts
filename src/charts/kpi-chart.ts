@@ -1,14 +1,15 @@
 import {
-  meanOf,
-  sumOf,
   ChartBase,
-  PALETTE,
-  clamp,
-  rgba,
-  drawSmoothPath,
-  hitEvenFill,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
   type TooltipRow,
+  clamp,
+  drawSmoothPath,
+  meanOf,
+  pointAt,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -19,6 +20,7 @@ export interface KpiOptions extends ChartOptions {
 }
 
 export class KpiChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: KpiOptions) {
     super(container, "KPI Summary", "kpi", { maxPts: 5, showStats: false, ...options });
 
@@ -61,30 +63,8 @@ export class KpiChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const top = 58,
-      bottom = this.h - 24,
-      w = this.w - PAD.left - PAD.right,
-      h = bottom - top;
-    if (this.data.length < 2 || !(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const rows = this.rows();
-    const axis = this.valueScale(
-      rows.map((d: Row) => d.y),
-      1.2,
-    );
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      rows.length,
-      PAD.left,
-      w,
-      (i: number) => top + h - axis.at(rows[i].y) * h,
-      bottom,
-      8,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -98,43 +78,34 @@ export class KpiChart extends ChartBase<Row> {
     ctx.textAlign = "center";
     for (let i = 0; i < kpis.length; i++) {
       const xC = segW * i + segW / 2;
-      ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(700, 12);
+      ctx.fillStyle = this.theme.muted;
+      ctx.font = this.textFont(500, 11.5);
       ctx.textBaseline = "top";
       ctx.fillText(this.cut(kpis[i].label, segW - 8, ctx.font), xC, 6);
-      ctx.fillStyle = PALETTE[6].a;
-      ctx.font = this.textFont(800, 22);
-      ctx.fillText(kpis[i].value, xC, 24);
+      ctx.fillStyle = this.theme.fg;
+      ctx.font = this.textFont(700, 22);
+      ctx.fillText(kpis[i].value, xC, 23);
       if (i < kpis.length - 1) {
-        ctx.strokeStyle = this.theme.gridStrong;
-        ctx.beginPath();
-        ctx.moveTo(segW * (i + 1), 8);
-        ctx.lineTo(segW * (i + 1), 46);
-        ctx.stroke();
+        this.rule(segW * (i + 1), 8, segW * (i + 1), 44, this.theme.gridStrong);
       }
     }
     if (this.data.length < 2) {
       this.drawEmpty(this.data.length === 0 ? "No data" : "Need at least two points");
       return;
     }
-    const top = 58,
-      bottom = this.h - 24;
+    const top = 66,
+      bottom = this.h - 26;
     const w = this.w - PAD.left - PAD.right,
       h = bottom - top;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.y),
-      1.2,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.y));
     const col = PALETTE[6];
-    const pts = [];
+    const pts: Point[] = [];
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const x = PAD.left + (i2 / (this.data.length - 1)) * w;
       const y = top + h - axis.at(data[i2].y) * h;
       pts.push({ x: x, y: y });
     }
-    const grad = ctx.createLinearGradient(0, top, 0, bottom);
-    grad.addColorStop(0, rgba(col.a, 0.4));
-    grad.addColorStop(1, rgba(col.a, 0));
+    const grad = this.washDown(col.a, top, bottom, 0.3);
     ctx.beginPath();
     drawSmoothPath(ctx, pts);
     ctx.lineTo(pts[pts.length - 1].x, bottom);
@@ -148,17 +119,9 @@ export class KpiChart extends ChartBase<Row> {
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
     for (let p = 0; p < pts.length; p++) {
-      const hov = p === this.hoverIdx;
-      ctx.beginPath();
-      ctx.arc(pts[p].x, pts[p].y, hov ? 5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = hov ? this.theme.bg : col.a;
-      ctx.fill();
-      if (hov) {
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = col.a;
-        ctx.stroke();
-      }
+      if (pts.length <= 24 || this.lit(p) > 0) this.dot(pts[p].x, pts[p].y, this.swell(p), col.a);
     }
-    this.drawRowLabels(PAD.left, bottom - 2, w);
+    this.rule(PAD.left, bottom, PAD.left + w, bottom, this.theme.gridStrong);
+    this.drawRowLabels(PAD.left, bottom, w);
   }
 }

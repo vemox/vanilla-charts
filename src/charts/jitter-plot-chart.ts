@@ -1,4 +1,4 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow, hair } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -8,6 +8,7 @@ function spread(index: number): number {
 }
 
 export class JitterPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Jitter Plot", "jitterplot", { streamable: false, showStats: false, ...options });
     this.yField = "value";
@@ -50,7 +51,7 @@ export class JitterPlotChart extends ChartBase<Row> {
       const x = PAD.left + d.cat * slot + slot / 2 + spread(i) * slot * 0.7;
       const y = PAD.top + h - axis.at(d.value) * h;
       const dist = Math.hypot(this.mx - x, this.my - y);
-      if (dist < 7 && dist < bestD) {
+      if (dist < REACH && dist < bestD) {
         bestD = dist;
         best = i;
       }
@@ -72,29 +73,24 @@ export class JitterPlotChart extends ChartBase<Row> {
     const slot = w / n;
     const axis = this.yScale();
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
-    ctx.lineWidth = this.gridWidth;
+    ctx.lineWidth = hair(this.gridWidth);
     for (let c = 1; c < n; c++) {
-      ctx.strokeStyle = this.theme.grid;
-      ctx.beginPath();
-      ctx.moveTo(PAD.left + c * slot, PAD.top);
-      ctx.lineTo(PAD.left + c * slot, PAD.top + h);
-      ctx.stroke();
+      this.rule(PAD.left + c * slot, PAD.top, PAD.left + c * slot, PAD.top + h, this.theme.grid);
     }
     ctx.fillStyle = this.theme.muted;
     ctx.font = FONT;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    for (let c2 = 0; c2 < n; c2++) ctx.fillText(cats[c2], PAD.left + c2 * slot + slot / 2, PAD.top + h + 8);
+    for (let c2 = 0; c2 < n; c2++)
+      ctx.fillText(this.cut(cats[c2], slot - 6), PAD.left + c2 * slot + slot / 2, PAD.top + h + 8);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const x = PAD.left + d.cat * slot + slot / 2 + spread(i) * slot * 0.7;
       const y = PAD.top + h - axis.at(d.value) * h;
-      ctx.beginPath();
-      ctx.arc(x, y, hov ? 6 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 1 : 0.7);
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.dot(x, y, 4, col.a, 1);
+      ctx.globalAlpha = 1;
     }
   }
 }

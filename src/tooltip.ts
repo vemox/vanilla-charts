@@ -3,6 +3,9 @@ import type { TooltipRow } from "./types.ts";
 
 const HOST_CLASS = "cc-tooltip";
 
+/** Rows in the tooltip now. */
+let shown = "";
+
 /** Background, text, border, radius, and title color of the tooltip. */
 export interface TooltipStyle {
   background?: string;
@@ -10,6 +13,10 @@ export interface TooltipStyle {
   border?: string;
   radius?: string;
   title?: string;
+  /** Values for the `--charts-tooltip-*` variables of the stylesheet. An empty value removes one. */
+  vars?: Readonly<Record<string, string>>;
+  /** Appear and vanish at once. */
+  still?: boolean;
 }
 
 export interface SharedTooltip {
@@ -82,9 +89,18 @@ export const Tooltip: SharedTooltip = {
     // A custom surface needs a title that belongs to it, not the stock cyan.
     const heading = tokens?.title || (tokens?.background ? tokens.color : "");
     this.titleEl.style.color = heading && isSafeColor(heading) ? heading : "";
-    this.titleEl.textContent = title;
-    this.bodyEl.replaceChildren();
-    for (let i = 0; i < rows.length; i++) {
+    for (const [name, value] of Object.entries(tokens?.vars ?? {})) {
+      if (value) el.style.setProperty(name, value);
+      else el.style.removeProperty(name);
+    }
+    el.toggleAttribute("data-still", tokens?.still === true);
+    if (this.titleEl.textContent !== title) this.titleEl.textContent = title;
+    // The pointer moves far more often than the text changes.
+    const text = JSON.stringify(rows);
+    const changed = text !== shown || this.bodyEl.children.length !== rows.length;
+    shown = text;
+    if (changed) this.bodyEl.replaceChildren();
+    for (let i = 0; changed && i < rows.length; i++) {
       const row = rows[i];
       const line = document.createElement("div");
       line.className = "cc-tt-row";

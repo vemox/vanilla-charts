@@ -261,6 +261,6 @@ test("long value labels widen the left margin", () => {
     assert.ok(x - text.length * 6 >= 0, `${text} starts at ${x - text.length * 6}`);
   chart.options.format = undefined;
   draw(chart);
-  assert.equal(chart.pad.left, 48);
+  assert.equal(chart.pad.left, 44);
   chart.destroy();
 });

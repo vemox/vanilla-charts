@@ -3,13 +3,20 @@ import { describe, it } from "node:test";
 import {
   arcGap,
   bandLayout,
+  barCorners,
+  candleBox,
   cornerRadii,
+  crisp,
   cullAxisLabels,
   fitRadius,
   groupedBarLayout,
+  hair,
   layoutArcs,
   ringStack,
+  setPixelRatio,
+  snap,
 } from "../src/draw.ts";
+import { enclose, packCircles } from "../src/pack.ts";
 
 const TAU = Math.PI * 2;
 
@@ -137,5 +144,48 @@ describe("cullAxisLabels", () => {
   it("keeps labels that have room", () => {
     const keep = cullAxisLabels([10, 10, 10], [0, 40, 80], ["left", "center", "right"], 8);
     assert.deepEqual(keep, [true, true, true]);
+  });
+});
+
+describe("pixel grid", () => {
+  const onGrid = (v: number, ratio: number) => Math.abs(v * ratio - Math.round(v * ratio)) < 1e-6;
+
+  it("puts lines, boxes, and candles on whole device pixels at any scaling", () => {
+    for (const ratio of [1, 1.1, 1.25, 1.5, 1.75, 2, 2.625, 3]) {
+      setPixelRatio(ratio);
+      for (const v of [0.2, 10.4, 33.33, 100.7]) {
+        assert.ok(onGrid(snap(v), ratio), `snap ${v} at ${ratio}`);
+        assert.ok(onGrid(crisp(v) - hair() / 2, ratio), `crisp ${v} at ${ratio}`);
+        const candle = candleBox(v, 9.3);
+        assert.ok(onGrid(candle.x, ratio) && onGrid(candle.w, ratio), `candle ${v} at ${ratio}`);
+        assert.ok(Math.abs(candle.x + candle.w / 2 - candle.mid) < 1e-6, "wick in the middle of the body");
+      }
+      assert.ok(hair() * ratio >= 1 && onGrid(hair(2), ratio));
+    }
+    setPixelRatio(1);
+  });
+
+  it("rounds a bar only at its free end", () => {
+    assert.deepEqual(barCorners(20, 50, 4, "up"), { tl: 4, tr: 4 });
+    assert.deepEqual(barCorners(20, 50, 4, "down"), { bl: 4, br: 4 });
+    assert.deepEqual(barCorners(20, 50, 4, "right"), { tr: 4, br: 4 });
+  });
+});
+
+describe("packCircles", () => {
+  it("packs without overlap and inside the enclosing circle", () => {
+    const sizes = [30, 22, 18, 12, 9, 9, 5, 3, 3, 1];
+    const spots = sizes.map((r) => ({ x: 0, y: 0, r }));
+    packCircles(spots);
+    const hull = enclose(spots);
+    spots.forEach((a, i) => {
+      assert.ok(Math.hypot(a.x - hull.x, a.y - hull.y) + sizes[i] <= hull.r + 1e-3, `circle ${i} inside`);
+      for (let k = 0; k < i; k++) {
+        assert.ok(
+          Math.hypot(a.x - spots[k].x, a.y - spots[k].y) >= sizes[i] + sizes[k] - 1e-3,
+          `${i} on ${k}`,
+        );
+      }
+    });
   });
 });

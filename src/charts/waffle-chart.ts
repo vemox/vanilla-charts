@@ -1,16 +1,17 @@
 import {
-  largestRemainder,
   ChartBase,
-  rgba,
-  roundRect,
-  cellBox,
   type ChartOptions,
+  type Entrance,
   type TooltipRow,
+  cellBox,
+  largestRemainder,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class WaffleChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Waffle Chart", "waffle", {
       streamable: false,
@@ -97,11 +98,12 @@ export class WaffleChart extends ChartBase<Row> {
       const seg = data[segIdx];
       if (!seg) continue;
       const col2 = this.tone(seg);
-      const hov = segIdx === this.hoverIdx;
       const box = cellBox(ox + col * cell, oy + row * cell, cell, cell);
       roundRect(ctx, box.x, box.y, box.w, box.h, box.r);
-      ctx.fillStyle = hov ? col2.a : rgba(col2.a, 0.8);
+      ctx.globalAlpha = this.focus(segIdx);
+      ctx.fillStyle = col2.a;
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
   }
 }

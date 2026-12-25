@@ -1,12 +1,13 @@
 import {
   ChartBase,
-  clamp,
-  rgba,
-  roundRect,
-  fitRadius,
-  maxOf,
   type ChartOptions,
   type TooltipRow,
+  clamp,
+  fillBox,
+  fitRadius,
+  maxOf,
+  rgba,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -42,20 +43,19 @@ export class TableChart extends ChartBase<Row> {
     const maxV = maxOf(data.map((d: Row) => Math.abs(d.value))) || 1;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const y = rowH * i;
-      if (hov) {
-        ctx.fillStyle = rgba(this.highlight, 0.4);
-        ctx.fillRect(0, y, this.w, rowH);
+      if (this.lit(i) > 0) {
+        ctx.fillStyle = rgba(this.highlight, 0.4 * this.lit(i));
+        fillBox(ctx, 0, y, this.w, rowH);
       }
       ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(600, 12);
+      ctx.font = this.textFont(500, 12);
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.cut(d.label, this.w * 0.4 - 18, ctx.font), 10, y + rowH / 2);
-      const barX = this.w * 0.4,
-        barW = this.w * 0.35;
+      ctx.fillText(this.cut(d.label, this.w * 0.32 - 18, ctx.font), 10, y + rowH / 2);
+      const barX = this.w * 0.32,
+        barW = this.w * 0.68 - 70;
       ctx.fillStyle = this.track;
       roundRect(ctx, barX, y + rowH / 2 - 4, barW, 8, fitRadius(barW, 8, 2));
       ctx.fill();
@@ -63,16 +63,12 @@ export class TableChart extends ChartBase<Row> {
       ctx.fillStyle = col.a;
       roundRect(ctx, barX, y + rowH / 2 - 4, bw, 8, fitRadius(bw, 8, 2));
       ctx.fill();
-      ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(600, 11);
+      ctx.fillStyle = this.theme.fg;
+      ctx.font = this.textFont(600, 12);
       ctx.textAlign = "right";
       ctx.fillText(this.short(d.value), this.w - 10, y + rowH / 2);
       if (i < this.data.length - 1) {
-        ctx.strokeStyle = this.theme.grid;
-        ctx.beginPath();
-        ctx.moveTo(0, y + rowH);
-        ctx.lineTo(this.w, y + rowH);
-        ctx.stroke();
+        this.rule(0, y + rowH, this.w, y + rowH, this.theme.grid);
       }
     }
   }

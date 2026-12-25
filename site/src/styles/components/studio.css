@@ -1,0 +1,722 @@
+@layer components {
+  /* A tool, not a page: from 64rem on nothing scrolls but the panel, the preview, and the code. */
+  @media (width >= 64rem) {
+    .studio-page {
+      @apply flex h-dvh flex-col overflow-hidden;
+    }
+    .studio {
+      @apply grid min-h-0 flex-1;
+      grid-template: auto minmax(0, 1fr) / 8.75rem 23rem minmax(0, 1fr);
+    }
+    .studio:has(> .output:not([hidden])) {
+      grid-template-columns: 8.75rem 23rem minmax(0, 1fr) 25rem;
+    }
+  }
+  .studio .btn,
+  .import .btn,
+  .picker .btn {
+    @apply min-h-9 px-3;
+  }
+  :is(.studio, .import, .picker) .btn[data-shape="icon"] {
+    @apply w-9 px-0;
+  }
+  :is(.studio, .import, .picker) .btn[data-shape="small"] {
+    @apply min-h-7 w-7 px-0;
+  }
+  .studio .select,
+  .studio .field {
+    @apply min-h-9;
+  }
+  .studio .select {
+    @apply gap-2 pr-1 pl-3;
+  }
+  .studio .select__input {
+    @apply min-h-8 w-full min-w-0;
+  }
+  .studio .field {
+    @apply px-3;
+  }
+  .studio .field__input {
+    @apply min-h-8 text-note;
+  }
+  .studio .segments {
+    @apply w-fit;
+  }
+  .studio .segments__item {
+    @apply min-h-[2.125rem] min-w-0 px-2.5 font-sans;
+  }
+  @media (pointer: coarse) {
+    :is(.studio, .import, .picker) .btn,
+    .studio :is(.select, .field) {
+      @apply min-h-11;
+    }
+    :is(.studio, .import, .picker) .btn:is([data-shape="icon"], [data-shape="small"]) {
+      @apply w-11;
+    }
+    .studio .segments__item {
+      @apply min-h-[2.625rem] px-3.5;
+    }
+  }
+
+  /* The page itself never scrolls here, so an open dialog needs no gutter. */
+  html:has(.studio-page dialog[open]) {
+    scrollbar-gutter: auto;
+  }
+  .studio-page .bar {
+    @apply px-4;
+  }
+  .stage__charts {
+    @apply max-w-44;
+  }
+  .stage__vision {
+    @apply max-w-36;
+  }
+
+  .studio__top {
+    @apply flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 lg:col-span-full lg:flex-nowrap;
+  }
+  .studio__name {
+    @apply mr-2 min-h-9 w-56 min-w-0 border-b border-transparent bg-transparent text-ink outline-none;
+    @apply hover:border-line focus:border-mark;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-stretch: 85%;
+  }
+  .studio__tools {
+    @apply flex flex-wrap gap-2;
+  }
+  .studio__tools--end {
+    @apply lg:ml-auto;
+  }
+
+  /* Groups. */
+  .rail {
+    @apply flex overflow-x-auto border-b border-line lg:flex-col lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-2;
+  }
+  .rail__item {
+    @apply flex min-h-10 shrink-0 items-center justify-between gap-2 px-4 text-note text-soft;
+    @apply transition-colors duration-100 hover:text-mark;
+    @apply aria-[current=true]:bg-panel aria-[current=true]:font-semibold aria-[current=true]:text-ink;
+  }
+  .rail__item:focus-visible {
+    outline-offset: -3px;
+  }
+  .rail__item:last-child {
+    @apply lg:mt-auto lg:border-t lg:border-line;
+  }
+  .rail__count {
+    @apply font-mono text-mark;
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  /* Settings. */
+  .panel {
+    @apply flex min-h-0 min-w-0 flex-col border-line outline-none lg:border-r;
+  }
+  .panel__top {
+    @apply border-b border-line px-4 pt-3 pb-3;
+  }
+  .panel__head {
+    @apply mt-3 flex items-start justify-between gap-4;
+  }
+  .panel__title {
+    @apply font-semibold;
+    font-size: 1.375rem;
+    font-stretch: 85%;
+    line-height: 1.3;
+  }
+  .panel__note {
+    @apply text-note text-soft;
+    text-wrap: pretty;
+  }
+  .panel__body {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .block {
+    @apply border-b border-line px-4 py-4 last:border-b-0;
+  }
+  .block__title {
+    @apply mb-2 font-semibold;
+    font-size: 0.9375rem;
+  }
+  .block__note {
+    @apply mb-3 text-note text-soft;
+    text-wrap: pretty;
+  }
+  .more__summary {
+    @apply flex min-h-8 items-center justify-between text-note text-soft hover:text-mark;
+    list-style: none;
+  }
+  .more__summary::-webkit-details-marker {
+    display: none;
+  }
+  .more[open] > .more__summary {
+    @apply mb-2;
+  }
+
+  .setting {
+    @apply relative py-2;
+  }
+  .setting[data-changed]::before {
+    @apply absolute top-2.5 bottom-2.5 -left-4 border-l border-mark content-[""];
+  }
+  .setting[data-found] {
+    @apply outline-1 outline-mark;
+    outline-offset: 4px;
+  }
+  .setting__head {
+    @apply flex min-h-7 items-center gap-2;
+  }
+  .setting__label {
+    @apply mr-auto text-note font-medium;
+  }
+  .setting__reset {
+    @apply inline-flex size-7 shrink-0 items-center justify-center text-soft hover:text-mark;
+  }
+  .setting__reset app-icon {
+    @apply size-3.5;
+  }
+  .setting__reset[data-off] {
+    @apply invisible;
+  }
+  .setting__foot {
+    @apply flex flex-wrap gap-x-3 text-soft;
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+  .setting__var {
+    @apply font-mono hover:text-mark;
+    font-size: 0.6875rem;
+    line-height: 1.6;
+  }
+  .setting__number {
+    @apply flex items-center gap-1.5;
+  }
+  .setting__unit {
+    @apply w-5 font-mono text-soft empty:hidden;
+    font-size: 0.75rem;
+  }
+  .setting__color {
+    @apply grid grid-cols-[2.25rem_minmax(0,1fr)] gap-2 pb-1;
+  }
+  .setting__choice {
+    @apply grid gap-2 pb-1;
+  }
+  .setting__box {
+    @apply grid grid-cols-4 gap-2 pb-1;
+  }
+  .setting__side {
+    @apply grid text-center text-soft;
+    font-size: 0.6875rem;
+  }
+  .setting__side .input {
+    @apply w-full text-center;
+  }
+
+  .input {
+    @apply min-h-8 min-w-0 border border-line bg-transparent px-2 font-mono text-note text-ink outline-none;
+    @apply rounded-control placeholder:text-soft hover:border-mark focus:border-mark;
+  }
+  .input[aria-invalid] {
+    @apply border-fail;
+  }
+  .input--number {
+    @apply w-20 text-right;
+  }
+  .setting__side .input--number {
+    @apply text-center;
+  }
+  @media (pointer: coarse) {
+    .input,
+    .setting__reset {
+      @apply min-h-11;
+    }
+    .setting__reset {
+      @apply w-11;
+    }
+  }
+
+  /* A color on a checkerboard, so a translucent one shows. */
+  .chip,
+  .picker__chip {
+    @apply block size-full min-h-8 rounded-control border border-line hover:border-mark;
+    background:
+      linear-gradient(var(--chip), var(--chip)),
+      repeating-conic-gradient(#8886 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+  }
+
+  .slider {
+    @apply block h-6 w-full appearance-none bg-transparent;
+    --fill: 0%;
+    cursor: pointer;
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 1px;
+    background: linear-gradient(to right, var(--color-mark) var(--fill), var(--color-line) var(--fill));
+  }
+  .slider::-moz-range-track {
+    height: 1px;
+    background: linear-gradient(to right, var(--color-mark) var(--fill), var(--color-line) var(--fill));
+  }
+  .slider::-webkit-slider-thumb {
+    @apply appearance-none border border-mark bg-ground;
+    width: 9px;
+    height: 17px;
+    margin-top: -8px;
+    border-radius: 2px;
+  }
+  .slider::-moz-range-thumb {
+    @apply border border-mark bg-ground;
+    box-sizing: border-box;
+    width: 9px;
+    height: 17px;
+    border-radius: 2px;
+  }
+  .slider:hover::-webkit-slider-thumb,
+  .slider:active::-webkit-slider-thumb {
+    @apply bg-mark;
+  }
+  .slider:hover::-moz-range-thumb,
+  .slider:active::-moz-range-thumb {
+    @apply bg-mark;
+  }
+  .slider[data-auto]::-webkit-slider-thumb {
+    @apply border-line;
+  }
+  .slider[data-auto]::-moz-range-thumb {
+    @apply border-line;
+  }
+  .slider[data-auto] {
+    --fill: 0% !important;
+  }
+
+  /* Presets and own styles. */
+  .plates {
+    @apply grid grid-cols-2 gap-2;
+  }
+  .plates__item {
+    @apply relative block w-full border border-line text-left hover:border-mark;
+    border-radius: var(--radius-control);
+  }
+  .plates__item[aria-pressed="true"] {
+    @apply border-mark outline-1 outline-mark;
+    outline-offset: 0;
+  }
+  .plates__item:focus-visible {
+    @apply outline-2;
+    outline-offset: 2px;
+  }
+  .plates__own {
+    @apply relative;
+  }
+  .plates__own > .btn {
+    @apply absolute top-1.5 right-1.5;
+  }
+  .plate {
+    @apply grid h-32 content-between overflow-hidden p-3;
+    background: var(--plate);
+    color: var(--plate-ink);
+    border-radius: 2px;
+    grid-template-rows: auto 1fr 2.75rem;
+  }
+  .plate__name {
+    @apply truncate text-note font-semibold;
+  }
+  .plate__note {
+    color: var(--plate-soft);
+    font-size: 0.6875rem;
+    line-height: 1.35;
+  }
+  .plate__bars {
+    @apply grid grid-cols-8 items-end gap-1;
+  }
+  .plate__bars > span {
+    border-radius: var(--plate-round) var(--plate-round) 0 0;
+  }
+
+  .map__row {
+    @apply grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-baseline gap-3 border-t border-line py-2.5 text-left text-note hover:text-mark;
+  }
+  .map__name {
+    @apply font-semibold;
+  }
+  .map__note {
+    @apply text-soft;
+  }
+  .map__count {
+    @apply font-mono text-soft;
+    font-size: 0.75rem;
+  }
+
+  /* Palette. */
+  .maker {
+    @apply mb-2 grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)] gap-2;
+  }
+  .maker .input {
+    @apply min-h-9;
+  }
+  .dial {
+    @apply grid grid-cols-[9.5rem_minmax(0,1fr)] items-center gap-3 text-note;
+  }
+  .dial + .btn {
+    @apply mt-3;
+  }
+  .series {
+    @apply grid grid-cols-4 gap-2;
+  }
+  .series__item {
+    @apply grid grid-cols-[1fr_auto] border border-line pt-12 text-left hover:border-mark;
+    border-radius: var(--radius-control);
+    background: linear-gradient(var(--chip), var(--chip)) 0 0 / 100% 3rem no-repeat;
+    position: relative;
+  }
+  .series__item > span {
+    @apply px-1.5 font-mono text-soft;
+    font-size: 0.6875rem;
+    line-height: 1.5rem;
+  }
+  .series__item > .series__mark {
+    @apply absolute top-1.5 left-1.5 bg-ground px-1.5 text-ink;
+    line-height: 1.125rem;
+    border-radius: 2px;
+  }
+  .series__item > .series__hex {
+    @apply col-span-2 truncate text-ink;
+  }
+  .series__item > .series__ratio {
+    @apply col-span-2;
+    margin-top: -0.375rem;
+  }
+  .series__item > .series__ratio[data-low] {
+    @apply text-fail;
+  }
+
+  .checks {
+    @apply grid gap-4;
+  }
+  .checks__do {
+    @apply mt-4 flex flex-wrap gap-2 empty:hidden;
+  }
+  .checks__do:not(:has(> :not([hidden]))) {
+    @apply hidden;
+  }
+  .checks__name {
+    @apply mb-1 text-note text-soft;
+  }
+  .checks__row {
+    @apply grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-2.5 border-t border-line py-2 text-note;
+  }
+  .checks__row app-icon {
+    @apply mt-0.5 text-mark;
+  }
+  .checks__row:not([data-ok]) app-icon {
+    @apply text-fail;
+  }
+  .checks__hint {
+    @apply block text-soft;
+    font-size: 0.75rem;
+  }
+  .checks__value {
+    @apply font-mono;
+    font-size: 0.75rem;
+    line-height: 1.6;
+  }
+
+  /* Preview. */
+  .stage {
+    @apply flex min-h-0 min-w-0 flex-col;
+  }
+  .stage__bar {
+    @apply relative flex flex-wrap items-center gap-2 border-b border-line px-4 py-2;
+  }
+  .stage__view {
+    @apply grid min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    --scene-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .stage__view[data-layout="both"] {
+    @apply xl:grid-cols-2;
+  }
+  .stage__view[data-picking] * {
+    cursor: crosshair !important;
+  }
+  .scene {
+    @apply min-w-0 p-5;
+    color-scheme: dark;
+    background: #080c0f;
+    color: #9aabad;
+  }
+  .scene[data-scheme="light"] {
+    color-scheme: light;
+    background: #e9edec;
+    color: #52625f;
+  }
+  .scene__name {
+    @apply mb-3 text-note font-medium;
+  }
+  .scene__grid {
+    @apply mx-auto grid items-start gap-4;
+    max-width: var(--scene-width);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  }
+  .stage__view[data-layout="one"] .scene__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A default the style can still change: it sits further out than the variables of the style. */
+  .stage__view[data-layout="one"] {
+    --charts-plot-height: clamp(16rem, 52svh, 34rem);
+  }
+  .scene__cell {
+    @apply min-w-0;
+  }
+  .studio-page > .cc-tooltip {
+    filter: var(--vision, none);
+  }
+  .outline {
+    @apply pointer-events-none fixed z-40 border border-mark;
+  }
+  .outline__label {
+    @apply absolute -top-px left-[-1px] bg-mark px-2 text-on-mark;
+    font-size: 0.75rem;
+    line-height: 1.5rem;
+    translate: 0 -100%;
+    white-space: nowrap;
+  }
+  .probe {
+    @apply invisible fixed top-0 left-0 w-80;
+    z-index: -1;
+  }
+  .vision {
+    @apply absolute size-0;
+  }
+
+  /* Code. */
+  .output {
+    @apply flex min-h-0 min-w-0 flex-col border-line bg-ground lg:border-l;
+  }
+  .output[hidden] {
+    display: none;
+  }
+  .output__head {
+    @apply flex items-center justify-between border-b border-line pr-2;
+  }
+  .output__tabs {
+    @apply flex;
+  }
+  .output__tab {
+    @apply min-h-12 px-4 text-note text-soft hover:text-mark aria-selected:font-semibold aria-selected:text-ink;
+  }
+  .output__tab[aria-selected="true"] {
+    box-shadow: inset 0 -1px 0 var(--color-mark);
+  }
+  .output__tab:focus-visible {
+    outline-offset: -4px;
+  }
+  .output__options {
+    @apply grid gap-2 border-b border-line px-4 py-3 text-note;
+  }
+  .output__options[hidden] {
+    display: none;
+  }
+  .output__option {
+    @apply grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-2;
+  }
+  .output__check {
+    @apply flex min-h-8 items-center gap-2;
+  }
+  .output__check input {
+    accent-color: var(--color-mark);
+  }
+  .output .code {
+    @apply min-h-0 flex-1 overflow-auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .output .code pre {
+    @apply overflow-visible p-4;
+    font-size: 0.75rem;
+  }
+  .output .code__copy {
+    @apply hidden;
+  }
+  .output__foot {
+    @apply flex flex-wrap items-center gap-2 border-t border-line px-4 py-3;
+  }
+  .output__size {
+    @apply ml-auto text-soft;
+    font-size: 0.75rem;
+  }
+
+  /* Color panel. */
+  .picker {
+    @apply fixed m-0 w-68 border border-line bg-ground p-3 text-ink;
+    inset: auto;
+    border-radius: var(--radius-control);
+  }
+  .picker__head {
+    @apply mb-2 flex min-h-7 items-center justify-between;
+  }
+  .picker__title {
+    @apply text-note font-semibold;
+  }
+  .picker__moves {
+    @apply flex gap-1;
+  }
+  .picker__area {
+    @apply relative h-40 border border-line;
+    background:
+      linear-gradient(to top, #000, transparent),
+      linear-gradient(to right, #fff, transparent),
+      hsl(var(--hue) 100% 50%);
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .picker__knob {
+    @apply pointer-events-none absolute size-3.5;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    outline: 1px solid #000;
+    background: var(--solid);
+    translate: -50% -50%;
+  }
+  .picker__hue,
+  .picker__alpha {
+    @apply mt-3 h-3 border border-line;
+  }
+  .picker__hue {
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  }
+  .picker__alpha {
+    background:
+      linear-gradient(to right, transparent, var(--solid)),
+      repeating-conic-gradient(#8886 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+  }
+  :is(.picker__hue, .picker__alpha)::-webkit-slider-runnable-track {
+    height: 10px;
+    background: none;
+  }
+  :is(.picker__hue, .picker__alpha)::-moz-range-track {
+    height: 10px;
+    background: none;
+  }
+  :is(.picker__hue, .picker__alpha)::-webkit-slider-thumb {
+    margin-top: -4px;
+  }
+  .picker__row {
+    @apply mt-3 flex gap-2;
+  }
+  .picker__text {
+    @apply w-full;
+  }
+  .picker__used {
+    @apply mt-3 grid grid-cols-8 gap-1.5;
+  }
+  .picker__chip {
+    min-height: 0;
+    height: 1.375rem;
+  }
+  .picker__foot {
+    @apply justify-between border-t border-line pt-3;
+  }
+
+  .toast {
+    @apply fixed bottom-5 left-1/2 z-50 bg-ink px-4 py-2.5 text-note text-ground;
+    border-radius: var(--radius-control);
+    translate: -50% 0;
+    max-width: calc(100vw - 2rem);
+  }
+
+  .import {
+    @apply w-[min(40rem,100vw-2rem)];
+  }
+  .import__head {
+    @apply flex items-center justify-between border-b border-line py-2 pr-2 pl-5;
+  }
+  .import__title {
+    @apply font-semibold;
+    font-size: 1.25rem;
+    font-stretch: 85%;
+  }
+  .import__note {
+    @apply px-5 pt-4 text-note text-soft;
+  }
+  .import__text {
+    @apply mx-5 mt-3 block border border-line bg-panel p-3 font-mono text-note text-ink outline-none placeholder:text-soft focus:border-mark;
+    width: calc(100% - 2.5rem);
+    resize: vertical;
+  }
+  .import__result {
+    @apply px-5 py-3 text-note text-soft;
+  }
+  .import__result[data-bad] {
+    @apply text-fail;
+  }
+  .import__foot {
+    @apply flex justify-between border-t border-line px-5 py-3;
+  }
+
+  @media (width < 40rem) {
+    .studio__top .btn:not([data-variant]) > span {
+      @apply sr-only;
+    }
+    .studio__top .btn:not([data-variant]) {
+      @apply w-11 px-0;
+    }
+    .studio__top .btn {
+      @apply min-h-10 min-w-0;
+    }
+    .studio__tools {
+      @apply gap-1;
+    }
+    .studio__top .btn:not([data-variant]) {
+      @apply w-10;
+    }
+  }
+
+  /* Small windows: the preview stays in sight above the settings. */
+  @media (width < 64rem) {
+    .studio {
+      @apply flex flex-col;
+    }
+    .stage {
+      @apply sticky z-10 order-1 border-b border-line bg-ground;
+      top: calc(var(--spacing-bar) + 1px);
+    }
+    .stage__bar {
+      @apply flex-nowrap overflow-x-auto;
+      scrollbar-width: none;
+    }
+    .stage__bar > * {
+      @apply shrink-0;
+    }
+    .stage__view {
+      height: 42svh;
+      flex: none;
+    }
+    .stage__view[data-layout="one"] {
+      --charts-plot-height: 24svh;
+    }
+    .scene {
+      @apply p-3;
+    }
+    .rail {
+      @apply order-2;
+    }
+    .panel {
+      @apply order-3;
+    }
+    .panel__body {
+      @apply overflow-visible;
+    }
+    .output {
+      @apply fixed inset-0 z-40;
+    }
+    .studio__name {
+      @apply w-full;
+    }
+  }
+}

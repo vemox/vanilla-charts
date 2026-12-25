@@ -1,17 +1,20 @@
 import {
-  sumOf,
   ChartBase,
-  PALETTE,
-  fillStackedColumn,
-  bandLayout,
-  hitColumn,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  bandLayout,
+  fillStackedColumn,
+  slotAt,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class PercentStackedBarChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "100% Stacked Bar", "pctstackedbar", {
       streamable: false,
@@ -45,29 +48,8 @@ export class PercentStackedBarChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    if (data.length === 0) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    this.hoverIdx = hitColumn(
-      this.mx,
-      this.my,
-      PAD.left,
-      PAD.top + h,
-      w,
-      data.length,
-      (i: number) => {
-        let total = 0;
-        const vals = data[i].values || [];
-        for (let t = 0; t < vals.length; t++) if (vals[t] > 0) total += vals[t];
-        return total > 0 ? PAD.top : NaN;
-      },
-      0.72,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -88,7 +70,7 @@ export class PercentStackedBarChart extends ChartBase<Row> {
     const barW = slotBand.size;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
+
       let total = 0;
       for (let t = 0; t < d.values.length; t++) if (d.values[t] > 0) total += d.values[t];
       if (!(total > 0)) continue;
@@ -96,9 +78,9 @@ export class PercentStackedBarChart extends ChartBase<Row> {
       const pieces = [];
       for (let s = 0; s < d.values.length; s++) {
         const col = PALETTE[s % PALETTE.length];
-        pieces.push({ size: (Math.max(0, d.values[s]) / total) * h, fillStyle: col.a });
+        pieces.push({ size: (Math.max(0, d.values[s]) / total) * h * this.growth, fillStyle: col.a });
       }
-      ctx.globalAlpha = hov ? 1 : 0.92;
+      ctx.globalAlpha = this.focus(i);
       fillStackedColumn(ctx, bx, PAD.top + h, barW, pieces, this.barRadius);
       ctx.globalAlpha = 1;
     }

@@ -115,7 +115,6 @@ lines.push(
   "- **Statistics beyond the basics.** Histogram, density, box plot, control limits, and regression are computed from raw rows. For other models, compute the points and pass them to a line or scatter chart.",
   "",
 );
-writeFileSync(path, lines.join("\n"));
-console.log(
-  `docs/charts.md: ${CHART_REGISTRY.length} charts, ${readFileSync(path, "utf8").length} characters`,
-);
+const text = lines.join("\n");
+if (readFileSync(path, "utf8") !== text) writeFileSync(path, text);
+console.log(`docs/charts.md: ${CHART_REGISTRY.length} charts, ${text.length} characters`);

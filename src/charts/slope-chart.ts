@@ -1,8 +1,10 @@
-import { ChartBase, clamp, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow, clamp } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SlopeChart extends ChartBase<Row> {
+  protected override morphs = false;
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Slope Chart", "slope", { streamable: false, showStats: false, ...options });
     this.nameSeries(["Before", "After"]);
@@ -36,13 +38,10 @@ export class SlopeChart extends ChartBase<Row> {
     const data = this.rows();
     const PAD = this.pad;
 
-    const margin = this.gutter(58);
+    const margin = this.gutter(24);
     const w = this.w - margin * 2,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.flatMap((d: Row) => [d.a, d.b]),
-      1.15,
-    );
+    const axis = this.valueScale(data.flatMap((d: Row) => [d.a, d.b]));
     let best = -1,
       bestD = Infinity;
     for (let i = 0; i < this.data.length; i++) {
@@ -51,7 +50,7 @@ export class SlopeChart extends ChartBase<Row> {
       const t = clamp((this.mx - margin) / w, 0, 1);
       const y = y1 + (y2 - y1) * t;
       const d = Math.abs(this.my - y);
-      if (d < 10 && d < bestD) {
+      if (d < REACH && d < bestD) {
         bestD = d;
         best = i;
       }
@@ -70,13 +69,10 @@ export class SlopeChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const margin = this.gutter(58);
+    const margin = this.gutter(24);
     const w = this.w - margin * 2,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.flatMap((d: Row) => [d.a, d.b]),
-      1.15,
-    );
+    const axis = this.valueScale(data.flatMap((d: Row) => [d.a, d.b]));
     const x1 = margin,
       x2 = margin + w;
     // The end labels are the scale. Close ones are pushed apart, not stacked.
@@ -93,26 +89,22 @@ export class SlopeChart extends ChartBase<Row> {
       PAD.top,
       PAD.top + h,
     );
+    this.rule(x1, PAD.top, x1, PAD.top + h, this.theme.gridStrong);
+    this.rule(x2, PAD.top, x2, PAD.top + h, this.theme.gridStrong);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const y1 = PAD.top + h - axis.at(d.a) * h,
         y2 = PAD.top + h - axis.at(d.b) * h;
-      ctx.strokeStyle = hov ? col.a : rgba(col.a, 0.55);
-      ctx.lineWidth = this.lineWidth * (hov ? 1.5 : 0.9);
+      ctx.globalAlpha = this.focus(i, 0.25);
+      ctx.strokeStyle = col.a;
+      ctx.lineWidth = this.lineWidth;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x1, y1, hov ? 6 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = col.a;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x2, y2, hov ? 6 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = col.a;
-      ctx.fill();
+      this.dot(x1, y1, 4.5, col.a);
+      this.dot(x2, y2, 4.5, col.a);
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
       ctx.textBaseline = "middle";
@@ -120,6 +112,7 @@ export class SlopeChart extends ChartBase<Row> {
       ctx.fillText(this.cut(d.label, margin - 14), x1 - 10, left[i]);
       ctx.textAlign = "left";
       ctx.fillText(this.cut(d.label, margin - 14), x2 + 10, right[i]);
+      ctx.globalAlpha = 1;
     }
     ctx.fillStyle = this.theme.muted;
     ctx.font = this.textFont(600, 11);

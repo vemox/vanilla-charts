@@ -1,20 +1,25 @@
 import {
-  finiteRange,
-  type Scale,
-  niceScale,
-  fixedScale,
   ChartBase,
-  rgba,
   type ChartOptions,
+  type Entrance,
+  REACH,
+  type Scale,
   type TooltipRow,
+  finiteRange,
+  fixedScale,
+  measureText,
+  niceScale,
+  rgba,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class ParallelCoordsChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Parallel Coordinates", "parallel", { streamable: false, showStats: false, ...options });
 
+    if (options?.padding?.top == null) this.pad.top = 30;
     this.start();
   }
 
@@ -70,7 +75,7 @@ export class ParallelCoordsChart extends ChartBase<Row> {
         const t = (this.mx - x1) / (x2 - x1);
         const y = y1 + (y2 - y1) * t;
         const d = Math.abs(this.my - y);
-        if (d < 8 && d < bestD) {
+        if (d < REACH && d < bestD) {
           bestD = d;
           best = i;
         }
@@ -94,30 +99,21 @@ export class ParallelCoordsChart extends ChartBase<Row> {
     if (n < 2) return this.drawEmpty("Need at least two axes");
     for (let j = 0; j < n; j++) {
       const x = PAD.left + (j / (n - 1)) * w;
-      ctx.strokeStyle = this.theme.gridStrong;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, PAD.top);
-      ctx.lineTo(x, PAD.top + h);
-      ctx.stroke();
+      this.rule(x, PAD.top, x, PAD.top + h, this.theme.gridStrong);
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
-      ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.textAlign = j === 0 ? "left" : j === n - 1 ? "right" : "center";
-      ctx.fillText(
-        this.cut(axes[j], w / (n - 1) - 8),
-        j === 0 ? x - 8 : j === n - 1 ? x + 8 : x,
-        PAD.top + h + 8,
-      );
-      ctx.fillText(this.short(scales[j].hi), j === 0 ? x - 8 : j === n - 1 ? x + 8 : x, PAD.top - 18);
+      ctx.textAlign = "center";
+      const name = this.cut(axes[j], w / (n - 1) - 8);
+      const half = measureText(ctx, FONT, name) / 2;
+      ctx.fillText(name, Math.min(Math.max(x, half + 2), this.w - half - 2), PAD.top + h + 8);
+      ctx.fillText(this.short(scales[j].hi), x, PAD.top - 20);
     }
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
-      ctx.strokeStyle = hov ? col.a : rgba(col.a, 0.45);
-      ctx.lineWidth = this.lineWidth * (hov ? 1.2 : 0.65);
+      ctx.strokeStyle = rgba(col.a, this.tint(i, 0.85, 1, 0.18));
+      ctx.lineWidth = this.lineWidth;
       ctx.beginPath();
       for (let j2 = 0; j2 < n; j2++) {
         const x2 = PAD.left + (j2 / (n - 1)) * w,

@@ -1,4 +1,14 @@
-import { ChartBase, Engine, clamp, maxOf, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  Engine,
+  type Entrance,
+  type TooltipRow,
+  clamp,
+  maxOf,
+  measureText,
+  NONE,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -28,6 +38,8 @@ interface Edge {
  * Nodes can be dragged.
  */
 export class NodeGraphChart extends ChartBase<Row> {
+  protected override morphs = false;
+  protected override entrance: Entrance = "pop";
   nodes: Node[] = [];
   edges: Edge[] = [];
   private held: Node | null = null;
@@ -211,7 +223,7 @@ export class NodeGraphChart extends ChartBase<Row> {
     for (const node of nodes) {
       if (node === this.held) continue;
       node.x = clamp(node.x + node.vx, node.r + 4, w - node.r - 4);
-      node.y = clamp(node.y + node.vy, node.r + 4, h - node.r - 16);
+      node.y = clamp(node.y + node.vy, node.r + 4, h - node.r - 20);
       moved = Math.max(moved, Math.abs(node.vx) + Math.abs(node.vy));
     }
     return moved;
@@ -224,7 +236,7 @@ export class NodeGraphChart extends ChartBase<Row> {
     const most = maxOf(this.edges.map((edge) => edge.value)) || 1;
     ctx.strokeStyle = this.theme.hairline;
     for (const { from, to, value } of this.edges) {
-      ctx.lineWidth = 1 + (Math.max(0, value) / most - (most > 1 ? 0 : 1)) * 2;
+      ctx.lineWidth = this.css.ruleWidth * (1 + (most > 1 ? Math.max(0, value) / most : 0));
       ctx.beginPath();
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
@@ -232,22 +244,23 @@ export class NodeGraphChart extends ChartBase<Row> {
     }
     this.nodes.forEach((node, i) => {
       const tone = this.tone({ idx: node.group, color: node.color });
-      const fill = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, node.r);
-      fill.addColorStop(0, tone.a);
-      fill.addColorStop(1, tone.b);
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = i === this.hoverIdx ? 2 : 1;
-      ctx.strokeStyle = i === this.hoverIdx ? this.theme.fg : this.theme.hairline;
-      ctx.stroke();
+      ctx.globalAlpha = this.focus(i, 0.55);
+      this.dot(node.x, node.y, node.r, tone.a);
+      ctx.globalAlpha = 1;
       if (this.nodes.length > 40) return;
-      ctx.fillStyle = this.theme.muted;
       ctx.font = this.font;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText(this.cut(node.label, 90), node.x, node.y + node.r + 3);
+      const text = this.cut(node.label, 90);
+      const y = node.y + node.r + 5;
+      const half = measureText(ctx, ctx.font, text) / 2;
+      const x = clamp(node.x, half + 2, Math.max(half + 2, this.w - half - 2));
+      // A rim in the card color lifts the name off the links behind it.
+      ctx.lineWidth = this.css.haloWidth || NONE;
+      ctx.strokeStyle = this.theme.marker;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = this.theme.muted;
+      ctx.fillText(text, x, y);
     });
   }
 }

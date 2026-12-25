@@ -1,4 +1,4 @@
-import { ChartBase, mixColor, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow, hair, measureText, snap } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -28,8 +28,8 @@ export class PyramidChart extends ChartBase<Row> {
     const data = this.rows();
     this.hoverIdx = -1;
     if (!data.length) return;
-    const top = 10,
-      h = this.h - 20,
+    const top = 4,
+      h = this.h - 8,
       rowH = h / data.length;
     const maxW = this.w * 0.75,
       cx = this.w / 2;
@@ -56,8 +56,8 @@ export class PyramidChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const top = 10,
-      h = this.h - 20;
+    const top = 4,
+      h = this.h - 8;
     const rowH = h / this.data.length;
     const maxW = this.w * 0.75;
     const cx = this.w / 2;
@@ -65,34 +65,35 @@ export class PyramidChart extends ChartBase<Row> {
     let cum = 0;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
+
       const col = this.tone(d);
-      const y0 = top + rowH * i - (i === 0 ? 0 : 0.75),
-        y1 = top + rowH * (i + 1);
+      const y0 = snap(top + rowH * i),
+        y1 = snap(top + rowH * (i + 1)) - (i < data.length - 1 ? hair(2) : 0);
       const wTop = maxW * (cum / total);
       cum += d.value;
       const wBot = maxW * (cum / total);
-      const grad = ctx.createLinearGradient(0, y0, 0, y1);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
       ctx.beginPath();
       ctx.moveTo(cx - wTop / 2, y0);
       ctx.lineTo(cx + wTop / 2, y0);
       ctx.lineTo(cx + wBot / 2, y1);
       ctx.lineTo(cx - wBot / 2, y1);
       ctx.closePath();
-      ctx.globalAlpha = hov ? 1 : 0.9;
-      ctx.fillStyle = grad;
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = col.a;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.font = this.textFont(600, 11);
-      ctx.fillStyle =
-        ctx.measureText(d.label).width + 8 < (wTop + wBot) / 2
-          ? this.textOn(mixColor(col.a, col.b, 0.5))
-          : this.theme.fg;
-      ctx.textAlign = "center";
+      const font = this.textFont(600, 11.5);
+      const width = measureText(ctx, font, d.label);
+      // Text has to fit the upper, narrower part of its slice. Otherwise it goes beside it.
+      const room = wTop + (wBot - wTop) * 0.3;
+      const inside = width + 12 < room;
+      ctx.font = font;
+      ctx.fillStyle = inside ? this.textOn(col.a) : this.theme.fg;
+      ctx.textAlign = inside ? "center" : "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(d.label, cx, (y0 + y1) / 2);
+      const y = (y0 + y1) / 2 + 0.5;
+      const x = cx + (wTop + wBot) / 4 + 12;
+      ctx.fillText(inside ? d.label : this.cut(d.label, this.w - x - 4, font), inside ? cx : x, y);
     }
   }
 }

@@ -1,6 +1,8 @@
 import { fillFacts } from "./lib/facts.js";
 import { CHART_REGISTRY, Engine } from "@vemox/vanilla-charts";
 import "./components/app-icon.js";
+import { mountMotion } from "./lib/charts.js";
+import { find } from "./lib/dom.js";
 import { mountTheme } from "./lib/theme.js";
 import { mountCatalogue } from "./sections/catalogue.js";
 import { mountHero } from "./sections/hero.js";
@@ -15,6 +17,7 @@ for (const el of document.querySelectorAll("[data-count]")) el.textContent = Str
 
 Engine.init();
 mountTheme();
+mountMotion(find("[data-motion-toggle]"));
 mountHero();
 const open = mountSheet();
 mountCatalogue(open);

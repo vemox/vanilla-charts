@@ -1,11 +1,13 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, REACH } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class BarcodeChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Barcode Chart", "barcodechart", { streamable: false, showStats: false, ...options });
     this.xField = "value";
+    if (options?.padding?.left == null) this.pad.left = 16;
     this.start();
   }
 
@@ -33,7 +35,7 @@ export class BarcodeChart extends ChartBase<Row> {
     for (let i = 0; i < this.data.length; i++) {
       const x = PAD.left + axis.at(data[i].value) * w;
       const d = Math.abs(this.mx - x);
-      if (d < 5 && d < bestD) {
+      if (d < REACH && d < bestD) {
         bestD = d;
         best = i;
       }
@@ -48,25 +50,18 @@ export class BarcodeChart extends ChartBase<Row> {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const w = this.w - PAD.left - PAD.right;
-    const midY = this.h / 2;
+    const reach = Math.round(Math.min(56, this.h * 0.28));
+    const midY = Math.round(this.h / 2) - 10;
     const axis = this.xScale();
-    ctx.strokeStyle = this.theme.gridStrong;
-    ctx.beginPath();
-    ctx.moveTo(PAD.left, midY);
-    ctx.lineTo(PAD.left + w, midY);
-    ctx.stroke();
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d.color || d._raw.idx != null ? d : { idx: 0 });
       const x = PAD.left + axis.at(d.value) * w;
-      ctx.strokeStyle = hov ? col.a : rgba(col.a, 0.7);
-      ctx.lineWidth = hov ? 3 : 1.6;
-      ctx.beginPath();
-      ctx.moveTo(x, midY - 18);
-      ctx.lineTo(x, midY + 18);
-      ctx.stroke();
+      ctx.globalAlpha = this.focus(i, 0.25);
+      this.rule(x, midY - reach, x, midY + reach, col.a);
     }
-    this.drawXAxis(PAD.left, midY + 22, w, axis);
+    ctx.globalAlpha = 1;
+    this.rule(PAD.left, midY + reach, PAD.left + w, midY + reach, this.theme.gridStrong);
+    this.drawXAxis(PAD.left, midY + reach, w, axis);
   }
 }

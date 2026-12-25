@@ -13,7 +13,7 @@ describe("css theme overlay", () => {
     assert.equal(resolved.theme.bg, DARK_THEME.bg);
     assert.equal(resolved.theme.accent, DARK_THEME.accent);
     assert.equal(resolved.series.length, 0);
-    assert.equal(resolved.lineWidth, 2);
+    assert.equal(resolved.lineWidth, 1);
   });
 
   it("overrides canvas colors and the first series stop", () => {

@@ -1,9 +1,23 @@
-import { type Scale, ChartBase, PALETTE, clamp, type ChartOptions, type TooltipRow } from "../core.ts";
-import { nearestStepHit } from "../lod.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type Scale,
+  type TooltipRow,
+  clamp,
+  crisp,
+  hair,
+  stepAt,
+} from "../core.ts";
+import {} from "../lod.ts";
 
 type Row = Record<string, any>;
 
 export class StepLineChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Step Line Chart", "stepline", { streamable: false, showStats: false, ...options });
     this.nameSeries([], [6]);
@@ -28,38 +42,8 @@ export class StepLineChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    this.hit = null;
-    const n = this.data.length;
-    if (n < 1) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const rows = this.rows();
-    const axis = this.axis();
-    const hit = nearestStepHit(
-      this.mx,
-      this.my,
-      n,
-      (i: number) => PAD.left + (n === 1 ? 0 : (i / (n - 1)) * w),
-      (i: number) => PAD.top + h - axis.at(rows[i].y) * h,
-      12,
-    );
-    if (!hit) {
-      this.hoverIdx = -1;
-      return;
-    }
-    this.hoverIdx = hit.sourceIndex;
-    this.hit = {
-      datum: rows[hit.sourceIndex],
-      sourceIndex: hit.sourceIndex,
-      markType: "step",
-      distancePx: hit.dist,
-      anchorX: hit.x,
-      anchorY: hit.y,
-    };
+    const { left, right } = this.pad;
+    this.hoverIdx = stepAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -77,10 +61,10 @@ export class StepLineChart extends ChartBase<Row> {
     const axis = this.axis();
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const col = PALETTE[6];
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
-      const x = PAD.left + (i / (this.data.length - 1)) * w;
-      const y = PAD.top + h - axis.at(data[i].y) * h;
+      const x = crisp(PAD.left + (i / (this.data.length - 1)) * w, this.lineWidth);
+      const y = crisp(PAD.top + h - axis.at(data[i].y) * h, this.lineWidth);
       pts.push({ x: x, y: y });
     }
     ctx.beginPath();
@@ -90,15 +74,13 @@ export class StepLineChart extends ChartBase<Row> {
       ctx.lineTo(pts[p].x, pts[p].y);
     }
     ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth;
+    ctx.lineWidth = hair(this.lineWidth);
+    ctx.lineJoin = "miter";
     ctx.stroke();
-    for (let q = 0; q < pts.length; q++) {
-      const hov = q === this.hoverIdx;
-      ctx.beginPath();
-      ctx.arc(pts[q].x, pts[q].y, hov ? 6 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = col.a;
-      ctx.fill();
-    }
+    pts.forEach((point, i) => {
+      if (pts.length > 60 && this.lit(i) === 0) return;
+      if (Number.isFinite(point.y)) this.dot(point.x, point.y, this.swell(i), col.a);
+    });
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }
 }

@@ -10,18 +10,10 @@ export {
   decimateLttb,
   decimateUnion,
   distToSegment,
-  nearestSeriesSegment,
-  nearestSmoothSeries,
-  nearestStepHit,
-  hitAreaBand,
-  hitEvenPolyline,
-  hitEvenSeries,
-  hitEvenFill,
-  hitEvenRibbon,
-  hitColumn,
-  hitColumnSpan,
-  hitRowBar,
-  hitEvenStep,
+  REACH,
+  slotAt,
+  pointAt,
+  stepAt,
   buildScreenGrid,
   nearestInGrid,
   bin2d,
@@ -56,6 +48,15 @@ export {
   drawSmoothPath,
   fillSmoothBand,
   crisp,
+  snap,
+  hair,
+  NONE,
+  fillBox,
+  binEdges,
+  candleBox,
+  barCorners,
+  thin,
+  popAt,
   measureText,
   clipRect,
   layoutArcs,
@@ -125,6 +126,11 @@ export { binValues, densityOf, quantile, quartiles } from "./stats.ts";
 export type { Bin, Density, Quartiles } from "./stats.ts";
 export { buildTree, walkTree } from "./tree.ts";
 export type { TreeNode, TreeRow } from "./tree.ts";
-export type { Shaped } from "./chart-base.ts";
+export type { Entrance, Shaped } from "./chart-base.ts";
+export type { AnimationOptions, Easing } from "./motion.ts";
 export type { TooltipContent, ChartValue } from "./types.ts";
 export type { SharedTooltip, TooltipStyle } from "./tooltip.ts";
+export { buildIndex } from "./arrays.ts";
+export type { IndexLevel, NumberArray, SeriesArrays, SeriesIndex } from "./arrays.ts";
+export type { Source } from "./envelope.ts";
+export type { ZoomOptions, ZoomView } from "./zoom.ts";

@@ -1,16 +1,19 @@
 import {
-  type Scale,
   ChartBase,
-  PALETTE,
-  rgba,
-  hitEvenFill,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type Scale,
   type TooltipRow,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class LayeredAreaChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Layered Area", "layered", { streamable: false, showStats: false, ...options });
 
@@ -41,31 +44,8 @@ export class LayeredAreaChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (this.data.length < 2 || !(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const rows = this.rows();
-    const axis = this.axis();
-    const base = PAD.top + h;
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      rows.length,
-      PAD.left,
-      w,
-      (i: number) => {
-        let top = 0;
-        const vals = rows[i].values;
-        for (let s = 0; s < vals.length; s++) if (vals[s] > top) top = vals[s];
-        return base - axis.at(top) * h;
-      },
-      base,
-      8,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -87,15 +67,13 @@ export class LayeredAreaChart extends ChartBase<Row> {
     // The first series is usually the largest, so it goes to the back.
     for (let s = 0; s < count; s++) {
       const col = PALETTE[s % PALETTE.length];
-      const pts = [];
+      const pts: Point[] = [];
       for (let i = 0; i < this.data.length; i++) {
         const x = PAD.left + (i / (this.data.length - 1)) * w;
         const y = PAD.top + h - axis.at(data[i].values?.[s] ?? 0) * h;
         pts.push({ x: x, y: y });
       }
-      const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + h);
-      grad.addColorStop(0, rgba(col.a, 0.4));
-      grad.addColorStop(1, rgba(col.a, 0.03));
+      const grad = this.washDown(col.a, PAD.top, PAD.top + h, 0.32);
       ctx.beginPath();
       ctx.moveTo(pts[0].x, base);
       for (let p = 0; p < pts.length; p++) ctx.lineTo(pts[p].x, pts[p].y);
@@ -108,27 +86,16 @@ export class LayeredAreaChart extends ChartBase<Row> {
         q === 0 ? ctx.moveTo(pts[q].x, pts[q].y) : ctx.lineTo(pts[q].x, pts[q].y);
       }
       ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth * 0.8;
+      ctx.lineWidth = this.lineWidth;
       ctx.stroke();
     }
-    if (this.hoverIdx >= 0) {
-      const x = PAD.left + (this.hoverIdx / (this.data.length - 1)) * w;
-      ctx.strokeStyle = this.theme.hairline;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, PAD.top);
-      ctx.lineTo(x, PAD.top + h);
-      ctx.stroke();
-      for (let s2 = 0; s2 < count; s2++) {
-        const col2 = PALETTE[s2 % PALETTE.length];
-        const y2 = PAD.top + h - axis.at(data[this.hoverIdx].values?.[s2] ?? 0) * h;
-        ctx.beginPath();
-        ctx.arc(x, y2, 4, 0, Math.PI * 2);
-        ctx.fillStyle = col2.a;
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = this.theme.bg;
-        ctx.stroke();
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = PAD.left + (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
+      for (let s = 0; s < count; s++) {
+        const y = this.between(cursor.at, (i) => PAD.top + h - axis.at(data[i].values?.[s] ?? 0) * h);
+        this.drawCursorDot(x, y, PALETTE[s % PALETTE.length].a, cursor.alpha);
       }
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);

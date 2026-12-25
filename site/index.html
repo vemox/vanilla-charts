@@ -17,7 +17,7 @@
       <a class="bar__mark" href="#top">vanilla-charts <span class="bar__version" data-version></span></a>
       <nav class="bar__nav" aria-label="Page">
         <a class="bar__link" href="#charts">Charts</a>
-        <a class="bar__link" href="#theming">Theming</a>
+        <a class="bar__link" href="./studio.html">Style studio</a>
         <a class="bar__link" href="#speed">Speed</a>
         <a class="bar__link" href="#use">Use</a>
         <a class="bar__link" href="./docs.html">Docs</a>
@@ -29,6 +29,9 @@
           <span class="btn__label">Search charts</span>
           <kbd class="key" data-search-key>Ctrl K</kbd>
         </button>
+        <button class="btn" data-shape="icon" type="button" data-motion-toggle aria-pressed="true" aria-label="Chart motion" title="Chart motion">
+          <app-icon name="motion"></app-icon>
+        </button>
         <button class="btn" data-shape="icon" type="button" data-theme-toggle aria-label="Use the light theme">
           <app-icon name="sun"></app-icon>
         </button>
@@ -37,7 +40,7 @@
 
     <main id="top">
       <section class="hero" aria-labelledby="hero-title">
-        <h1 class="hero__title" id="hero-title">A million rows.<br />One canvas.</h1>
+        <h1 class="hero__title" id="hero-title">100 million rows.<br />One canvas.</h1>
         <div class="hero__side">
           <p class="hero__lead">
             <span data-count>128</span> chart types in plain TypeScript. No dependencies, one shared render loop, and
@@ -51,34 +54,39 @@
       </section>
 
       <section class="strip" aria-labelledby="strip-title">
-        <h2 class="sr-only" id="strip-title">Live line chart with up to a million rows</h2>
+        <h2 class="sr-only" id="strip-title">Live line chart with up to a hundred million rows</h2>
         <div class="strip__plot plot" data-bare data-hero-plot></div>
         <div class="readouts">
           <div class="readout" data-wide role="radiogroup" aria-labelledby="rows-label">
             <p class="readout__label" id="rows-label">Rows in the chart</p>
             <div class="segments" data-hero-rows>
-              <label class="segments__item"><input type="radio" name="rows" value="1000" />1k</label>
-              <label class="segments__item"><input type="radio" name="rows" value="10000" />10k</label>
-              <label class="segments__item"><input type="radio" name="rows" value="100000" checked />100k</label>
-              <label class="segments__item"><input type="radio" name="rows" value="1000000" />1M</label>
+              <label class="segments__item"><input type="radio" name="rows" value="100000" />100k</label>
+              <label class="segments__item"><input type="radio" name="rows" value="1000000" checked />1M</label>
+              <label class="segments__item"><input type="radio" name="rows" value="10000000" />10M</label>
+              <label class="segments__item" data-large><input type="radio" name="rows" value="100000000" />100M</label>
             </div>
           </div>
           <div class="readout">
-            <p class="readout__label">Points drawn</p>
-            <p class="readout__value" data-hero-drawn>–</p>
-          </div>
-          <div class="readout">
-            <p class="readout__label">Rows to canvas, this browser</p>
+            <p class="readout__label">Script time per frame</p>
             <p class="readout__value" data-hero-time>–</p>
           </div>
           <div class="readout">
-            <p class="readout__label">Under the pointer</p>
-            <p class="readout__value" data-hero-hit data-idle>Move over the line</p>
+            <p class="readout__label">Rows in view</p>
+            <p class="readout__value" data-hero-view>–</p>
+          </div>
+          <div class="readout">
+            <p class="readout__label">Points drawn for them</p>
+            <p class="readout__value" data-hero-drawn>–</p>
+          </div>
+          <div class="readout">
+            <p class="readout__label">Index, built once in a worker</p>
+            <p class="readout__value" data-hero-index role="status">–</p>
           </div>
         </div>
         <p class="strip__note">
-          The data hides three spikes, each one row wide. Switch from 1k to 1M: they stay, because the chart keeps the
-          lowest and highest row of every pixel column.
+          Three spikes in the data are one row wide, and they show at every size, because the chart keeps the lowest and
+          highest row of every pixel. Drag over the plot to zoom in, or hold <kbd class="key">Ctrl</kbd> or
+          <kbd class="key">⌘</kbd> and turn the wheel. Far enough in, the band becomes a line and then single points.
         </p>
       </section>
 
@@ -116,7 +124,7 @@
         <div class="theming__head">
           <h2 class="title" id="theming-title">Your CSS draws the pixels</h2>
           <p class="prose">
-            Set <code>--charts-*</code> on any container. Canvas, legend, and tooltip follow. Hex, <code>oklch()</code>,
+            Set <code>--charts-*</code> on any element around a chart. Canvas, legend, and tooltip follow. Hex, <code>oklch()</code>,
             and <code>var()</code> all work, so your existing tokens do too.
           </p>
         </div>
@@ -151,7 +159,7 @@
         <dl class="spec__list">
           <div class="spec__row">
             <dt>Size</dt>
-            <dd>A page with one line chart loads 17 kB gzipped, core included. All 128 charts are 105 kB. What you do not import stays out of the bundle.</dd>
+            <dd>A page with one line chart loads 34 kB gzipped, core included. All 128 charts are 118 kB. What you do not import stays out of the bundle.</dd>
           </div>
           <div class="spec__row">
             <dt>Rendering</dt>
@@ -159,15 +167,19 @@
           </div>
           <div class="spec__row">
             <dt>Data</dt>
-            <dd>A chart keeps your array instead of copying it. <code>appendData</code> queues rows and applies them once per frame.</dd>
+            <dd>A chart keeps your array instead of copying it. <code>appendData</code> queues rows and applies them once per frame. Line and area charts also take plain number arrays, up to a hundred million rows and more.</dd>
           </div>
           <div class="spec__row">
-            <dt>Pointer</dt>
-            <dd>Line, area, bar, heat, and price charts react to the drawn mark, not to the column around it. List and table charts react to the whole row.</dd>
+            <dt>Motion</dt>
+            <dd>Charts enter, move to new rows, and fade marks in and out under the pointer. One switch turns it off for the page, one option for a chart, and one CSS variable for a container. The system setting for reduced motion always wins.</dd>
+          </div>
+          <div class="spec__row">
+            <dt>Zoom</dt>
+            <dd>With <code>zoom: true</code>, 22 charts with an order along x zoom by drag, wheel, pinch, or keyboard, and show an overview strip below the plot.</dd>
           </div>
           <div class="spec__row">
             <dt>Keyboard</dt>
-            <dd>Each canvas takes focus. Arrow keys, Home, and End step through the marks. Escape clears. Reduced motion turns streaming off.</dd>
+            <dd>Each canvas takes focus. Arrow keys, Home, and End step through the marks. Escape clears. On a zoomed chart, plus, minus, and 0 change the view.</dd>
           </div>
           <div class="spec__row">
             <dt>Format</dt>
@@ -175,7 +187,7 @@
           </div>
           <div class="spec__row">
             <dt>Not included</dt>
-            <dd>Maps, 3D, and a pan and zoom viewport.</dd>
+            <dd>Maps and 3D.</dd>
           </div>
         </dl>
       </section>
@@ -193,7 +205,7 @@
       <p>Built with the library itself and plain TypeScript. No framework.</p>
       <nav class="foot__nav" aria-label="Footer">
         <a class="foot__link" href="#charts">Charts</a>
-        <a class="foot__link" href="#theming">Theming</a>
+        <a class="foot__link" href="./studio.html">Style studio</a>
         <a class="foot__link" href="#speed">Speed</a>
         <a class="foot__link" href="#use">Use</a>
         <a class="foot__link" href="./docs.html">Docs</a>

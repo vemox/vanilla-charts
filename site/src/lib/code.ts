@@ -22,7 +22,7 @@ function paint(source: string, lang: Lang): DocumentFragment {
   return out;
 }
 
-async function copy(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -52,7 +52,7 @@ export function codeBlock(source: string, lang: Lang, label = "Copy the code"): 
   const button = h("button", { class: "btn code__copy", "data-shape": "icon", type: "button", "aria-label": label }, glyph);
   let timer = 0;
   button.addEventListener("click", async () => {
-    const ok = await copy(text);
+    const ok = await copyText(text);
     glyph.setAttribute("name", ok ? "check" : "close");
     button.setAttribute("aria-label", ok ? "Copied" : "Could not copy");
     button.focus();

@@ -1,16 +1,18 @@
 import {
   ChartBase,
-  clamp,
-  strokeRing,
-  ringStack,
-  angleInSpan,
   type ChartOptions,
+  type Entrance,
   type TooltipRow,
+  angleInSpan,
+  clamp,
+  ringStack,
+  strokeRing,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class RadialBarChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Radial Bar Chart", "radialbar", { streamable: false, showStats: false, ...options });
     this.start();
@@ -46,20 +48,18 @@ export class RadialBarChart extends ChartBase<Row> {
     }
   }
 
-  private ringGeom() {
-    const data = this.rows();
+  private list(): { name: string; value: string; color: string }[] {
+    return this.rows().map((d: Row) => ({
+      name: d.label,
+      value: this.percent(d.value),
+      color: this.tone(d).a,
+    }));
+  }
 
-    const G = this.besideLabels(
-      data.map((d: Row) => `${d.label} — ${this.percent(d.value)}`),
-      this.textFont(700, 11),
-      this.w * 0.4,
-      this.w * 0.74,
-      Math.max(18, Math.min(this.w, this.h) / 2 - 16),
-    );
-    const outer = G.radius;
-    let inner = Math.min(22, outer * 0.28);
-    if (outer - inner < 12) inner = outer * 0.22;
-    return { cx: G.cx, lx: G.x, cy: this.h / 2 + 4, rings: ringStack(inner, outer, this.data.length, 2.5) };
+  private ringGeom() {
+    const G = this.roundWithList(this.list());
+    const inner = G.radius * 0.3;
+    return { cx: G.cx, lx: G.x, cy: G.cy, rings: ringStack(inner, G.radius, this.data.length, 4) };
   }
 
   override render(): void {
@@ -82,21 +82,10 @@ export class RadialBarChart extends ChartBase<Row> {
       const col = this.tone(d);
       const ring = geom.rings[i];
       const frac = clamp(d.value / this.full, 0, 1);
+      ctx.globalAlpha = this.focus(i);
       strokeRing(ctx, geom.cx, geom.cy, ring.mid, frac, ring.width, col.a, this.track);
     }
-    const lx = geom.lx,
-      ly = geom.cy - (n * 20) / 2 + 8;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    for (let j = 0; j < n; j++) {
-      const col2 = this.tone(data[j]);
-      ctx.fillStyle = col2.a;
-      ctx.font = this.textFont(700, 11);
-      ctx.fillText(
-        this.cut(`${data[j].label} — ${this.percent(data[j].value)}`, this.w - lx - 4, ctx.font),
-        lx,
-        ly + j * 20,
-      );
-    }
+    ctx.globalAlpha = 1;
+    this.sideList(geom.lx, geom.cy, this.list());
   }
 }
