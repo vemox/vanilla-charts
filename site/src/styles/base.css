@@ -92,6 +92,8 @@
     --charts-primary: var(--color-mark);
     --charts-border-width: 0px;
     --charts-border-radius: 0px;
+    --charts-tooltip-radius: 3px;
+    --charts-tooltip-shadow: none;
     --charts-font-family: "Instrument Sans", ui-sans-serif, sans-serif;
     @apply min-w-0;
   }
@@ -102,11 +104,5 @@
   }
   .plot .cc-plot {
     @apply p-0;
-  }
-  /* The shared tooltip follows the page, not the card it came from. */
-  .cc-tooltip {
-    border-radius: 3px;
-    box-shadow: none;
-    transition: none;
   }
 }

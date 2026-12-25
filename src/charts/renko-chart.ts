@@ -1,12 +1,15 @@
 import {
-  priceOf,
-  type Scale,
-  niceStep,
   ChartBase,
-  renkoBricks,
   type ChartOptions,
+  type Entrance,
   type RenkoBrick,
+  type Scale,
   type TooltipRow,
+  fillBox,
+  niceStep,
+  priceOf,
+  renkoBricks,
+  slotAt,
 } from "../core.ts";
 
 type Row = { price?: number; c?: number; y?: number; value?: number };
@@ -18,6 +21,8 @@ export interface RenkoOptions extends ChartOptions {
 
 /** Fixed-size price bricks. Time is discarded; only moves of one brick print. */
 export class RenkoChart extends ChartBase<Row> {
+  protected override morphs = false;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: RenkoOptions) {
     super(container, "Renko", "renko", { streamable: false, showStats: false, ...options });
     this.start();
@@ -53,23 +58,9 @@ export class RenkoChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    this.hoverIdx = -1;
     const bricks = this.bricks();
     const box = this.layout(bricks);
-    if (!box) return;
-    const i = Math.floor((this.mx - box.x0) / box.slot);
-    if (i < 0 || i >= bricks.length) return;
-    const y0 = box.y(bricks[i].high);
-    const y1 = box.y(bricks[i].low);
-    const x = box.x0 + i * box.slot;
-    if (
-      this.mx >= x &&
-      this.mx <= x + box.size &&
-      this.my >= Math.min(y0, y1) &&
-      this.my <= Math.max(y0, y1)
-    ) {
-      this.hoverIdx = i;
-    }
+    this.hoverIdx = box ? slotAt(this.mx, box.x0, box.w, bricks.length) : -1;
   }
 
   override render(): void {
@@ -91,10 +82,10 @@ export class RenkoChart extends ChartBase<Row> {
       const x = box.x0 + i * box.slot;
       const y = box.y(brick.high);
       const bh = Math.max(1, box.y(brick.low) - y);
-      const hot = i === this.hoverIdx;
-      ctx.globalAlpha = hot ? 1 : 0.88;
+
+      ctx.globalAlpha = this.focus(i);
       ctx.fillStyle = brick.dir > 0 ? this.theme.good : this.theme.bad;
-      ctx.fillRect(x, y, box.size, bh);
+      fillBox(ctx, x, y, box.size, bh - (bh > 4 ? 1 : 0));
       ctx.globalAlpha = 1;
     }
   }

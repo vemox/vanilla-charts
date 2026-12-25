@@ -1,4 +1,5 @@
 import { AreaChart, LineChart, ScatterPlotChart, runDiagnostics, type ChartBase, type ChartDatum } from "@vemox/vanilla-charts";
+import { roomy } from "./hero.js";
 import reference from "../data/benchmark.json";
 import { find, frame, h } from "../lib/dom.js";
 
@@ -8,13 +9,45 @@ export interface Timing {
   hover: number;
 }
 
-type Make = (host: HTMLElement) => ChartBase;
+type Host = (host: HTMLElement) => ChartBase;
+
+interface Bench {
+  name: string;
+  sizes: readonly number[];
+  make: Host;
+  /** Prepare `size` rows and return the call that hands them to the chart. */
+  feed: (chart: ChartBase, size: number) => () => void;
+}
 
 const SIZES = [10_000, 100_000, 1_000_000];
-const CHARTS: ReadonlyArray<{ name: string; make: Make; row: (i: number, noise: number) => ChartDatum }> = [
-  { name: "Line", make: (host) => new LineChart(host) as unknown as ChartBase, row: (i, r) => ({ x: i, values: [50 + Math.sin(i / 900) * 20 + r * 12] }) },
-  { name: "Area", make: (host) => new AreaChart(host) as unknown as ChartBase, row: (i, r) => ({ x: i, y: 50 + Math.sin(i / 900) * 20 + r * 12 }) },
-  { name: "Scatter", make: (host) => new ScatterPlotChart(host) as unknown as ChartBase, row: (i, r) => ({ x: (i * 7919) % 100, y: 50 + Math.sin(i) * 25 + r * 40, group: i % 3 }) },
+const LONG = [1_000_000, 10_000_000, 100_000_000];
+
+const objects =
+  (row: (i: number, noise: number) => ChartDatum): Bench["feed"] =>
+  (chart, size) => {
+    let seed = 7;
+    const rows = Array.from({ length: size }, (_, i) => {
+      seed = (seed * 16807) % 2147483647;
+      return row(i, seed / 2147483647 - 0.5);
+    });
+    return () => chart.setData(rows);
+  };
+
+const arrays: Bench["feed"] = (chart, size) => {
+  const y = new Float32Array(size);
+  let seed = 7;
+  for (let i = 0; i < size; i++) {
+    seed = (seed * 16807) % 2147483647;
+    y[i] = 50 + ((i % 5654) / 5654) * 20 + (seed / 2147483647) * 12;
+  }
+  return () => (chart as unknown as LineChart).setArrays({ y });
+};
+
+const CHARTS: readonly Bench[] = [
+  { name: "Line, arrays", sizes: LONG, make: (host) => new LineChart(host) as unknown as ChartBase, feed: arrays },
+  { name: "Line", sizes: SIZES, make: (host) => new LineChart(host) as unknown as ChartBase, feed: objects((i, r) => ({ x: i, values: [50 + Math.sin(i / 900) * 20 + r * 12] })) },
+  { name: "Area", sizes: SIZES, make: (host) => new AreaChart(host) as unknown as ChartBase, feed: objects((i, r) => ({ x: i, y: 50 + Math.sin(i / 900) * 20 + r * 12 })) },
+  { name: "Scatter", sizes: SIZES, make: (host) => new ScatterPlotChart(host) as unknown as ChartBase, feed: objects((i, r) => ({ x: (i * 7919) % 100, y: 50 + Math.sin(i) * 25 + r * 40, group: i % 3 })) },
 ];
 
 const key = (name: string, size: number) => `${name}-${size}`;
@@ -31,24 +64,22 @@ export async function measure(report: (done: string) => void): Promise<Record<st
   document.body.append(host);
   const out: Record<string, Timing> = {};
   try {
-    for (const { name, make, row } of CHARTS) {
+    for (const { name, sizes, make, feed } of CHARTS) {
       const chart = make(host);
       chart.card.style.width = "900px";
       chart.wrap.style.height = "270px";
       chart.resize();
-      for (const size of [10_000, 10_000, ...SIZES]) {
-        if (size >= 10_000) report(`${name}, ${size.toLocaleString("en-US")} rows`);
+      for (const size of [10_000, 10_000, ...sizes]) {
+        // 100M rows need 400 MB. Where that is too much, the cell stays empty.
+        if (size > 10_000_000 && !roomy()) continue;
+        report(`${name}, ${size.toLocaleString("en-US")} rows`);
         await frame();
         await frame();
-        let seed = 7;
-        const rows = Array.from({ length: size }, (_, i) => {
-          seed = (seed * 16807) % 2147483647;
-          return row(i, seed / 2147483647 - 0.5);
-        });
+        const load = feed(chart, size);
         const runs: number[] = [];
         for (let i = 0; i < 3; i++) {
           const start = performance.now();
-          chart.setData(rows);
+          load();
           chart.render();
           runs.push(performance.now() - start);
         }
@@ -62,7 +93,7 @@ export async function measure(report: (done: string) => void): Promise<Record<st
           chart.updateHover();
         }
         const hover = (performance.now() - start) / 100;
-        if (size >= 10_000) out[key(name, size)] = { first: median(runs), redraw, hover };
+        out[key(name, size)] = { first: median(runs), redraw, hover };
       }
       chart.destroy();
     }
@@ -89,7 +120,7 @@ export function mountSpeed(): void {
         h("td", { "data-edge": edge && i === 0, "data-empty": !timing }, ms(timing?.[field])),
       );
     table.replaceChildren(
-      h("caption", {}, `Milliseconds. Reference: ${reference.machine}, ${reference.date}. “First draw” takes the rows and paints them. “Hover” finds the row under the pointer.`),
+      h("caption", {}, `Milliseconds. Reference: ${reference.machine}, ${reference.date}. “First draw” takes the rows, indexes them, and paints them. “Hover” finds the row under the pointer.`),
       h(
         "thead",
         {},
@@ -105,8 +136,8 @@ export function mountSpeed(): void {
       h(
         "tbody",
         {},
-        ...CHARTS.flatMap(({ name }) =>
-          SIZES.map((size) =>
+        ...CHARTS.flatMap(({ name, sizes }) =>
+          sizes.map((size) =>
             h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, size.toLocaleString("en-US")), ...cells(base[key(name, size)], true), ...cells(mine?.[key(name, size)], true)),
           ),
         ),

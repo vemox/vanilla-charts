@@ -1,8 +1,17 @@
-import { ChartBase, PALETTE, roundRect, cellBox, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  cellBox,
+  roundRect,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class IconArrayChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Icon Array", "iconarray", {
       streamable: false,
@@ -41,9 +50,23 @@ export class IconArrayChart extends ChartBase<Row> {
     ];
   }
 
+  /** 100 marks in the grid that gives the largest ones. */
+  private get grid(): { cols: number; rows: number } {
+    let best = { cols: 10, rows: 10 };
+    let most = 0;
+    for (const cols of [10, 20, 25]) {
+      const rows = 100 / cols;
+      const size = Math.min((this.w - 20) / cols, (this.h - 48) / rows);
+      if (size > most + 0.5) {
+        most = size;
+        best = { cols, rows };
+      }
+    }
+    return best;
+  }
+
   override updateHover(): void {
-    const cols = 20,
-      rows = 5;
+    const { cols, rows } = this.grid;
     const size = Math.min((this.w - 20) / cols, (this.h - 48) / rows);
     const gw = size * cols,
       gh = size * rows;
@@ -57,8 +80,7 @@ export class IconArrayChart extends ChartBase<Row> {
   override render(): void {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const cols = 20,
-      rows = 5;
+    const { cols, rows } = this.grid;
     const share = this.share();
     const size = Math.min((this.w - 20) / cols, (this.h - 48) / rows);
     const gw = size * cols,

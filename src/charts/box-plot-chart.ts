@@ -1,17 +1,17 @@
 import {
-  type Scale,
-  quartiles,
   ChartBase,
-  rgba,
-  roundRect,
-  fitRadius,
   type ChartOptions,
+  type Entrance,
+  type Scale,
   type TooltipRow,
+  quartiles,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class BoxPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Box Plot", "boxplot", { streamable: false, showStats: false, ...options });
     this.labelMode = "slot";
@@ -48,34 +48,8 @@ export class BoxPlotChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (data.length === 0) return;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (!(w > 0) || !(h > 0)) return;
-    const axis = this.axis();
-    const slot = w / data.length;
-    const boxW = slot * 0.4;
-    const yFor = (v: number) => PAD.top + h - axis.at(v) * h;
-    const i = Math.floor((this.mx - PAD.left) / slot);
-    if (i < 0 || i >= data.length) return;
-    const d = data[i];
-    const cx = PAD.left + i * slot + slot / 2;
-    const yMin = yFor(d.min),
-      yMax = yFor(d.max),
-      yQ1 = yFor(d.q1),
-      yQ3 = yFor(d.q3);
-    const onWhisker =
-      Math.abs(this.mx - cx) <= 4 &&
-      this.my >= Math.min(yMin, yMax) - 2 &&
-      this.my <= Math.max(yMin, yMax) + 2;
-    const onBox =
-      Math.abs(this.mx - cx) <= boxW / 2 + 2 &&
-      this.my >= Math.min(yQ1, yQ3) - 2 &&
-      this.my <= Math.max(yQ1, yQ3) + 2;
-    if (onWhisker || onBox) this.hoverIdx = i;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -93,51 +67,17 @@ export class BoxPlotChart extends ChartBase<Row> {
     const axis = this.axis();
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const slot = w / this.data.length;
-    const boxW = slot * 0.4;
+    const boxW = Math.min(44, slot * 0.44);
     const yFor = (v: any) => PAD.top + h - axis.at(v) * h;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
       if (!Number.isFinite(d.median)) continue;
       const cx = PAD.left + i * slot + slot / 2;
-      const hov = i === this.hoverIdx;
+
       const col = this.tone(d);
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(cx, yFor(d.min));
-      ctx.lineTo(cx, yFor(d.q1));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx, yFor(d.q3));
-      ctx.lineTo(cx, yFor(d.max));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - boxW / 4, yFor(d.min));
-      ctx.lineTo(cx + boxW / 4, yFor(d.min));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - boxW / 4, yFor(d.max));
-      ctx.lineTo(cx + boxW / 4, yFor(d.max));
-      ctx.stroke();
-      const grad = ctx.createLinearGradient(0, yFor(d.q3), 0, yFor(d.q1));
-      grad.addColorStop(0, rgba(col.a, 0.5));
-      grad.addColorStop(1, rgba(col.b, 0.3));
-      ctx.globalAlpha = hov ? 1 : 0.9;
-      const boxH = yFor(d.q1) - yFor(d.q3);
-      const rr = fitRadius(boxW, boxH, 3);
-      roundRect(ctx, cx - boxW / 2, yFor(d.q3), boxW, boxH, rr);
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.strokeStyle = col.a;
-      roundRect(ctx, cx - boxW / 2, yFor(d.q3), boxW, boxH, rr);
-      ctx.stroke();
+      ctx.globalAlpha = this.focus(i);
+      this.whiskers(cx, boxW, yFor(d.max), yFor(d.q3), yFor(d.median), yFor(d.q1), yFor(d.min), col.a);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = this.theme.fg;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - boxW / 2, yFor(d.median));
-      ctx.lineTo(cx + boxW / 2, yFor(d.median));
-      ctx.stroke();
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

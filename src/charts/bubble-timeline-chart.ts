@@ -1,8 +1,9 @@
-import { timeOf, maxOf, ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, maxOf, timeOf } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class BubbleTimelineChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bubble Timeline", "bubbletimeline", {
       streamable: false,
@@ -36,9 +37,13 @@ export class BubbleTimelineChart extends ChartBase<Row> {
     return this.names("category");
   }
 
+  private reach(rowH: number): number {
+    return Math.max(6, Math.min(24, rowH * 0.46));
+  }
+
   private radius(rowH: number): (d: Row) => number {
     const most = maxOf(this.rows().map((d) => d.size)) || 1;
-    const reach = Math.max(6, Math.min(22, rowH * 0.48));
+    const reach = this.reach(rowH);
     return (d) => Math.max(2, Math.sqrt(d.size / most) * reach);
   }
 
@@ -54,11 +59,14 @@ export class BubbleTimelineChart extends ChartBase<Row> {
     const PAD = this.pad;
 
     const cats = this.cats;
-    const padLeft = this.gutter(68, cats);
-    const w = this.w - padLeft - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
+    const names = this.gutter(56, cats);
+    const h = this.h - PAD.top - PAD.bottom;
     const n = cats.length;
     const rowH = h / n;
+    // Room for a full bubble at both ends of the axis.
+    const reach = this.reach(rowH);
+    const padLeft = names + reach;
+    const w = this.w - padLeft - Math.max(PAD.right, reach + 2);
     const axis = this.xScale();
     const radius = this.radius(rowH);
     let best = -1,
@@ -85,11 +93,14 @@ export class BubbleTimelineChart extends ChartBase<Row> {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const cats = this.cats;
-    const padLeft = this.gutter(68, cats);
-    const w = this.w - padLeft - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
+    const names = this.gutter(56, cats);
+    const h = this.h - PAD.top - PAD.bottom;
     const n = cats.length;
     const rowH = h / n;
+    // Room for a full bubble at both ends of the axis.
+    const reach = this.reach(rowH);
+    const padLeft = names + reach;
+    const w = this.w - padLeft - Math.max(PAD.right, reach + 2);
     const axis = this.xScale();
     const radius = this.radius(rowH);
     ctx.fillStyle = this.theme.muted;
@@ -98,26 +109,23 @@ export class BubbleTimelineChart extends ChartBase<Row> {
     ctx.textBaseline = "middle";
     for (let r = 0; r < n; r++) {
       const y = PAD.top + r * rowH + rowH / 2;
-      ctx.fillText(this.cut(cats[r], padLeft - 14), padLeft - 8, y);
-      ctx.strokeStyle = this.theme.grid;
-      ctx.beginPath();
-      ctx.moveTo(padLeft, y);
-      ctx.lineTo(padLeft + w, y);
-      ctx.stroke();
+      ctx.fillText(this.cut(cats[r], names - 12), names - 8, y);
+      this.rule(names, y, padLeft + w + reach, y, this.theme.gridStrong);
     }
-    for (let i = 0; i < this.data.length; i++) {
+    // Large bubbles first, so a small one is never hidden.
+    const order = data.map((_, i) => i).sort((a, b) => data[b].size - data[a].size);
+    for (const i of order) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const r = radius(d);
       const x = padLeft + axis.at(d.x) * w;
       const y = PAD.top + d.cat * rowH + rowH / 2;
       ctx.beginPath();
-      ctx.arc(x, y, hov ? r * 1.15 : r, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 0.85 : 0.55);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = this.wash(col.a, this.tint(i, 0.6, 0.9, 0.25));
       ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = rgba(col.a, 0.9);
+      ctx.lineWidth = this.css.outlineWidth;
+      ctx.strokeStyle = this.theme.marker;
       ctx.stroke();
     }
     this.drawTimeAxis(

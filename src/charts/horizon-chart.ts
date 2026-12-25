@@ -1,17 +1,19 @@
 import {
   ChartBase,
-  PALETTE,
-  clamp,
-  rgba,
-  hitEvenFill,
-  maxOf,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  clamp,
+  maxOf,
+  mixColor,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class HorizonChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Horizon Chart", "horizonchart", { streamable: false, showStats: false, ...options });
     this.start();
@@ -29,37 +31,7 @@ export class HorizonChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    if (data.length < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w,
-      h = this.h;
-    const maxAbs = maxOf(data.map((d: Row) => Math.abs(d.y))) || 1;
-    const bandVal = maxAbs / 3;
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      data.length,
-      0,
-      w,
-      (i: number) => {
-        const y = data[i].y;
-        let top = h;
-        for (let b = 0; b < 3; b++) {
-          const lo = b * bandVal,
-            hi = (b + 1) * bandVal;
-          const pos = y <= lo ? h : h - ((clamp(y, lo, hi) - lo) / bandVal) * h;
-          const negV = -y;
-          const neg = negV <= lo ? h : h - ((clamp(negV, lo, hi) - lo) / bandVal) * h;
-          top = Math.min(top, pos, neg);
-        }
-        return top;
-      },
-      h,
-      4,
-    );
+    this.hoverIdx = pointAt(this.mx, 0, this.w, this.data.length);
   }
 
   override render(): void {
@@ -72,12 +44,13 @@ export class HorizonChart extends ChartBase<Row> {
       return;
     }
     const w = this.w,
-      h = this.h;
+      h = this.h - 24;
     const maxAbs = maxOf(data.map((d: Row) => Math.abs(d.y))) || 1;
     const bands = 3;
     const bandVal = maxAbs / bands;
-    const posColors = [rgba(PALETTE[0].a, 0.35), rgba(PALETTE[0].a, 0.6), rgba(PALETTE[0].a, 0.9)];
-    const negColors = [rgba(this.theme.bad, 0.35), rgba(this.theme.bad, 0.6), rgba(this.theme.bad, 0.9)];
+    const steps = [0.35, 0.65, 1];
+    const posColors = steps.map((t) => mixColor(this.theme.marker, PALETTE[0].a, t));
+    const negColors = steps.map((t) => mixColor(this.theme.marker, this.theme.bad, t));
     for (let b = 0; b < bands; b++) {
       const lo = b * bandVal,
         hi = (b + 1) * bandVal;
@@ -113,13 +86,12 @@ export class HorizonChart extends ChartBase<Row> {
       ctx.fillStyle = negColors[b];
       ctx.fill();
     }
-    if (this.hoverIdx >= 0) {
-      const hx = (this.hoverIdx / (this.data.length - 1)) * w;
-      ctx.strokeStyle = this.theme.hairline;
-      ctx.beginPath();
-      ctx.moveTo(hx, 0);
-      ctx.lineTo(hx, h);
-      ctx.stroke();
+    this.rule(0, h, w, h, this.theme.gridStrong);
+    this.drawRowLabels(0, h, w);
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, 0, h, cursor.alpha);
     }
   }
 }

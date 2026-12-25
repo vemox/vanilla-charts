@@ -1,10 +1,22 @@
 /* 2D histogram: bins raw x/y observations. Not a pre-binned heatmap. */
-import { finite, ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  cellBox,
+  finite,
+  hair,
+  mixColor,
+  roundRect,
+} from "../core.ts";
 import { bin2d, type Bin2D } from "../lod.ts";
 
 type Row = { x?: number; y?: number };
 
 export class Hist2DChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   binsX = 12;
   binsY = 8;
   private _key = "";
@@ -149,51 +161,33 @@ export class Hist2DChart extends ChartBase<Row> {
     const w = this.w - PAD.left - PAD.right;
     const h = this.h - PAD.top - PAD.bottom;
     const bins = this.bins();
-    var maxC = 1;
-    for (var i = 0; i < bins.counts.length; i++) if (bins.counts[i] > maxC) maxC = bins.counts[i];
-    ctx.fillStyle = this.theme.muted;
-    ctx.font = this.font;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    for (let tick = 0; tick <= 4; tick++) {
-      const yVal = bins.maxY - ((bins.maxY - bins.minY) * tick) / 4;
-      ctx.fillText(this.short(yVal), PAD.left - 8, PAD.top + (tick / 4) * h);
-    }
-    var maxC = 1;
-    for (var i = 0; i < bins.counts.length; i++) if (bins.counts[i] > maxC) maxC = bins.counts[i];
+    let maxC = 1;
+    for (const count of bins.counts) if (count > maxC) maxC = count;
+    this.drawRoundY(PAD.left, PAD.top, w, h, bins.minY, bins.maxY, false);
     const cw = w / bins.cols;
     const ch = h / bins.rows;
     const hover = this.hit;
     for (let r = 0; r < bins.rows; r++) {
       for (let c = 0; c < bins.cols; c++) {
         const count = bins.counts[r * bins.cols + c];
-        const t = count / maxC;
-        ctx.fillStyle = rgba(PALETTE[0].a, 0.08 + 0.85 * t);
-        ctx.fillRect(
-          PAD.left + c * cw + 0.5,
-          PAD.top + r * ch + 0.5,
-          Math.max(0, cw - 1),
-          Math.max(0, ch - 1),
-        );
+        const box = cellBox(PAD.left + c * cw, PAD.top + r * ch, cw, ch);
+        if (!(box.w > 0) || !(box.h > 0)) continue;
+        const share = count / maxC;
+        ctx.fillStyle =
+          count > 0 ? mixColor(this.theme.marker, PALETTE[0].a, 0.16 + 0.84 * share) : this.ink(0.04);
+        roundRect(ctx, box.x, box.y, box.w, box.h, box.r);
+        ctx.fill();
         if (hover && hover.anchorX != null) {
           const hx = Math.floor((hover.anchorX - PAD.left) / cw);
           const hy = Math.floor((hover.anchorY - PAD.top) / ch);
           if (hx === c && hy === r) {
             ctx.strokeStyle = this.theme.fg;
-            ctx.strokeRect(
-              PAD.left + c * cw + 1,
-              PAD.top + r * ch + 1,
-              Math.max(0, cw - 2),
-              Math.max(0, ch - 2),
-            );
+            ctx.lineWidth = hair(this.css.outlineWidth);
+            ctx.stroke();
           }
         }
       }
     }
-    this.drawXLabels(PAD.left, PAD.top + h, w, [
-      this.short(bins.minX),
-      this.short((bins.minX + bins.maxX) / 2),
-      this.short(bins.maxX),
-    ]);
+    this.drawRoundX(PAD.left, PAD.top + h, w, bins.minX, bins.maxX);
   }
 }

@@ -1,8 +1,9 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class StripPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Strip Plot", "stripplot", { streamable: false, showStats: false, ...options });
     this.labelMode = "slot";
@@ -46,7 +47,7 @@ export class StripPlotChart extends ChartBase<Row> {
       const x = PAD.left + d.cat * slot + slot / 2 + jitter * slot * 0.6;
       const y = PAD.top + h - axis.at(d.value) * h;
       const dist = Math.hypot(this.mx - x, this.my - y);
-      if (dist < 7 && dist < bestD) {
+      if (dist < REACH && dist < bestD) {
         bestD = dist;
         best = i;
       }
@@ -69,15 +70,13 @@ export class StripPlotChart extends ChartBase<Row> {
     const slot = w / n;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const jitter = ((i * 37) % 100) / 100 - 0.5;
       const x = PAD.left + d.cat * slot + slot / 2 + jitter * slot * 0.6;
       const y = PAD.top + h - axis.at(d.value) * h;
-      ctx.beginPath();
-      ctx.arc(x, y, hov ? 6 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 1 : 0.65);
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.dot(x, y, 4, col.a, 1);
+      ctx.globalAlpha = 1;
     }
     this.drawXLabels(PAD.left, PAD.top + h, w, cats);
   }

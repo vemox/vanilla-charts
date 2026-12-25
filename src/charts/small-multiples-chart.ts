@@ -1,18 +1,21 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type Point,
+  type TooltipRow,
   clamp,
-  rgba,
-  roundRect,
   drawSmoothPath,
+  hair,
   maxOf,
   minOf,
-  type ChartOptions,
-  type TooltipRow,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SmallMultiplesChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Small Multiples", "smallmultiples", {
       streamable: false,
@@ -71,33 +74,35 @@ export class SmallMultiplesChart extends ChartBase<Row> {
       ch = this.h / rows;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const cx0 = (i % cols) * cw,
         cy0 = Math.floor(i / cols) * ch;
       const pad = 10;
-      ctx.strokeStyle = hov ? this.theme.gridStrong : this.theme.grid;
-      ctx.lineWidth = 1;
-      roundRect(ctx, cx0 + 4, cy0 + 4, cw - 8, ch - 8, 8);
+      ctx.beginPath();
+      ctx.globalAlpha = this.focus(i, 0.5);
+      ctx.strokeStyle = this.theme.gridStrong;
+      ctx.lineWidth = hair(this.css.axisWidth);
+      roundRect(ctx, cx0 + 3, cy0 + 3, cw - 6, ch - 6, 6);
       ctx.stroke();
       const maxY = maxOf(d.values),
         minY = minOf(d.values);
-      const pts = [];
+      const pts: Point[] = [];
       for (let k = 0; k < d.values.length; k++) {
         const x = cx0 + pad + (k / Math.max(1, d.values.length - 1)) * (cw - pad * 2);
-        const y = cy0 + ch - pad - ((d.values[k] - minY) / (maxY - minY || 1)) * (ch - pad * 2 - 14);
+        const y = cy0 + ch - pad - ((d.values[k] - minY) / (maxY - minY || 1)) * (ch - pad * 2 - 20);
         pts.push({ x: x, y: y });
       }
       ctx.beginPath();
       drawSmoothPath(ctx, pts);
-      ctx.strokeStyle = hov ? col.a : rgba(col.a, 0.75);
-      ctx.lineWidth = this.lineWidth * (hov ? 1 : 0.7);
+      ctx.strokeStyle = col.a;
+      ctx.lineWidth = this.lineWidth;
       ctx.stroke();
       ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(600, 10);
+      ctx.font = this.textFont(600, 11);
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText(this.cut(d.label, cw - pad * 2, ctx.font), cx0 + pad, cy0 + 9);
+      ctx.fillText(this.cut(d.label, cw - pad * 2, ctx.font), cx0 + pad, cy0 + 10);
+      ctx.globalAlpha = 1;
     }
   }
 }

@@ -1,4 +1,4 @@
-import { ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, PALETTE, type TooltipRow } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -36,14 +36,28 @@ export class PictogramChart extends ChartBase<Row> {
   override tooltipRows(): TooltipRow[] {
     const { value, total, filled } = this.share();
     return [
-      { label: `${this.fmt(value)} of ${this.fmt(total)}`, color: PALETTE[2].a },
+      { label: `${this.fmt(value)} of ${this.fmt(total)}`, color: PALETTE[0].a },
       { label: `${filled}%` },
     ];
   }
 
+  /** 100 marks in the grid that gives the largest ones. */
+  private get grid(): { cols: number; rows: number } {
+    let best = { cols: 10, rows: 10 };
+    let most = 0;
+    for (const cols of [10, 20, 25]) {
+      const rows = 100 / cols;
+      const size = Math.min((this.w - 20) / cols, (this.h - 48) / rows);
+      if (size > most + 0.5) {
+        most = size;
+        best = { cols, rows };
+      }
+    }
+    return best;
+  }
+
   override updateHover(): void {
-    const cols = 20,
-      rows = 5;
+    const { cols, rows } = this.grid;
     const size = Math.max(0, Math.min((this.w - 20) / cols, (this.h - 48) / rows));
     const gw = size * cols,
       gh = size * rows;
@@ -56,7 +70,7 @@ export class PictogramChart extends ChartBase<Row> {
 
   private drawIcon(x: any, y: any, s: any, filled: any) {
     const ctx = this.ctx;
-    const col = PALETTE[2];
+    const col = PALETTE[0];
     ctx.beginPath();
     ctx.arc(x + s / 2, y + s * 0.28, s * 0.16, 0, Math.PI * 2);
     ctx.fillStyle = filled ? col.a : this.track;
@@ -67,15 +81,14 @@ export class PictogramChart extends ChartBase<Row> {
     ctx.lineTo(x + s * 0.8, y + s * 0.92);
     ctx.quadraticCurveTo(x + s * 0.85, y + s * 0.5, x + s * 0.5, y + s * 0.46);
     ctx.closePath();
-    ctx.fillStyle = filled ? rgba(col.a, 0.8) : this.theme.grid;
+    ctx.fillStyle = filled ? col.a : this.track;
     ctx.fill();
   }
 
   override render(): void {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const cols = 20,
-      rows = 5;
+    const { cols, rows } = this.grid;
     const share = this.share();
     const size = Math.max(0, Math.min((this.w - 20) / cols, (this.h - 48) / rows));
     const gw = size * cols,

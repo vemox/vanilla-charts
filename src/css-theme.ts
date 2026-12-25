@@ -5,6 +5,8 @@
  * and so two charts on one page can carry different overrides.
  */
 import { isSafeColor, rgba } from "./math.ts";
+import { DEFAULT_TIMING, type Easing, type MotionTiming, NO_MOTION } from "./motion.ts";
+import { cardColor, resolveTheme } from "./theme.ts";
 import type { Theme } from "./types.ts";
 
 export interface SeriesStop {
@@ -18,10 +20,132 @@ export interface TooltipTokens {
   border: string;
   radius: string;
   title: string;
+  /** Variables that the tooltip's own CSS reads. It is a child of `body` and does not inherit them. */
+  vars: Record<string, string>;
 }
+
+/** Heatmap stops on a light card: more is darker. */
+export const LIGHT_HEAT: readonly [string, string, string] = ["#dcefe9", "#2aa79b", "#0c4a5b"];
 
 /** Heatmap stops when neither the theme nor `--charts-heat-*` sets them. */
 export const DEFAULT_HEAT: readonly [string, string, string] = ["#22548c", "#22c5b4", "#fbbf24"];
+
+/** Sizes, opacities, and dash patterns that the canvas uses. One field per variable in `NUMBERS`. */
+export interface ChartMetrics {
+  /** Wicks, whiskers, stems, connectors, and other lines that are not a series. */
+  ruleWidth: number;
+  /** Zero lines and frames. */
+  axisWidth: number;
+  /** Outlines of bubbles, sets, and hovered cells. */
+  outlineWidth: number;
+  /** Space between cells and between ring segments. Stacked segments use half of it. */
+  gap: number;
+  /** Rim in the card color around a dot. */
+  ringWidth: number;
+  cursorWidth: number;
+  /** Target marks of bullet charts. */
+  targetWidth: number;
+  /** Dots under the pointer. */
+  hoverRadius: number;
+  /** Opacity of the other marks while one is hovered. */
+  hoverOpacity: number;
+  /** Strength of translucent fills. 1 is the design, 0 leaves only the lines. */
+  fillOpacity: number;
+  barMaxWidth: number;
+  /** Share of its slot that a bar fills. 0 keeps the one of the chart. */
+  barRatio: number;
+  candleMaxWidth: number;
+  /** Corners of cells and tiles. Below 0 the size decides. */
+  cellRadius: number;
+  /** Outline in the card color around text that stands on marks. */
+  haloWidth: number;
+  /** Ring width of a donut as a share of its radius. 0 keeps the one of the chart. */
+  donutThickness: number;
+  gridDash: number[];
+  cursorDash: number[];
+  /** Target, limit, and share lines. */
+  referenceDash: number[];
+  /** Empty: the axis color. */
+  cursorColor: string;
+  /** Range between the lowest and highest row of a pixel, on very long series. */
+  bandOpacity: number;
+  /** Empty: the series color. */
+  zoomLineColor: string;
+}
+
+/** Variable, default, least, most. */
+const NUMBERS = {
+  ruleWidth: ["--charts-rule-width", 1, 0, 8],
+  axisWidth: ["--charts-axis-width", 1, 0, 8],
+  outlineWidth: ["--charts-outline-width", 1, 0, 8],
+  gap: ["--charts-gap", 2, 0, 16],
+  ringWidth: ["--charts-ring-width", 1.5, 0, 8],
+  cursorWidth: ["--charts-cursor-width", 1, 0, 8],
+  targetWidth: ["--charts-target-width", 2, 0, 12],
+  hoverRadius: ["--charts-hover-radius", 4.5, 0, 24],
+  hoverOpacity: ["--charts-hover-opacity", 0.4, 0, 1],
+  fillOpacity: ["--charts-fill-opacity", 1, 0, 4],
+  barMaxWidth: ["--charts-bar-max-width", 56, 1, 2000],
+  barRatio: ["--charts-bar-ratio", 0, 0, 1],
+  candleMaxWidth: ["--charts-candle-max-width", 24, 1, 400],
+  cellRadius: ["--charts-cell-radius", -1, 0, 48],
+  bandOpacity: ["--charts-band-opacity", 0.35, 0, 1],
+  haloWidth: ["--charts-halo-width", 4, 0, 12],
+  donutThickness: ["--charts-donut-thickness", 0, 0, 1],
+} as const satisfies Partial<Record<keyof ChartMetrics, readonly [string, number, number, number]>>;
+
+const DASHES = {
+  gridDash: ["--charts-grid-dash", []],
+  cursorDash: ["--charts-cursor-dash", []],
+  referenceDash: ["--charts-reference-dash", [4, 3]],
+} as const satisfies Partial<Record<keyof ChartMetrics, readonly [string, readonly number[]]>>;
+
+const MOTION_VARS = [
+  "--charts-animation",
+  "--charts-enter-duration",
+  "--charts-update-duration",
+  "--charts-hover-duration",
+  "--charts-easing",
+] as const;
+
+/** `4 3`, `4px 3px`, or `none`. */
+function dashOf(value: string | undefined, usual: readonly number[]): number[] {
+  if (!value) return [...usual];
+  if (value === "none" || value === "0") return [];
+  const parts = value.split(/[\s,]+/).map(Number.parseFloat);
+  return parts.length > 0 && parts.length <= 8 && parts.every((v) => v >= 0) && parts.some((v) => v > 0)
+    ? parts
+    : [...usual];
+}
+
+export function metricsOf(raw: Record<string, string>): ChartMetrics {
+  const out: Record<string, unknown> = {
+    cursorColor: raw["--charts-cursor-color"] ?? "",
+    zoomLineColor: raw["--charts-zoom-line-color"] ?? "",
+  };
+  for (const [key, [name, usual, min, max]] of Object.entries(NUMBERS))
+    out[key] = px(raw[name] ?? "", usual, min, max);
+  for (const [key, [name, usual]] of Object.entries(DASHES)) out[key] = dashOf(raw[name], usual);
+  return out as unknown as ChartMetrics;
+}
+
+/** `600ms`, `0.6s`, or a bare number of milliseconds. */
+function millis(value: string | undefined, usual: number): number {
+  const parts = /^(\d*\.?\d+)(ms|s)?$/.exec(value ?? "");
+  return parts ? Math.min(10_000, Number(parts[1]) * (parts[2] === "s" ? 1000 : 1)) : usual;
+}
+
+/** Timing from `--charts-animation`, `--charts-*-duration`, and `--charts-easing`. */
+export function motionOf(raw: Record<string, string>): Readonly<MotionTiming> {
+  if (/^(none|off|0|false)$/.test(raw["--charts-animation"] ?? "")) return NO_MOTION;
+  const easing = raw["--charts-easing"] as Easing;
+  return {
+    enter: millis(raw["--charts-enter-duration"], DEFAULT_TIMING.enter),
+    update: millis(raw["--charts-update-duration"], DEFAULT_TIMING.update),
+    hover: millis(raw["--charts-hover-duration"], DEFAULT_TIMING.hover),
+    easing: ["linear", "ease-out", "ease-in-out"].includes(easing) ? easing : DEFAULT_TIMING.easing,
+  };
+}
 
 export interface ResolvedStyle {
   theme: Theme;
@@ -30,6 +154,8 @@ export interface ResolvedStyle {
   pointRadius: number;
   barRadius: number;
   gridWidth: number;
+  metrics: ChartMetrics;
+  motion: Readonly<MotionTiming>;
   tooltip: TooltipTokens;
 }
 
@@ -56,6 +182,8 @@ const COLOR_VARS = [
   "--charts-tooltip-title-color",
   "--charts-tooltip-color",
   "--charts-tooltip-border-color",
+  "--charts-cursor-color",
+  "--charts-zoom-line-color",
 ] as const;
 
 const TEXT_VARS = [
@@ -69,9 +197,33 @@ const TEXT_VARS = [
   "--charts-tooltip-radius",
 ] as const;
 
+/** Used by the stylesheet, not by the canvas. The rest of those need no copy. */
+const TOOLTIP_VARS = [
+  "--charts-tooltip-layer",
+  "--charts-tooltip-min-width",
+  "--charts-tooltip-max-width",
+  "--charts-tooltip-padding",
+  "--charts-tooltip-border-width",
+  "--charts-tooltip-shadow",
+  "--charts-tooltip-font-family",
+  "--charts-tooltip-size",
+  "--charts-tooltip-title-weight",
+  "--charts-tooltip-dot-size",
+  "--charts-tooltip-dot-radius",
+  "--charts-hover-duration",
+] as const;
+
+const PLAIN_VARS: readonly string[] = [
+  ...TEXT_VARS,
+  ...TOOLTIP_VARS.filter((name) => name !== "--charts-hover-duration"),
+  ...Object.values(NUMBERS).map(([name]) => name),
+  ...Object.values(DASHES).map(([name]) => name),
+  ...MOTION_VARS,
+];
+
 export const CHART_STYLE_VARS: readonly string[] = [
   ...COLOR_VARS,
-  ...TEXT_VARS,
+  ...PLAIN_VARS,
   ...Array.from({ length: 8 }, (_, i) => [`--charts-series-${i + 1}`, `--charts-series-${i + 1}-end`]).flat(),
 ];
 
@@ -155,13 +307,14 @@ export function overlayTheme(base: Theme, raw: Record<string, string>): Resolved
   if (good) theme.good = good;
   if (bad) theme.bad = bad;
   if (marker) theme.marker = marker;
+  else if (bg) theme.marker = cardColor(bg, resolveTheme(theme.name).marker);
   const track = color("--charts-track-color");
   const highlight = color("--charts-highlight-color");
   if (track) theme.track = track;
   if (highlight) theme.highlight = highlight;
   const heat = [color("--charts-heat-low"), color("--charts-heat-mid"), color("--charts-heat-high")];
   if (heat.some(Boolean)) {
-    const base = theme.heat ?? DEFAULT_HEAT;
+    const base = theme.heat ?? (theme.name === "light" ? LIGHT_HEAT : DEFAULT_HEAT);
     theme.heat = [heat[0] ?? base[0], heat[1] ?? base[1], heat[2] ?? base[2]];
   }
   const family = safeFamily(raw["--charts-font-family"] ?? "");
@@ -178,16 +331,24 @@ export function overlayTheme(base: Theme, raw: Record<string, string>): Resolved
   return {
     theme,
     series,
-    lineWidth: px(raw["--charts-line-width"] ?? "", 2, 0.5, 8),
-    pointRadius: px(raw["--charts-point-radius"] ?? "", 3.5, 0, 16),
+    lineWidth: px(raw["--charts-line-width"] ?? "", 1, 0, 16),
+    pointRadius: px(raw["--charts-point-radius"] ?? "", 3, 0, 24),
     barRadius: px(raw["--charts-bar-radius"] ?? "", 4, 0, 24),
-    gridWidth: px(raw["--charts-grid-width"] ?? "", 1, 0.5, 4),
+    gridWidth: px(raw["--charts-grid-width"] ?? "", 1, 0, 8),
+    metrics: metricsOf(raw),
+    motion: motionOf(raw),
     tooltip: {
       background: color("--charts-tooltip-background") ?? "",
       color: color("--charts-tooltip-color") ?? "",
       border: color("--charts-tooltip-border-color") ?? "",
       radius: px(raw["--charts-tooltip-radius"] ?? "", 10, 0, 28) + "px",
       title: color("--charts-tooltip-title-color") ?? "",
+      vars: Object.fromEntries(
+        TOOLTIP_VARS.map((name) => [
+          name,
+          raw[name] ?? (name === "--charts-tooltip-font-family" ? (raw["--charts-font-family"] ?? "") : ""),
+        ]),
+      ),
     },
   };
 }
@@ -232,13 +393,7 @@ export function readStyleMap(el: HTMLElement): Record<string, string> {
   for (const name of CHART_STYLE_VARS) {
     const specified = cs.getPropertyValue(name).trim();
     if (!specified) continue;
-    if (
-      name.includes("font") ||
-      name.includes("width") ||
-      name.includes("radius") ||
-      name.endsWith("-size") ||
-      name.endsWith("-weight")
-    ) {
+    if (PLAIN_VARS.includes(name)) {
       raw[name] = specified;
       continue;
     }

@@ -1,8 +1,18 @@
-import { ChartBase, genOhlcBar, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
+  candleBox,
+  genOhlcBar,
+  slotAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class OHLCChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   last = 100;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "OHLC Chart", "ohlcchart", {
@@ -48,37 +58,8 @@ export class OHLCChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (data.length === 0) return;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (!(w > 0) || !(h > 0)) return;
-    let lo = Infinity,
-      hi = -Infinity;
-    for (let i = 0; i < data.length; i++) {
-      lo = Math.min(lo, data[i].l);
-      hi = Math.max(hi, data[i].h);
-    }
-    const axis = this.rangeScale(lo, hi);
-    lo = axis.lo;
-    hi = axis.hi;
-    const slot = w / data.length;
-    const iSlot = Math.floor((this.mx - PAD.left) / slot);
-    if (iSlot < 0 || iSlot >= data.length) return;
-    const d = data[iSlot];
-    const yFor = (v: number) => PAD.top + h - ((v - lo) / (hi - lo || 1)) * h;
-    const x = PAD.left + iSlot * slot + slot / 2;
-    const yH = yFor(d.h),
-      yL = yFor(d.l),
-      yO = yFor(d.o),
-      yC = yFor(d.c);
-    const onWick =
-      Math.abs(this.mx - x) <= 4 && this.my >= Math.min(yH, yL) - 2 && this.my <= Math.max(yH, yL) + 2;
-    const onOpen = Math.abs(this.my - yO) <= 4 && this.mx >= x - 7 && this.mx <= x + 2;
-    const onClose = Math.abs(this.my - yC) <= 4 && this.mx >= x - 2 && this.mx <= x + 7;
-    if (onWick || onOpen || onClose) this.hoverIdx = iSlot;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -100,32 +81,22 @@ export class OHLCChart extends ChartBase<Row> {
       hi = Math.max(hi, data[i].h);
     }
     const axis = this.rangeScale(lo, hi);
-    lo = axis.lo;
-    hi = axis.hi;
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     if (data[0].named) this.drawRowLabels(PAD.left, PAD.top + h, w, "slot");
     const slot = w / this.data.length;
-    const yFor = (v: any) => PAD.top + h - ((v - lo) / (hi - lo)) * h;
+    const yFor = (v: any) => PAD.top + h - axis.at(v) * h;
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const d = data[i2];
       const x = PAD.left + i2 * slot + slot / 2;
       const up = d.c >= d.o;
       const col = up ? this.theme.good : this.theme.bad;
-      const hov = i2 === this.hoverIdx;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = hov ? 2.2 : 1.4;
-      ctx.beginPath();
-      ctx.moveTo(x, yFor(d.h));
-      ctx.lineTo(x, yFor(d.l));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - 5, yFor(d.o));
-      ctx.lineTo(x, yFor(d.o));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x, yFor(d.c));
-      ctx.lineTo(x + 5, yFor(d.c));
-      ctx.stroke();
+      ctx.globalAlpha = this.focus(i2);
+      const { mid } = candleBox(x, 1, this.css.ruleWidth);
+      const arm = Math.max(3, Math.min(8, Math.round(slot * 0.32)));
+      this.rule(mid, yFor(d.h), mid, yFor(d.l), col);
+      this.rule(mid - arm, yFor(d.o), mid, yFor(d.o), col);
+      this.rule(mid, yFor(d.c), mid + arm, yFor(d.c), col);
+      ctx.globalAlpha = 1;
     }
   }
 }

@@ -1,4 +1,4 @@
-import { ChartBase, rgba, maxOf, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow, maxOf, slotAt } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -20,22 +20,14 @@ export class IconChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length || !(this.w > 0)) return;
-    const slot = this.w / data.length;
-    const maxV = maxOf(data.map((d: Row) => d.value)) || 1;
-    const i = Math.floor(this.mx / slot);
-    for (let k = i - 1; k <= i + 1; k++) {
-      if (k < 0 || k >= data.length) continue;
-      const r = Math.max(3, Math.min(8 + (data[k].value / maxV) * 26, slot / 2 - 4));
-      const cx = slot * k + slot / 2,
-        cy = this.h / 2 - 8;
-      if (Math.hypot(this.mx - cx, this.my - cy) < r + 3) {
-        this.hoverIdx = k;
-        return;
-      }
-    }
+    const count = this.rows().length;
+    const near = Math.abs(this.my - (this.h / 2 - 8)) < this.reach(this.w / count) + 36;
+    this.hoverIdx = near ? slotAt(this.mx, 0, this.w, count) : -1;
+  }
+
+  /** Radius of the largest star. Area follows the value. */
+  private reach(slot: number): number {
+    return Math.max(3, Math.min(48, this.h * 0.24, slot / 2 - 4));
   }
 
   private drawStar(cx: any, cy: any, r: any, col: any) {
@@ -63,20 +55,22 @@ export class IconChart extends ChartBase<Row> {
     const maxV = maxOf(data.map((d: Row) => d.value)) || 1;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
-      const r = Math.max(3, Math.min(8 + (d.value / maxV) * 26, slot / 2 - 4));
+      const r = Math.max(3, Math.sqrt(Math.max(0, d.value) / maxV) * this.reach(slot));
       const cx = slot * i + slot / 2,
-        cy = this.h / 2 - 8;
-      this.drawStar(cx, cy, hov ? Math.min(r * 1.15, slot / 2 - 2) : r, hov ? col.a : rgba(col.a, 0.85));
+        cy = this.h / 2 - 20;
+      ctx.globalAlpha = this.focus(i);
+      this.drawStar(cx, cy, r, col.a);
+      ctx.globalAlpha = 1;
+      const below = cy + this.reach(slot) + 12;
       ctx.fillStyle = this.theme.muted;
       ctx.font = slot < 64 ? this.textFont(400, 10) : FONT;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText(this.cut(d.label, slot - 6, ctx.font), cx, this.h - 30);
+      ctx.fillText(this.cut(d.label, slot - 6, ctx.font), cx, below + 18);
       ctx.fillStyle = this.theme.fg;
-      ctx.font = this.textFont(700, 11);
-      ctx.fillText(this.short(d.value), cx, this.h - 16);
+      ctx.font = this.textFont(600, 13);
+      ctx.fillText(this.short(d.value), cx, below);
     }
   }
 }

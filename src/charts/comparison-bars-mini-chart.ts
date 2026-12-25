@@ -1,19 +1,21 @@
 import {
   ChartBase,
-  PALETTE,
-  rgba,
-  clamp,
-  maxOf,
-  groupedBarLayout,
-  roundRect,
-  fitRadius,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  barCorners,
+  clamp,
+  groupedBarLayout,
+  maxOf,
+  roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class ComparisonBarsMiniChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Comparison Bars", "comparisonbars", {
       streamable: true,
@@ -55,24 +57,7 @@ export class ComparisonBarsMiniChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length) return;
-    const maxV = maxOf(data.map((d: Row) => Math.max(d.prev, d.curr))) * 1.15 || 1;
-    const layout = groupedBarLayout(this.w, data.length, 2);
-    if (!(layout.slot > 0)) return;
-    const i = Math.floor(this.mx / layout.slot);
-    if (i < 0 || i >= data.length) return;
-    const base = this.h - 14;
-    const x0 = i * layout.slot + layout.pad;
-    const ph = (data[i].prev / maxV) * (this.h - 14);
-    const ch2 = (data[i].curr / maxV) * (this.h - 14);
-    const onPrev =
-      this.mx >= x0 - 1 && this.mx <= x0 + layout.bar + 1 && this.my >= base - ph - 2 && this.my <= base + 2;
-    const x1 = x0 + layout.bar + layout.innerGap;
-    const onCurr =
-      this.mx >= x1 - 1 && this.mx <= x1 + layout.bar + 1 && this.my >= base - ch2 - 2 && this.my <= base + 2;
-    if (onPrev || onCurr) this.hoverIdx = i;
+    this.hoverIdx = slotAt(this.mx, 0, this.w, this.data.length);
   }
 
   override render(): void {
@@ -84,32 +69,33 @@ export class ComparisonBarsMiniChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const maxV = maxOf(data.map((d: Row) => Math.max(d.prev, d.curr))) * 1.15 || 1;
+    const maxV = maxOf(data.map((d: Row) => Math.max(d.prev, d.curr))) || 1;
     const layout = groupedBarLayout(this.w, this.data.length, 2);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
+      ctx.globalAlpha = this.focus(i);
       const x0 = i * layout.slot + layout.pad;
-      const ph = (d.prev / maxV) * (this.h - 14),
-        ch2 = (d.curr / maxV) * (this.h - 14);
-      ctx.fillStyle = hov ? this.ink(0.55) : this.ink(0.32);
-      roundRect(ctx, x0, this.h - 14 - ph, layout.bar, ph, fitRadius(layout.bar, ph, this.barRadius * 0.5));
+      const ph = (d.prev / maxV) * (this.h - 22),
+        ch2 = (d.curr / maxV) * (this.h - 22);
+      ctx.fillStyle = this.theme.faint;
+      roundRect(ctx, x0, this.h - 18 - ph, layout.bar, ph, barCorners(layout.bar, ph, this.barRadius, "up"));
       ctx.fill();
-      ctx.fillStyle = hov ? PALETTE[0].a : rgba(PALETTE[0].a, 0.8);
+      ctx.fillStyle = PALETTE[0].a;
       roundRect(
         ctx,
         x0 + layout.bar + layout.innerGap,
-        this.h - 14 - ch2,
+        this.h - 18 - ch2,
         layout.bar,
         ch2,
-        fitRadius(layout.bar, ch2, this.barRadius * 0.5),
+        barCorners(layout.bar, ch2, this.barRadius, "up"),
       );
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(600, 9);
+      ctx.font = this.textFont(500, 11);
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText(d.label, i * layout.slot + layout.slot / 2, this.h - 12);
+      ctx.fillText(d.label, i * layout.slot + layout.slot / 2, this.h - 13);
     }
   }
 }

@@ -1,5 +1,14 @@
 /* Icicle / partition: rectangle hierarchy. Area encodes non-negative weight. */
-import { ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  cellBox,
+  mixColor,
+  roundRect,
+} from "../core.ts";
 
 type Row = { id?: string; parent?: string; label?: string; value?: number };
 
@@ -12,14 +21,19 @@ interface NodeBox {
   label: string;
   value: number;
   depth: number;
+  /** Color slot: the child of the root this box belongs to. */
+  branch: number;
 }
 
 export class IcicleChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   private _key = "";
   private _boxes: NodeBox[] = [];
 
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Icicle Chart", "icicle", { streamable: false, showStats: false, ...options });
+    if (options?.padding?.left == null) this.pad.left = 16;
+    if (options?.padding?.bottom == null) this.pad.bottom = 16;
     this.start();
   }
 
@@ -110,7 +124,7 @@ export class IcicleChart extends ChartBase<Row> {
     const bands = depthOf + 1;
     const rowH = bands > 0 ? h / bands : h;
     const boxes: NodeBox[] = [];
-    const place = (index: number, x: number, y: number, width: number, depth: number) => {
+    const place = (index: number, x: number, y: number, width: number, depth: number, branch: number) => {
       const value = weight(index);
       if (!(width > 0.5) || !(value > 0) || placed.has(index)) return;
       placed.add(index);
@@ -123,6 +137,7 @@ export class IcicleChart extends ChartBase<Row> {
         label: String(rows[index].label || rows[index].id || ""),
         value,
         depth,
+        branch,
       });
       const id = String(rows[index].id ?? index);
       const children = kids.get(id) || [];
@@ -130,7 +145,7 @@ export class IcicleChart extends ChartBase<Row> {
       for (let c = 0; c < children.length; c++) {
         const child = children[c];
         const share = value > 0 ? width * (weight(child) / value) : 0;
-        place(child, cursor, y + rowH, share, depth + 1);
+        place(child, cursor, y + rowH, share, depth + 1, depth === 0 && roots.length === 1 ? c + 1 : branch);
         cursor += share;
       }
     };
@@ -139,7 +154,7 @@ export class IcicleChart extends ChartBase<Row> {
     let cursor = PAD.left;
     for (let b = 0; b < roots.length; b++) {
       const share = rootWeight > 0 ? w * (weight(roots[b]) / rootWeight) : 0;
-      place(roots[b], cursor, PAD.top, share, 0);
+      place(roots[b], cursor, PAD.top, share, 0, b);
       cursor += share;
     }
     this._boxes = boxes;
@@ -178,16 +193,19 @@ export class IcicleChart extends ChartBase<Row> {
     }
     for (let i = 0; i < boxes.length; i++) {
       const box = boxes[i];
-      const col = PALETTE[box.depth % PALETTE.length];
-      const hov = this.hoverIdx === box.index;
-      ctx.fillStyle = hov ? col.a : rgba(col.a, 0.88);
-      ctx.fillRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));
-      if (box.w > 36 && box.h > 16) {
-        ctx.fillStyle = this.textOn(hov ? col.a : rgba(col.a, 0.88));
+      const col = this.tone({ idx: box.branch });
+      ctx.fillStyle = mixColor(this.theme.marker, col.a, this.focus(box.index, 0.45));
+      const cell = cellBox(box.x, box.y, box.w, box.h);
+      roundRect(ctx, cell.x, cell.y, cell.w, cell.h, cell.r);
+      ctx.fill();
+      if (box.w > 26 && box.h > 16) {
+        ctx.fillStyle = this.textOn(col.a);
         ctx.font = this.font;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(box.label, box.x + 6, box.y + box.h / 2, Math.max(0, box.w - 10));
+        this.cellText(box.x + box.w / 2, () =>
+          ctx.fillText(this.cut(box.label, box.w - 14), box.x + 8, box.y + box.h / 2),
+        );
       }
     }
   }

@@ -5,6 +5,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
+    "./arrays": "./src/arrays.ts",
     "./styles": "./src/styles.ts"
   },
   "publish": {

@@ -1,17 +1,18 @@
 import {
-  niceScale,
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
   type Scale,
+  type TooltipRow,
   fixedScale,
-  stdevOf,
+  maxOf,
   meanOf,
   minOf,
-  ChartBase,
-  PALETTE,
-  rgba,
-  hitEvenPolyline,
-  maxOf,
-  type ChartOptions,
-  type TooltipRow,
+  niceScale,
+  pointAt,
+  stdevOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -26,6 +27,7 @@ export interface ControlOptions extends ChartOptions {
 }
 
 export class ControlChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ControlOptions) {
     super(container, "Control Chart", "controlchart", {
       streamable: true,
@@ -81,25 +83,8 @@ export class ControlChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (this.data.length < 2 || !(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const rows = this.rows();
-    const axis = this.axis();
-    const base = PAD.top + h;
-    this.hoverIdx = hitEvenPolyline(
-      this.mx,
-      this.my,
-      rows.length,
-      PAD.left,
-      w,
-      (i: number) => base - axis.at(rows[i].y) * h,
-      14,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -118,24 +103,12 @@ export class ControlChart extends ChartBase<Row> {
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const yFor = (v: number) => PAD.top + h - axis.at(v) * h;
     const { mean, low, high } = this.limits();
-    ctx.strokeStyle = rgba(this.theme.bad, 0.4);
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(PAD.left, yFor(high));
-    ctx.lineTo(PAD.left + w, yFor(high));
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(PAD.left, yFor(low));
-    ctx.lineTo(PAD.left + w, yFor(low));
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = this.theme.hairline;
-    ctx.beginPath();
-    ctx.moveTo(PAD.left, yFor(mean));
-    ctx.lineTo(PAD.left + w, yFor(mean));
-    ctx.stroke();
+    for (const limit of [high, low]) {
+      this.reference(PAD.left, yFor(limit), PAD.left + w, yFor(limit), this.theme.bad);
+    }
+    this.rule(PAD.left, yFor(mean), PAD.left + w, yFor(mean), this.theme.hairline);
     const col = PALETTE[0];
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
       const x = PAD.left + (i / (this.data.length - 1)) * w;
       pts.push({ x: x, y: yFor(data[i].y) });
@@ -145,15 +118,12 @@ export class ControlChart extends ChartBase<Row> {
       k === 0 ? ctx.moveTo(pts[k].x, pts[k].y) : ctx.lineTo(pts[k].x, pts[k].y);
     }
     ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth * 0.8;
+    ctx.lineWidth = this.lineWidth;
     ctx.stroke();
     for (let j = 0; j < pts.length; j++) {
       const out = data[j].y > high || data[j].y < low;
-      const hov = j === this.hoverIdx;
-      ctx.beginPath();
-      ctx.arc(pts[j].x, pts[j].y, hov ? 6 : out ? 5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = out ? this.theme.bad : col.a;
-      ctx.fill();
+      if (pts.length > 60 && !out && this.lit(j) === 0) continue;
+      this.dot(pts[j].x, pts[j].y, out ? this.css.hoverRadius : this.swell(j), out ? this.theme.bad : col.a);
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

@@ -1,11 +1,13 @@
 import {
-  niceScale,
-  type Scale,
-  fixedScale,
   ChartBase,
-  rgba,
   type ChartOptions,
+  type Entrance,
+  REACH,
+  type Scale,
   type TooltipRow,
+  fixedScale,
+  niceScale,
+  rgba,
 } from "../core.ts";
 import { buildScreenGrid, nearestInGrid, type ScreenGrid } from "../lod.ts";
 
@@ -14,6 +16,7 @@ type Row = Record<string, any>;
 const DENSE = 2000;
 
 export class ScatterPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   private _scaleKey = "";
   private _scale: { x: Scale; y: Scale } = { x: niceScale(0, 1), y: niceScale(0, 1) };
   private _groupKey = "";
@@ -188,7 +191,7 @@ export class ScatterPlotChart extends ChartBase<Row> {
       const p = this.project(i, w, h);
       if (!p) continue;
       const d = Math.hypot(this.mx - p.x, this.my - p.y);
-      if (d < 8 && d < bestD) {
+      if (d < REACH && d < bestD) {
         bestD = d;
         best = i;
       }
@@ -241,23 +244,18 @@ export class ScatterPlotChart extends ChartBase<Row> {
         const hd = data[this.hoverIdx];
         if (hp && hd) {
           const hc = this.tone({ idx: this.slot(hd), color: hd.color });
-          ctx.beginPath();
-          ctx.arc(hp.x, hp.y, 6, 0, Math.PI * 2);
-          ctx.fillStyle = hc.a;
-          ctx.fill();
+          this.dot(hp.x, hp.y, 5, hc.a, 2);
         }
       }
     } else {
       for (let j = 0; j < n; j++) {
         const row = data[j];
-        const hov = j === this.hoverIdx;
         const paint = this.tone({ idx: this.slot(row), color: row.color });
         const q = this.project(j, w, h);
         if (!q) continue;
-        ctx.beginPath();
-        ctx.arc(q.x, q.y, hov ? 6 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(paint.a, hov ? 0.95 : 0.7);
-        ctx.fill();
+        ctx.globalAlpha = this.focus(j);
+        this.dot(q.x, q.y, 4.5, paint.a, 1);
+        ctx.globalAlpha = 1;
       }
     }
     this.drawXAxis(PAD.left, PAD.top + h, w, scale.x);

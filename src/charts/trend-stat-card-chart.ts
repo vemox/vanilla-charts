@@ -1,19 +1,21 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
   PALETTE,
+  type Point,
+  type TooltipRow,
   clamp,
-  rgba,
   drawSmoothPath,
-  hitEvenFill,
   maxOf,
   minOf,
-  type ChartOptions,
-  type TooltipRow,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class TrendStatCardChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Stat Card", "statcard", { streamable: true, showStats: false, mini: true, ...options });
     this.start();
@@ -42,27 +44,7 @@ export class TrendStatCardChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    if (data.length < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const vals = data.map((d: Row) => d.y);
-    const maxY = maxOf(vals),
-      minY = minOf(vals);
-    const span = maxY - minY || 1;
-    const H = this.h,
-      W = this.w;
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      data.length,
-      0,
-      W,
-      (i: number) => H - ((data[i].y - minY) / span) * H * 0.7,
-      H,
-      8,
-    );
+    this.hoverIdx = pointAt(this.mx, 2, this.w - 4, this.data.length);
   }
 
   override render(): void {
@@ -82,15 +64,13 @@ export class TrendStatCardChart extends ChartBase<Row> {
     const vals = data.map((d: Row) => d.y);
     const maxY = maxOf(vals),
       minY = minOf(vals);
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
-      const x = (i / (this.data.length - 1)) * this.w;
-      const y = this.h - ((data[i].y - minY) / (maxY - minY || 1)) * this.h * 0.7;
+      const x = 2 + (i / (this.data.length - 1)) * (this.w - 4);
+      const y = this.h - 3 - ((data[i].y - minY) / (maxY - minY || 1)) * (this.h * 0.45 - 6);
       pts.push({ x: x, y: y });
     }
-    const grad = ctx.createLinearGradient(0, 0, 0, this.h);
-    grad.addColorStop(0, rgba(col, 0.22));
-    grad.addColorStop(1, rgba(col, 0));
+    const grad = this.washDown(col, this.h * 0.55, this.h, 0.22);
     ctx.beginPath();
     drawSmoothPath(ctx, pts);
     ctx.lineTo(pts[pts.length - 1].x, this.h);
@@ -100,29 +80,33 @@ export class TrendStatCardChart extends ChartBase<Row> {
     ctx.fill();
     ctx.beginPath();
     drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = rgba(col, 0.55);
-    ctx.lineWidth = this.lineWidth * 0.8;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = this.lineWidth;
     ctx.stroke();
-    if (this.hoverIdx >= 0 && this.hoverIdx < pts.length) {
-      const hp = pts[this.hoverIdx];
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = col;
-      ctx.stroke();
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = this.between(cursor.at, (i) => pts[i].x);
+      this.drawCursorDot(
+        x,
+        this.between(cursor.at, (i) => pts[i].y),
+        col,
+        cursor.alpha,
+      );
     }
     ctx.fillStyle = this.theme.muted;
-    ctx.font = this.textFont(600, 10);
+    ctx.font = this.textFont(500, 11.5);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     if (this.options.caption) ctx.fillText(this.cut(this.options.caption, this.w - 12, ctx.font), 6, 4);
     ctx.fillStyle = this.theme.fg;
-    ctx.font = this.textFont(800, 24);
-    ctx.fillText(this.short(last), 6, 18);
+    ctx.font = this.textFont(700, 26);
+    ctx.fillText(this.short(last), 6, this.options.caption ? 19 : 12);
     ctx.fillStyle = col;
     ctx.font = this.textFont(700, 12);
-    ctx.fillText((up ? "\u2191" : "\u2193") + " " + Math.abs(Math.round(delta || 0)) + "%", 6, 44);
+    ctx.fillText(
+      (up ? "\u2191" : "\u2193") + " " + Math.abs(Math.round(delta || 0)) + "%",
+      6,
+      this.options.caption ? 50 : 43,
+    );
   }
 }

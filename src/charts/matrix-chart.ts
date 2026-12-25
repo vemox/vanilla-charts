@@ -1,17 +1,19 @@
 import {
   ChartBase,
-  PALETTE,
-  rgba,
-  roundRect,
-  cellBox,
-  pointInCell,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  cellBox,
+  mixColor,
+  pointInCell,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class MatrixChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Matrix", "matrixchart", { streamable: false, showStats: false, ...options });
     this.yField = "v";
@@ -89,20 +91,20 @@ export class MatrixChart extends ChartBase<Row> {
       const d = data[i];
       const x = padLeft + d.c * cw,
         y = padTop + d.r * ch;
-      const hov = i === this.hoverIdx;
       if (!Number.isFinite(d.v)) continue;
       const t = axis.inside(d.v);
       const box = cellBox(x, y, cw, ch);
       roundRect(ctx, box.x, box.y, box.w, box.h, box.r);
-      const fill = hov ? this.theme.fg : rgba(PALETTE[0].a, 0.15 + t * 0.75);
+      const fill = mixColor(this.theme.marker, PALETTE[0].a, 0.16 + t * 0.84);
       ctx.fillStyle = fill;
       ctx.fill();
+      this.outline(i);
       if (cw > 36) {
         ctx.fillStyle = this.textOn(fill);
-        ctx.font = this.textFont(600, 10);
+        ctx.font = this.textFont(600, 11);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(this.short(d.v), x + cw / 2, y + ch / 2);
+        this.cellText(x + cw / 2, () => ctx.fillText(this.short(d.v), x + cw / 2, y + ch / 2));
       }
     }
     ctx.fillStyle = this.theme.muted;
@@ -111,6 +113,6 @@ export class MatrixChart extends ChartBase<Row> {
     ctx.textBaseline = "middle";
     for (let r2 = 0; r2 < rows.length; r2++)
       ctx.fillText(this.cut(rows[r2], padLeft - 14), padLeft - 8, padTop + r2 * ch + ch / 2);
-    this.drawXLabels(padLeft, padTop + h - 2, w, cols, "slot");
+    this.drawXLabels(padLeft, padTop + h, w, cols, "slot");
   }
 }

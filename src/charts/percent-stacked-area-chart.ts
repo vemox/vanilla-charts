@@ -1,8 +1,19 @@
-import { sumOf, ChartBase, PALETTE, rgba, hitEvenFill, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
+  type TooltipRow,
+  pointAt,
+  sumOf,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class PercentStackedAreaChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "100% Stacked Area", "pctstackedarea", {
       streamable: false,
@@ -35,23 +46,8 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (this.data.length < 2 || !(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      this.data.length,
-      PAD.left,
-      w,
-      () => PAD.top,
-      PAD.top + h,
-      2,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -68,12 +64,13 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
       h = this.h - PAD.top - PAD.bottom;
     this.drawGrid(PAD.left, PAD.top, w, h);
     this.drawYLabels(PAD.left, PAD.top, h, 100, 5, "", "%");
+    this.openWipe({ x: PAD.left, w });
     const cum = data.map(() => 0);
     const count = this.series.length;
     for (let s = 0; s < count; s++) {
       const col = PALETTE[s % PALETTE.length];
-      const topPts = [],
-        botPts = [];
+      const topPts: Point[] = [],
+        botPts: Point[] = [];
       for (let i = 0; i < this.data.length; i++) {
         const total = data[i].total || 1;
         const x = PAD.left + (i / (this.data.length - 1)) * w;
@@ -90,23 +87,21 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
       for (let p = 1; p < topPts.length; p++) ctx.lineTo(topPts[p].x, topPts[p].y);
       for (let q = botPts.length - 1; q >= 0; q--) ctx.lineTo(botPts[q].x, botPts[q].y);
       ctx.closePath();
-      ctx.fillStyle = rgba(col.a, 0.75);
+      ctx.fillStyle = col.a;
       ctx.fill();
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = 1;
+      if (s === count - 1) continue;
+      ctx.strokeStyle = this.theme.marker;
+      ctx.lineWidth = Math.max(0.01, this.css.gap / 2);
       ctx.beginPath();
       for (let p2 = 0; p2 < topPts.length; p2++) {
         p2 === 0 ? ctx.moveTo(topPts[p2].x, topPts[p2].y) : ctx.lineTo(topPts[p2].x, topPts[p2].y);
       }
       ctx.stroke();
     }
-    if (this.hoverIdx >= 0) {
-      const x2 = PAD.left + (this.hoverIdx / (this.data.length - 1)) * w;
-      ctx.strokeStyle = this.theme.hairline;
-      ctx.beginPath();
-      ctx.moveTo(x2, PAD.top);
-      ctx.lineTo(x2, PAD.top + h);
-      ctx.stroke();
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = PAD.left + (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

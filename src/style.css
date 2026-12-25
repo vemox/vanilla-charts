@@ -4,14 +4,12 @@
   --cc-fg: #e7eef2;
   --cc-muted: #8b9bab;
   --cc-faint: #667480;
-  --cc-accent: #22d3ee;
+  --cc-accent: #15c6e1;
   --cc-bg: #121a22;
   --cc-line: rgba(255, 255, 255, 0.08);
-  --cc-card: #172029;
-  --cc-card-2: #121a22;
   --cc-radius: 14px;
   color: var(--charts-foreground, var(--cc-fg));
-  background: var(--charts-background, linear-gradient(180deg, var(--cc-card), var(--cc-card-2)));
+  background: var(--charts-background, var(--cc-bg));
   border: var(--charts-border-width, 1px) solid var(--charts-border-color, var(--cc-line));
   border-radius: var(--charts-border-radius, var(--cc-radius));
   font-family: var(--charts-font-family, "Instrument Sans", "IBM Plex Sans", Inter, sans-serif);
@@ -20,6 +18,7 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
+  box-shadow: var(--charts-shadow, none);
 }
 
 .cc-chart[data-theme="light"] {
@@ -27,10 +26,8 @@
   --cc-muted: #5c6b76;
   --cc-faint: #7d8b96;
   --cc-accent: #0f766e;
-  --cc-bg: #f4f1ea;
+  --cc-bg: #fffdf8;
   --cc-line: rgba(16, 20, 24, 0.1);
-  --cc-card: #fffdf8;
-  --cc-card-2: #f4f1ea;
 }
 
 .cc-head {
@@ -38,16 +35,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--charts-border-color, var(--cc-line));
+  padding: var(--charts-header-padding, 12px 14px 10px);
+  background: var(--charts-header-background, none);
+  border-bottom: var(--charts-header-border-width, 1px) solid var(--charts-border-color, var(--cc-line));
 }
 
 .cc-head h3 {
   margin: 0;
-  font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--charts-foreground, var(--cc-fg));
+  font-size: var(--charts-title-size, 0.92rem);
+  font-weight: var(--charts-title-weight, 600);
+  letter-spacing: var(--charts-title-spacing, -0.01em);
+  color: var(--charts-title-color, var(--charts-foreground, var(--cc-fg)));
 }
 
 .cc-status {
@@ -57,8 +55,8 @@
   text-transform: uppercase;
   padding: 3px 8px;
   border-radius: 999px;
-  color: var(--cc-accent);
-  background: color-mix(in srgb, var(--cc-accent) 14%, transparent);
+  color: var(--charts-status-color, var(--cc-accent));
+  background: var(--charts-status-background, color-mix(in srgb, var(--cc-accent) 14%, transparent));
   white-space: nowrap;
 }
 
@@ -78,7 +76,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cc-status.cc-live::before {
+  .cc-chart:not([data-still]) .cc-status.cc-live::before {
     animation: cc-pulse 1.6s ease-in-out infinite;
   }
 }
@@ -98,14 +96,15 @@
 .cc-plot {
   position: relative;
   width: 100%;
-  height: 270px;
-  padding: 6px 8px 0;
+  height: var(--charts-plot-height, 270px);
+  padding: var(--charts-plot-padding, 8px 8px 10px);
+  background: var(--charts-plot-background, none);
   min-height: 0;
 }
 
 .cc-plot.cc-plot-mini,
 .cc-chart.cc-mini .cc-plot {
-  height: 132px;
+  height: var(--charts-mini-height, 132px);
 }
 
 .cc-chart.cc-mini .cc-legend {
@@ -116,7 +115,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  cursor: var(--charts-pointer, crosshair);
   background: transparent;
 }
 
@@ -135,16 +134,16 @@
 }
 
 .cc-canvas:focus-visible {
-  outline: 2px solid var(--cc-accent);
-  outline-offset: -2px;
+  outline: var(--charts-focus-width, 2px) solid var(--charts-focus-color, var(--cc-accent));
+  outline-offset: calc(var(--charts-focus-width, 2px) * -1);
 }
 
 .cc-legend {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 14px;
-  padding: 4px 12px 10px;
+  justify-content: var(--charts-legend-align, center);
+  gap: var(--charts-legend-gap, 6px 16px);
+  padding: var(--charts-legend-padding, 0 14px 14px);
   min-height: 0;
 }
 
@@ -156,14 +155,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.72rem;
-  color: var(--cc-muted);
+  font-size: var(--charts-legend-size, 0.72rem);
+  color: var(--charts-legend-color, var(--cc-muted));
 }
 
 .cc-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  width: var(--charts-legend-dot-size, 8px);
+  height: var(--charts-legend-dot-size, 8px);
+  border-radius: var(--charts-legend-dot-radius, 2px);
   flex-shrink: 0;
   background: var(--cc-accent);
 }
@@ -172,8 +171,8 @@
   display: flex;
   justify-content: space-around;
   gap: 8px;
-  padding: 10px 8px 12px;
-  border-top: 1px solid var(--charts-border-color, var(--cc-line));
+  padding: var(--charts-stats-padding, 10px 8px 12px);
+  border-top: var(--charts-header-border-width, 1px) solid var(--charts-border-color, var(--cc-line));
 }
 
 .cc-stat {
@@ -183,9 +182,9 @@
 
 .cc-stat-num {
   font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 0.95rem;
+  font-size: var(--charts-stats-size, 0.95rem);
   font-weight: 560;
-  color: var(--cc-accent);
+  color: var(--charts-stats-color, var(--cc-accent));
   font-variant-numeric: tabular-nums;
 }
 
@@ -197,37 +196,152 @@
   color: var(--cc-faint);
 }
 
+/* Part of the plot that a drag marks. */
+.cc-zoom-mark {
+  position: absolute;
+  background: var(--charts-zoom-selection-background, color-mix(in srgb, var(--cc-accent) 14%, transparent));
+  border: solid var(--charts-zoom-selection-color, var(--cc-accent));
+  border-width: 0 var(--charts-zoom-line-width, 1px);
+  pointer-events: none;
+}
+
+.cc-zoom-mark[hidden] {
+  display: none;
+}
+
+.cc-canvas[data-panning] {
+  cursor: grabbing;
+}
+
+.cc-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--charts-zoom-gap, 8px);
+  padding: var(--charts-zoom-padding, 0 14px 12px);
+}
+
+.cc-zoom-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--charts-zoom-height, 32px);
+  background: var(--charts-zoom-background, none);
+  border: var(--charts-zoom-line-width, 1px) solid var(--charts-zoom-border-color, var(--cc-line));
+  border-radius: var(--charts-zoom-radius, 6px);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.cc-zoom-strip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--charts-zoom-strip-opacity, 0.7);
+}
+
+.cc-zoom-thumb {
+  position: absolute;
+  inset: -1px auto -1px 0;
+  min-width: 6px;
+  background: var(--charts-zoom-thumb-background, color-mix(in srgb, var(--cc-accent) 16%, transparent));
+  border: var(--charts-zoom-line-width, 1px) solid var(--charts-zoom-thumb-color, var(--cc-accent));
+  border-radius: var(--charts-zoom-radius, 6px);
+  cursor: grab;
+}
+
+.cc-zoom-thumb:active {
+  cursor: grabbing;
+}
+
+.cc-zoom-thumb[data-all] {
+  background: none;
+  border-color: transparent;
+}
+
+/* The ends change the width of the view. */
+.cc-zoom-thumb::before,
+.cc-zoom-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -5px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.cc-zoom-thumb::after {
+  inset: 0 -5px 0 auto;
+}
+
+.cc-zoom-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.cc-zoom-button {
+  min-width: var(--charts-zoom-button-size, 32px);
+  height: var(--charts-zoom-button-size, 32px);
+  padding: 0 9px;
+  font: inherit;
+  font-size: var(--charts-zoom-button-text, 0.78rem);
+  line-height: 1;
+  color: var(--charts-zoom-button-color, var(--cc-fg));
+  background: var(--charts-zoom-button-background, none);
+  border: var(--charts-zoom-line-width, 1px) solid var(--charts-zoom-border-color, var(--cc-line));
+  border-radius: var(--charts-zoom-radius, 6px);
+  cursor: pointer;
+}
+
+.cc-zoom-button:hover:not(:disabled) {
+  border-color: var(--charts-zoom-thumb-color, var(--cc-accent));
+}
+
+.cc-zoom-button:focus-visible {
+  outline: var(--charts-focus-width, 2px) solid var(--charts-focus-color, var(--cc-accent));
+  outline-offset: 1px;
+}
+
+.cc-zoom-button:disabled {
+  color: var(--cc-faint);
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .cc-zoom {
+    --charts-zoom-button-size: 44px;
+    --charts-zoom-height: 44px;
+  }
+}
+
+/* The tooltip is a child of body. The chart that opens it copies its --charts-tooltip-* values here. */
 .cc-tooltip {
   position: fixed;
   inset: auto;
   margin: 0;
   overflow: visible;
-  z-index: 80;
+  z-index: var(--charts-tooltip-layer, 80);
   pointer-events: none;
-  min-width: 110px;
-  max-width: min(260px, calc(100vw - 16px));
+  min-width: var(--charts-tooltip-min-width, 110px);
+  max-width: min(var(--charts-tooltip-max-width, 260px), calc(100vw - 16px));
   padding: var(--charts-tooltip-padding, 8px 10px);
-  border-radius: var(--charts-tooltip-radius, 10px);
-  border: 1px solid var(--charts-tooltip-border-color, color-mix(in srgb, var(--cc-accent, #22d3ee) 35%, transparent));
-  background: var(--charts-tooltip-background, rgba(12, 16, 20, 0.96));
-  color: var(--charts-tooltip-color, #e7eef2);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  border-radius: 10px;
+  border: var(--charts-tooltip-border-width, 1px) solid rgba(21, 198, 225, 0.35);
+  background: rgba(12, 16, 20, 0.96);
+  color: #e7eef2;
+  box-shadow: var(--charts-tooltip-shadow, 0 12px 28px rgba(0, 0, 0, 0.35));
   opacity: 0;
-  transform: translateY(4px);
-  font-family: var(--charts-font-family, "Instrument Sans", "IBM Plex Sans", sans-serif);
-  font-size: var(--charts-font-size, 0.78rem);
+  font-family: var(--charts-tooltip-font-family, "Instrument Sans", "IBM Plex Sans", sans-serif);
+  font-size: var(--charts-tooltip-size, 0.78rem);
 }
 
 .cc-tooltip.cc-show {
   opacity: 1;
-  transform: none;
 }
 
 .cc-tooltip[data-theme="light"] {
   background: rgba(255, 253, 248, 0.98);
   color: #1c242c;
   border-color: rgba(15, 118, 110, 0.35);
-  box-shadow: 0 10px 24px rgba(16, 20, 24, 0.12);
+  box-shadow: var(--charts-tooltip-shadow, 0 10px 24px rgba(16, 20, 24, 0.12));
 }
 
 .cc-tooltip[data-theme="light"] .cc-tt-title {
@@ -235,14 +349,14 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cc-tooltip {
-    transition: opacity 140ms ease, transform 140ms ease;
+  .cc-tooltip:not([data-still]) {
+    transition: opacity var(--charts-hover-duration, 140ms) ease;
   }
 }
 
 .cc-tt-title {
-  font-weight: 650;
-  color: #7ee7f0;
+  font-weight: var(--charts-tooltip-title-weight, 650);
+  color: #6fdff0;
   margin-bottom: 4px;
 }
 
@@ -254,13 +368,13 @@
 }
 
 .cc-tt-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: var(--charts-tooltip-dot-size, 7px);
+  height: var(--charts-tooltip-dot-size, 7px);
+  border-radius: var(--charts-tooltip-dot-radius, 50%);
   flex-shrink: 0;
 }
 
 @media (max-width: 640px) {
-  .cc-plot { height: 230px; }
-  .cc-head h3 { font-size: 0.86rem; }
+  .cc-plot { height: var(--charts-plot-height, 230px); }
+  .cc-head h3 { font-size: var(--charts-title-size, 0.86rem); }
 }

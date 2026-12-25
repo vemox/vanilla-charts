@@ -1,17 +1,18 @@
 import {
   ChartBase,
-  largestRemainder,
-  layoutArcs,
-  arcGap,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
   angleInSpan,
   fillWedge,
-  type ChartOptions,
-  type TooltipRow,
+  largestRemainder,
+  layoutArcs,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class PieChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Pie Chart", "pie", {
       streamable: false,
@@ -29,14 +30,14 @@ export class PieChart extends ChartBase<Row> {
     }));
   }
 
-  /** "Search — 34%". The shares are rounded so they add up to 100. */
-  private labels(): string[] {
+  /** The shares are rounded so they add up to 100. */
+  private list(): { name: string; value: string; color: string }[] {
     const rows = this.rows();
     const parts = largestRemainder(
       rows.map((row) => row.value),
       100,
     );
-    return rows.map((row, i) => `${row.label} — ${parts[i]}%`);
+    return rows.map((row, i) => ({ name: row.label, value: `${parts[i]}%`, color: this.tone(row).a }));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
@@ -50,8 +51,7 @@ export class PieChart extends ChartBase<Row> {
   }
 
   private pieGeom() {
-    const r = Math.max(12, Math.min(this.w, this.h) / 2 - 20);
-    return this.besideLabels(this.labels(), this.textFont(700, 11), this.w * 0.38, this.w * 0.72, r);
+    return this.roundWithList(this.list());
   }
 
   override updateHover(): void {
@@ -59,7 +59,7 @@ export class PieChart extends ChartBase<Row> {
 
     const G = this.pieGeom();
     const cx = G.cx,
-      cy = this.h / 2 + 4;
+      cy = G.cy;
     const dx = this.mx - cx,
       dy = this.my - cy;
     const dist = Math.hypot(dx, dy);
@@ -70,10 +70,7 @@ export class PieChart extends ChartBase<Row> {
     }
     let ang = Math.atan2(dy, dx);
     if (ang < -Math.PI / 2) ang += Math.PI * 2;
-    const spans = layoutArcs(
-      data.map((d: Row) => d.value),
-      { gap: arcGap(rOuter, 1.6) },
-    );
+    const spans = layoutArcs(data.map((d: Row) => d.value));
     for (let i = 0; i < spans.length; i++) {
       if (angleInSpan(ang, spans[i].a0, spans[i].a1)) {
         this.hoverIdx = spans[i].index;
@@ -94,37 +91,18 @@ export class PieChart extends ChartBase<Row> {
     }
     const G = this.pieGeom();
     const cx = G.cx,
-      cy = this.h / 2 + 4;
+      cy = G.cy;
     const rOuter = G.radius;
-    const spans = layoutArcs(
-      data.map((d: Row) => d.value),
-      { gap: arcGap(rOuter, 1.6) },
-    );
+    const spans = layoutArcs(data.map((d: Row) => d.value));
     if (!spans.length) {
       this.drawEmpty();
       return;
     }
-    for (let i = 0; i < spans.length; i++) {
-      const span = spans[i];
-      const d = data[span.index];
-      const hov = span.index === this.hoverIdx;
-      const col = this.tone(d);
-      const grad = ctx.createLinearGradient(cx - rOuter, cy - rOuter, cx + rOuter, cy + rOuter);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      fillWedge(ctx, cx, cy, 0, rOuter, span.a0, span.a1, grad);
-      if (hov) fillWedge(ctx, cx, cy, 0, rOuter, span.a0, span.a1, this.highlight);
+    for (const span of spans) {
+      ctx.globalAlpha = this.focus(span.index);
+      fillWedge(ctx, cx, cy, 0, rOuter, span.a0, span.a1, this.tone(data[span.index]).a, this.css.gap);
     }
-    const labels = this.labels();
-    const lx = G.x,
-      ly = this.h / 2 - (this.data.length * 20) / 2 + 8;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    for (let j = 0; j < this.data.length; j++) {
-      const col2 = this.tone(data[j]);
-      ctx.fillStyle = col2.a;
-      ctx.font = this.textFont(700, 11);
-      ctx.fillText(this.cut(labels[j], this.w - lx - 4, ctx.font), lx, ly + j * 20);
-    }
+    ctx.globalAlpha = 1;
+    this.sideList(G.x, cy, this.list());
   }
 }

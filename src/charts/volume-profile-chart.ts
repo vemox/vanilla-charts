@@ -1,15 +1,16 @@
 import {
   ChartBase,
-  PALETTE,
-  decimateMinMax,
-  fmtStep,
-  priceOf,
-  rgba,
-  volumeProfile,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
   type VolumeProfile,
   type VolumeRow,
+  decimateMinMax,
+  fillBox,
+  fmtStep,
+  priceOf,
+  volumeProfile,
 } from "../core.ts";
 
 export interface VolumeProfileOptions extends ChartOptions {
@@ -34,6 +35,7 @@ interface Layout {
 
 /** Closing price on the left, volume per price level on the right, one y axis. */
 export class VolumeProfileChart extends ChartBase<VolumeRow> {
+  protected override entrance: Entrance = "reveal";
   bins: number;
   valueArea: number;
   private painted: { gen: number; value: VolumeProfile | null } | null = null;
@@ -99,8 +101,7 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
     const i = profile.bins.length - 1 - Math.floor((this.my - this.pad.top) / box.rowH);
     const bin = profile.bins[i];
     if (!bin || !(bin.total > 0)) return;
-    const size = Math.max(2, (bin.total / box.max) * box.barW);
-    if (this.mx >= box.barX && this.mx <= box.barX + size) this.hoverIdx = i;
+    this.hoverIdx = i;
   }
 
   override render(): void {
@@ -120,12 +121,11 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
     const w = this.w - pad.left - pad.right;
     const h = this.h - pad.top - pad.bottom;
 
-    ctx.fillStyle = rgba(this.highlight, 0.4);
+    ctx.fillStyle = this.ink(0.05);
     const areaTop = Math.round(box.y(profile.valueHigh));
     const areaEnd = Math.round(box.y(profile.valueLow) + box.rowH);
-    ctx.fillRect(pad.left, areaTop, w, areaEnd - areaTop);
-    this.drawGrid(pad.left, pad.top, w, h, 4);
-    this.drawYLabels(pad.left, pad.top, h, box.hi, 4, "", "", box.lo);
+    fillBox(ctx, pad.left, areaTop, w, areaEnd - areaTop);
+    this.drawRoundY(pad.left, pad.top, w, h, box.lo, box.hi);
 
     const closes = this.data.map(priceOf).filter((v) => Number.isFinite(v));
     if (closes.length > 1) {
@@ -138,7 +138,7 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = PALETTE[0].a;
-      ctx.lineWidth = this.lineWidth * 0.75;
+      ctx.lineWidth = this.lineWidth;
       ctx.lineJoin = "round";
       ctx.stroke();
     }
@@ -152,24 +152,16 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
       const up = Math.round(size * (bin.up / bin.total));
       const inside = i >= profile.valueLow && i <= profile.valueHigh;
       const height = Math.max(1, y1 - y0 - (box.rowH >= 4 ? 1 : 0));
-      ctx.globalAlpha = i === this.hoverIdx ? 1 : inside ? 0.88 : 0.45;
+      ctx.globalAlpha = this.tint(i, inside ? 1 : 0.45, 1, inside ? 0.5 : 0.25);
       ctx.fillStyle = this.theme.good;
-      ctx.fillRect(box.barX, y0, up, height);
+      fillBox(ctx, box.barX, y0, up, height);
       ctx.fillStyle = this.theme.bad;
-      ctx.fillRect(box.barX + up, y0, size - up, height);
+      fillBox(ctx, box.barX + up, y0, size - up, height);
     }
     ctx.globalAlpha = 1;
 
-    const pocY = Math.round(box.y(profile.poc) + box.rowH / 2) + 0.5;
-    ctx.strokeStyle = PALETTE[4].a;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(pad.left, pocY);
-    ctx.lineTo(box.barX, pocY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
+    const pocY = box.y(profile.poc) + box.rowH / 2;
+    this.reference(pad.left, pocY, box.barX, pocY, PALETTE[4].a);
     ctx.fillStyle = this.theme.muted;
     ctx.font = this.font;
     ctx.textBaseline = "top";

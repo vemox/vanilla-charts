@@ -1,8 +1,9 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class QuadrantChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Quadrant Chart", "quadrant", { streamable: false, showStats: false, ...options });
     this.start();
@@ -19,7 +20,15 @@ export class QuadrantChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [{ label: `X ${this.fmt(item.x)}, Y ${this.fmt(item.y)}`, color: this.tone(item).a }];
+    return [{ label: `X ${this.fmt(item.x)}, Y ${this.fmt(item.y)}`, color: this.shade(item).a }];
+  }
+
+  /** Dots of one quadrant share a color, unless the rows bring colors or slots of their own. */
+  private shade(row: Row): { a: string; b: string } {
+    if (row.color || row._raw.idx != null) return this.tone(row);
+    const right = this.xScale().at(row.x) >= 0.5;
+    const top = this.yScale().at(row.y) >= 0.5;
+    return this.tone({ idx: top ? (right ? 0 : 1) : right ? 2 : 4 });
   }
 
   override updateHover(): void {
@@ -36,7 +45,7 @@ export class QuadrantChart extends ChartBase<Row> {
       const x = PAD.left + ax.at(data[i].x) * w,
         y = PAD.top + h - ay.at(data[i].y) * h;
       const d = Math.hypot(this.mx - x, this.my - y);
-      if (d < 10 && d < bestD) {
+      if (d < REACH && d < bestD) {
         bestD = d;
         best = i;
       }
@@ -56,29 +65,16 @@ export class QuadrantChart extends ChartBase<Row> {
       ay = this.yScale();
     this.drawYAxis(PAD.left, PAD.top, w, h, ay);
     this.drawXAxis(PAD.left, PAD.top + h, w, ax);
-    ctx.strokeStyle = this.theme.hairline;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(PAD.left + w / 2, PAD.top);
-    ctx.lineTo(PAD.left + w / 2, PAD.top + h);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(PAD.left, PAD.top + h / 2);
-    ctx.lineTo(PAD.left + w, PAD.top + h / 2);
-    ctx.stroke();
+    this.rule(PAD.left + w / 2, PAD.top, PAD.left + w / 2, PAD.top + h, this.theme.hairline);
+    this.rule(PAD.left, PAD.top + h / 2, PAD.left + w, PAD.top + h / 2, this.theme.hairline);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
-      const col = this.tone(d);
-      const x = PAD.left + ax.at(d.x) * w,
-        y = PAD.top + h - ay.at(d.y) * h;
-      ctx.beginPath();
-      ctx.arc(x, y, hov ? 7 : 5, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 0.95 : 0.75);
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = col.a;
-      ctx.stroke();
+      const x = PAD.left + ax.at(d.x) * w;
+      const y = PAD.top + h - ay.at(d.y) * h;
+      if (!Number.isFinite(x + y)) continue;
+      ctx.globalAlpha = this.focus(i);
+      this.dot(x, y, 5.5, this.shade(d).a);
+      ctx.globalAlpha = 1;
     }
   }
 }

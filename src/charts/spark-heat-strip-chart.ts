@@ -1,17 +1,19 @@
 import {
-  maxOf,
   ChartBase,
-  rgba,
-  roundRect,
-  cellBox,
-  pointInCell,
   type ChartOptions,
+  type Entrance,
   type TooltipRow,
+  cellBox,
+  maxOf,
+  mixColor,
+  pointInCell,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SparkHeatStripChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spark Heat Strip", "sparkheatstrip", {
       streamable: true,
@@ -65,20 +67,14 @@ export class SparkHeatStripChart extends ChartBase<Row> {
     const most = maxOf(data.map((d) => d.value)) || 1;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const t = (Number(d.value) || 0) / most;
-      const col =
-        t <= 0
-          ? this.track
-          : t < 0.4
-            ? rgba(this.theme.good, 0.4)
-            : t < 0.7
-              ? rgba(this.theme.good, 0.65)
-              : rgba(this.theme.good, 0.95);
+      const col = t <= 0 ? this.track : mixColor(this.theme.marker, this.theme.good, 0.3 + 0.7 * t);
       const box = cellBox(i * slot, this.h * 0.2, slot, this.h * 0.6);
       roundRect(ctx, box.x, box.y, box.w, box.h, box.r);
-      ctx.fillStyle = hov ? this.theme.fg : col;
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = col;
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
   }
 }

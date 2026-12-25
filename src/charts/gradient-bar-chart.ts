@@ -1,18 +1,21 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
   PALETTE,
+  type TooltipRow,
+  bandLayout,
+  barCorners,
   mixColor,
   roundRect,
-  bandLayout,
-  fitRadius,
-  hitColumn,
-  type ChartOptions,
-  type TooltipRow,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class GradientBarChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Gradient Bar", "gradbar", { maxPts: 16, ...options });
     this.labelMode = "slot";
@@ -42,28 +45,8 @@ export class GradientBarChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    if (data.length === 0) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.value),
-      1.15,
-    );
-    this.hoverIdx = hitColumn(
-      this.mx,
-      this.my,
-      PAD.left,
-      PAD.top + h - axis.inside(0) * h,
-      w,
-      data.length,
-      (i: number) => PAD.top + h - axis.inside(data[i].value) * h,
-      0.72,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -78,35 +61,32 @@ export class GradientBarChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.value),
-      1.15,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.value));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const band = bandLayout(w, this.data.length, 0.72);
     const barW = band.size;
-    const low = PALETTE[4],
-      high = PALETTE[3];
+    // One gradient for the whole plot: the higher a bar reaches, the warmer it gets.
+    const heat = ctx.createLinearGradient(0, PAD.top + h, 0, PAD.top);
+    heat.addColorStop(0, PALETTE[4].a);
+    heat.addColorStop(0.55, mixColor(PALETTE[4].a, PALETTE[3].a, 0.5));
+    heat.addColorStop(1, PALETTE[3].a);
     for (let i = 0; i < this.data.length; i++) {
-      const t = i / (this.data.length - 1 || 1);
-      const stops = [
-        [low.a, low.b],
-        [mixColor(low.b, high.a, 0.35), mixColor(low.b, high.a, 0.7)],
-        [high.a, high.b],
-      ];
-      const seg = t < 0.5 ? stops[0] : t < 0.8 ? stops[1] : stops[2];
       const top = PAD.top + h - axis.inside(Math.max(0, data[i].value)) * h;
       const end = PAD.top + h - axis.inside(Math.min(0, data[i].value)) * h;
       const bh = end - top;
       if (!(bh > 0)) continue;
       const bx = PAD.left + i * band.slot + (band.slot - barW) / 2,
         by = top;
-      const grad = ctx.createLinearGradient(0, by, 0, end);
-      grad.addColorStop(0, seg[0]);
-      grad.addColorStop(1, seg[1]);
-      ctx.globalAlpha = i === this.hoverIdx ? 1 : 0.92;
-      roundRect(ctx, bx, by, barW, bh, fitRadius(barW, bh, this.barRadius));
-      ctx.fillStyle = grad;
+      ctx.globalAlpha = this.focus(i);
+      roundRect(
+        ctx,
+        bx,
+        by,
+        barW,
+        bh,
+        barCorners(barW, bh, this.barRadius, data[i].value < 0 ? "down" : "up"),
+      );
+      ctx.fillStyle = heat;
       ctx.fill();
       ctx.globalAlpha = 1;
     }

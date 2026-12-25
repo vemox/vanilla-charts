@@ -29,7 +29,7 @@ const PRESETS: Record<string, Vars> = {
     "--charts-good": "#191919",
     "--charts-bad": "#c0182b",
     "--charts-font-family": "Georgia, serif",
-    "--charts-line-width": "2px",
+    "--charts-line-width": "1.5px",
     "--charts-bar-radius": "0px",
     ...series("#191919", "#c0182b", "#7d7a72", "#b99a5b", "#3f5a70", "#a8a49a", "#d0605e", "#4c4a45"),
   },
@@ -39,7 +39,7 @@ const PRESETS: Record<string, Vars> = {
     "--charts-muted-color": "#a7b59c",
     "--charts-good": "#b9d66b",
     "--charts-bad": "#e07856",
-    "--charts-line-width": "3px",
+    "--charts-line-width": "2px",
     "--charts-bar-radius": "8px",
     ...series("#e07856", "#b9d66b", "#f2cf63", "#6fae8d", "#d8a7b1", "#8fa3d1", "#c98d4a", "#e8e3c4"),
   },
@@ -51,7 +51,7 @@ const PRESETS: Record<string, Vars> = {
     "--charts-good": "#0a7d4b",
     "--charts-bad": "#d4351c",
     "--charts-font-family": '"IBM Plex Mono", monospace',
-    "--charts-line-width": "3px",
+    "--charts-line-width": "1.5px",
     "--charts-bar-radius": "2px",
     ...series("#1554d1", "#d4351c", "#0a7d4b", "#e09600", "#6b4fc4", "#0f8fa8", "#8a94a3", "#b3186d"),
   },
@@ -111,7 +111,7 @@ export function mountTheming(): void {
   let vars: Vars = {};
   const color = new Map<string, HTMLInputElement>();
 
-  const line = h("input", { type: "range", min: "1", max: "6", step: "0.5", id: "line-width" });
+  const line = h("input", { type: "range", min: "0.5", max: "4", step: "0.5", id: "line-width" });
   const lineOut = h("output", { for: "line-width" });
   const radius = h("input", { type: "range", min: "0", max: "12", step: "1", id: "bar-radius" });
   const radiusOut = h("output", { for: "bar-radius" });
@@ -126,7 +126,7 @@ export function mountTheming(): void {
       else if (name === "--charts-foreground") input.value = hex(theme.fg);
       else input.value = hex(card.getPropertyValue(name.replace("--charts", "--cc")).trim());
     }
-    line.value = String(Number.parseFloat(vars["--charts-line-width"] ?? "2"));
+    line.value = String(Number.parseFloat(vars["--charts-line-width"] ?? "1"));
     radius.value = String(Number.parseFloat(vars["--charts-bar-radius"] ?? "4"));
     lineOut.textContent = `${line.value}px`;
     radiusOut.textContent = `${radius.value}px`;
@@ -164,7 +164,7 @@ export function mountTheming(): void {
         { class: "presets__chips", "aria-hidden": "true" },
         ...[1, 2, 3, 4].map((n) => {
           const chip = h("span", { class: "presets__chip" });
-          chip.style.background = preset[`--charts-series-${n}`] ?? ["#22d3ee", "#c084fc", "#34d399", "#fb7185"][n - 1];
+          chip.style.background = preset[`--charts-series-${n}`] ?? ["#15c6e1", "#a473ee", "#2fcf8d", "#e9445c"][n - 1];
           return chip;
         }),
       ),

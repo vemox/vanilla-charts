@@ -1,8 +1,19 @@
-import { sumOf, ChartBase, PALETTE, clamp, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  REACH,
+  type TooltipRow,
+  clamp,
+  sumOf,
+  NONE,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class RegressionScatterChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Regression Plot", "regressionplot", {
       streamable: false,
@@ -59,7 +70,7 @@ export class RegressionScatterChart extends ChartBase<Row> {
       const x = PAD.left + ax.at(data[i].x) * w,
         y = PAD.top + h - ay.at(data[i].y) * h;
       const d = Math.hypot(this.mx - x, this.my - y);
-      if (d < 8 && d < bestD) {
+      if (d < REACH && d < bestD) {
         bestD = d;
         best = i;
       }
@@ -81,13 +92,11 @@ export class RegressionScatterChart extends ChartBase<Row> {
     const col = PALETTE[6];
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const x = PAD.left + ax.at(d.x) * w,
         y = PAD.top + h - ay.at(d.y) * h;
-      ctx.beginPath();
-      ctx.arc(x, y, hov ? 6 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 1 : 0.65);
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.dot(x, y, 4, col.a, 1);
+      ctx.globalAlpha = 1;
     }
     const fit = this.fit();
     if (fit) {
@@ -103,8 +112,13 @@ export class RegressionScatterChart extends ChartBase<Row> {
       ctx.fillStyle = this.theme.muted;
       ctx.font = this.font;
       ctx.textAlign = "right";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(`R² ${fit.r2.toFixed(2)}`, PAD.left + w, PAD.top - 6);
+      ctx.textBaseline = "alphabetic";
+      const text = `R² = ${fit.r2.toFixed(2)}`;
+      const y = PAD.top + h - 10;
+      ctx.lineWidth = this.css.haloWidth || NONE;
+      ctx.strokeStyle = this.theme.marker;
+      ctx.strokeText(text, PAD.left + w - 4, y);
+      ctx.fillText(text, PAD.left + w - 4, y);
     }
     this.drawXAxis(PAD.left, PAD.top + h, w, ax);
   }

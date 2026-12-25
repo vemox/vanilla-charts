@@ -22,9 +22,72 @@ export function clearTextCache(): void {
   textWidthCache.clear();
 }
 
-/** Stroke-aligned half-pixel coordinate for 1px lines. */
-export function crisp(v: number): number {
-  return Math.round(v) + 0.5;
+let ratio = 1;
+
+/** Device pixels per CSS pixel of the canvas in use. `ChartBase` sets it before it draws or hit-tests. */
+export function setPixelRatio(value: number): void {
+  ratio = value > 0 && Number.isFinite(value) ? value : 1;
+}
+
+/** Nearest edge between two device pixels. A fill that ends here has no gray fringe. */
+export function snap(v: number): number {
+  return Math.round(v * ratio) / ratio;
+}
+
+/** Line width of a line that is switched off. The canvas ignores a width of 0 and would keep the last one. */
+export const NONE = 1e-6;
+
+/** `width` as a whole number of device pixels, at least one. 1px stays one sharp pixel at 125% and 150%. */
+export function hair(width = 1): number {
+  if (!(width > 0)) return NONE;
+  // A card 476.6px wide has a ratio of 0.9993. The margin keeps 2px from becoming one.
+  return Math.max(1, Math.floor(width * ratio + 0.02)) / ratio;
+}
+
+/** Center of a straight line that covers whole device pixels. Stroke it with `hair(width)`. */
+export function crisp(v: number, width = 1): number {
+  return snap(v) + hair(width) / 2;
+}
+
+/** `hair`, or nothing for a width of zero. */
+export function thin(width: number): number {
+  return width > 0 ? hair(width) : 0;
+}
+
+/** Sizes from the CSS variables of the chart being drawn. */
+export interface DrawSizes {
+  gap: number;
+  cellRadius: number;
+  barMaxWidth: number;
+  barRatio: number;
+}
+
+let sizes: Readonly<DrawSizes> = { gap: 2, cellRadius: -1, barMaxWidth: 56, barRatio: 0 };
+
+export function setDrawSizes(next: Readonly<DrawSizes>): void {
+  sizes = next;
+}
+
+/** Arcs, rings, and cells unfold while a chart enters. `share` is 1 at rest. */
+let pop = { share: 1, width: 1 };
+
+export function setPop(share = 1, width = 1): void {
+  pop = { share, width };
+}
+
+/** Share for a mark at `x`. The marks follow each other from left to right. */
+export function popAt(x: number): number {
+  if (pop.share === 1) return 1;
+  const late = Math.min(1, Math.max(0, x / pop.width)) * 0.5;
+  return Math.min(1, Math.max(0, (pop.share - late) / 0.5));
+}
+
+/** Fill a rectangle on whole device pixels. A box with any size stays at least one pixel. */
+export function fillBox(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+  if (!(w > 0) || !(h > 0)) return;
+  const left = snap(x);
+  const top = snap(y);
+  ctx.fillRect(left, top, Math.max(1 / ratio, snap(x + w) - left), Math.max(1 / ratio, snap(y + h) - top));
 }
 
 export interface CornerRadii {
@@ -72,6 +135,7 @@ export function cornerRadii(
   return [tl, tr, br, bl];
 }
 
+/** Trace a rounded rectangle on whole device pixels. */
 export function roundRect(
   ctx: Ctx,
   x: number,
@@ -96,6 +160,12 @@ export function roundRect(
     ctx.beginPath();
     return;
   }
+  const right = snap(rx + rw);
+  const bottom = snap(ry + rh);
+  rx = snap(rx);
+  ry = snap(ry);
+  rw = Math.max(1 / ratio, right - rx);
+  rh = Math.max(1 / ratio, bottom - ry);
   const [tl, tr, br, bl] = cornerRadii(rw, rh, r);
   ctx.beginPath();
   if (tl + tr + br + bl < 0.05) {
@@ -206,11 +276,12 @@ export function layoutArcs(
   }
   const usable = Math.max(0, base - gap * gapCount);
   const out: ArcSpan[] = [];
+  const turn = (angle: number) => start + (angle - start) * pop.share;
   let acc = start;
   for (let k = 0; k < active.length; k++) {
     const i = active[k];
     const sweep = (clean[i] / total) * usable;
-    out.push({ index: i, a0: acc, a1: acc + sweep });
+    out.push({ index: i, a0: turn(acc), a1: turn(acc + sweep) });
     const last = k === active.length - 1;
     const closing = closed && fills && n > 1;
     acc += sweep + (!last || closing ? gap : 0);
@@ -242,6 +313,19 @@ export function fitRadius(width: number, height: number, requested = 4): number 
   const h = Math.abs(height);
   if (!(w >= 2) || !(h >= 2)) return 0;
   return Math.min(Math.max(0, requested), w / 2, h / 2, Math.min(w, h) * 0.32);
+}
+
+/** Corners of a bar: the free end is round, the end on the baseline is square. */
+export function barCorners(
+  width: number,
+  height: number,
+  radius: number,
+  end: "up" | "down" | "left" | "right",
+): CornerRadii {
+  const r = Math.min(fitRadius(width, height, radius), Math.max(0, radius));
+  if (end === "up") return { tl: r, tr: r };
+  if (end === "down") return { bl: r, br: r };
+  return end === "right" ? { tr: r, br: r } : { tl: r, bl: r };
 }
 
 export interface RingBand {
@@ -283,33 +367,35 @@ export function fitRingWidth(radius: number, preferred: number): number {
   return Math.min(preferred, Math.max(2, radius * 0.18));
 }
 
-/** Proportional cell inset. The gap is capped so large cells stay tight. */
+/** Painted part of a grid cell: whole device pixels, with the same gap between all cells. */
 export function cellBox(
   x: number,
   y: number,
   w: number,
   h: number,
 ): { x: number; y: number; w: number; h: number; r: number } {
-  const gx = Math.min(Math.max(0, w) * 0.14, 3);
-  const gy = Math.min(Math.max(0, h) * 0.14, 3);
-  const iw = Math.max(0, w - gx);
-  const ih = Math.max(0, h - gy);
-  return {
-    x: x + (w - iw) / 2,
-    y: y + (h - ih) / 2,
-    w: iw,
-    h: ih,
-    r: fitRadius(iw, ih, Math.min(iw, ih) * 0.2),
-  };
+  const gap = thin(Math.min(w, h) >= 14 ? sizes.gap : sizes.gap / 2);
+  const left = snap(x);
+  const top = snap(y);
+  const iw = Math.max(0, snap(x + w) - left - gap);
+  const ih = Math.max(0, snap(y + h) - top - gap);
+  const r = sizes.cellRadius >= 0 ? sizes.cellRadius : Math.min(iw, ih) < 32 ? 2 : 4;
+  const pop = popAt(x + w / 2);
+  if (pop === 1) return { x: left, y: top, w: iw, h: ih, r: fitRadius(iw, ih, r) };
+  const pw = snap(iw * pop);
+  const ph = snap(ih * pop);
+  return { x: left + (iw - pw) / 2, y: top + (ih - ph) / 2, w: pw, h: ph, r: fitRadius(pw, ph, r) };
 }
 
-/** True when the pointer is on the painted cell, not the gutter `cellBox` cuts out. */
+/** True when the pointer is on the cell. The gutter belongs to it, so there is no dead strip between cells. */
 export function pointInCell(mx: number, my: number, x: number, y: number, w: number, h: number): boolean {
-  const box = cellBox(x, y, w, h);
-  return mx >= box.x && my >= box.y && mx <= box.x + box.w && my <= box.y + box.h;
+  return mx >= x && my >= y && mx <= x + w && my <= y + h;
 }
 
-/** Equal slots. `fill` is the fraction of each slot occupied by the bar. */
+/**
+ * Equal slots. `fill` is the fraction of each slot occupied by the bar. The bar is
+ * a whole number of device pixels, so every bar of a chart has the same width.
+ */
 export function bandLayout(
   plotSize: number,
   count: number,
@@ -317,23 +403,25 @@ export function bandLayout(
 ): { slot: number; size: number; gap: number } {
   if (!(count > 0) || !(plotSize > 0)) return { slot: 0, size: 0, gap: 0 };
   const slot = plotSize / count;
-  const frac = Math.min(0.94, Math.max(0.45, fill));
-  let size = slot * frac;
-  let gap = slot - size;
-  if (count > 1 && gap < 1 && slot > 3) {
-    gap = 1;
-    size = slot - gap;
-  }
-  if (size < 1) {
-    size = Math.min(slot, 1);
-    gap = Math.max(0, slot - size);
-  }
-  return { slot, size, gap };
+  const frac = Math.min(0.94, Math.max(0.05, fill < 0.9 && sizes.barRatio > 0 ? sizes.barRatio : fill));
+  // Bins touch, so only separate bars are held to the widest size.
+  let size = frac < 0.9 ? Math.min(slot * frac, sizes.barMaxWidth) : slot * frac;
+  if (count > 1 && slot > 3) size = Math.min(size, slot - 1);
+  size = Math.floor(size * ratio + 0.02) / ratio;
+  if (size < 1) size = Math.min(slot, 1);
+  return { slot, size, gap: slot - size };
+}
+
+/** Bars that share their edges, such as histogram bins, with one hairline between them. */
+export function binEdges(plotSize: number, count: number, i: number): { x: number; size: number } {
+  const x = snap((i / count) * plotSize);
+  const end = snap(((i + 1) / count) * plotSize);
+  return { x, size: Math.max(1 / ratio, end - x - (end - x > 3 ? thin(sizes.gap / 2) : 0)) };
 }
 
 /**
- * Grouped bars: a proportional pad between groups and a smaller proportional
- * gap between series. The series never spill into the next group.
+ * Grouped bars: a pad between groups and a small fixed gap between series.
+ * The series never spill into the next group. Bars and gaps are whole device pixels.
  */
 export function groupedBarLayout(
   plotSize: number,
@@ -344,14 +432,22 @@ export function groupedBarLayout(
     return { slot: 0, bar: 0, innerGap: 0, pad: 0 };
   }
   const slot = plotSize / groups;
-  const inner = slot * (series === 1 ? 0.72 : 0.8);
-  const gapFactor = 0.22;
-  const bar = inner / (series + Math.max(0, series - 1) * gapFactor);
-  const innerGap = series > 1 ? bar * gapFactor : 0;
-  const used = series * bar + Math.max(0, series - 1) * innerGap;
+  const inner = slot * (sizes.barRatio || (series === 1 ? 0.72 : 0.78));
+  const gaps = series - 1;
+  let innerGap = gaps > 0 && inner / series >= 5 ? thin(sizes.gap) : 0;
+  let bar = Math.floor(Math.min((inner - gaps * innerGap) / series, sizes.barMaxWidth) * ratio) / ratio;
+  if (!(bar > 0)) {
+    innerGap = 0;
+    bar = inner / series;
+  }
+  const used = series * bar + gaps * innerGap;
   return { slot, bar, innerGap, pad: Math.max(0, (slot - used) / 2) };
 }
 
+/**
+ * Fill a ring segment. `gap` is the distance in pixels to the next segment. It is the
+ * same at the inner and outer edge, where an angle alone would make a wedge-shaped gap.
+ */
 export function fillWedge(
   ctx: Ctx,
   cx: number,
@@ -361,6 +457,7 @@ export function fillWedge(
   a0: number,
   a1: number,
   fill: Fill,
+  gap = 0,
 ): void {
   let inner = rInner;
   let outer = rOuter;
@@ -390,9 +487,19 @@ export function fillWedge(
     ctx.fill("evenodd");
     return;
   }
-  ctx.arc(cx, cy, outer, a0, a1);
-  if (inner > 0.5) ctx.arc(cx, cy, inner, a1, a0, true);
-  else ctx.lineTo(cx, cy);
+  const half = Math.max(0, gap) / 2;
+  const cutOuter = Math.min(sweep * 0.45, half / outer);
+  ctx.arc(cx, cy, outer, a0 + cutOuter, a1 - cutOuter);
+  if (inner > 0.5) {
+    const cutInner = Math.min(sweep * 0.45, half / inner);
+    ctx.arc(cx, cy, inner, a1 - cutInner, a0 + cutInner, true);
+  } else {
+    // The tip of a pie slice moves out along its middle, so the gap stays parallel.
+    const reach =
+      half > 0 ? Math.min(outer * 0.3, half / Math.max(0.05, Math.sin(Math.min(sweep, Math.PI) / 2))) : 0;
+    const middle = (a0 + a1) / 2;
+    ctx.lineTo(cx + Math.cos(middle) * reach, cy + Math.sin(middle) * reach);
+  }
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
@@ -414,7 +521,7 @@ export function strokeRing(
   track = "",
 ): void {
   if (!(radius > 0) || !(width > 0)) return;
-  const f = Math.max(0, Math.min(1, frac));
+  const f = Math.max(0, Math.min(1, frac)) * pop.share;
   ctx.lineWidth = width;
   ctx.lineCap = "butt";
   if (track) {
@@ -450,11 +557,9 @@ export interface StackPiece {
 }
 
 /**
- * One vertical stack sitting on `baseline` (canvas y).
- * Positive pieces grow upward, negative pieces downward. When both signs are
- * present the baseline edge stays square so the two piles meet flush; every
- * other outer corner is rounded. A subpixel overlap kills the antialiased
- * hairline without moving the measured boundary by more than a pixel.
+ * One vertical stack sitting on `baseline` (canvas y). Positive pieces grow upward,
+ * negative pieces downward. The free ends are rounded, the baseline stays square, and
+ * a hairline of the card shows between pieces. All edges are whole device pixels.
  */
 export function fillStackedColumn(
   ctx: Ctx,
@@ -464,47 +569,22 @@ export function fillStackedColumn(
   pieces: readonly StackPiece[],
   radius = 4,
 ): void {
-  const pos: StackPiece[] = [];
-  const neg: StackPiece[] = [];
-  for (const piece of pieces) {
-    if (!Number.isFinite(piece.size) || Math.abs(piece.size) <= 0.2) continue;
-    if (piece.size > 0) pos.push(piece);
-    else neg.push({ size: -piece.size, fillStyle: piece.fillStyle });
-  }
-  const both = pos.length > 0 && neg.length > 0;
-  if (pos.length) {
-    fillStack(
+  const base = snap(baseline);
+  fillStack(ctx, pieces, width, radius, (from, to, last, r) => {
+    const up = to > from;
+    const corner = last ? r : 0;
+    roundRect(
       ctx,
-      pos,
+      x,
+      base - to,
       width,
-      radius,
-      (total, r) => {
-        roundRect(ctx, x, baseline - total, width, total, both ? { tl: r, tr: r, br: 0, bl: 0 } : r);
-      },
-      (offset, size, bleed) => {
-        const cross = both && offset === 0 ? 0.5 : 0;
-        ctx.rect(x, baseline - offset - size, width, size + bleed + cross);
-      },
+      to - from,
+      up ? { tl: corner, tr: corner } : { bl: corner, br: corner },
     );
-  }
-  if (neg.length) {
-    fillStack(
-      ctx,
-      neg,
-      width,
-      radius,
-      (total, r) => {
-        roundRect(ctx, x, baseline, width, total, both ? { tl: 0, tr: 0, br: r, bl: r } : r);
-      },
-      (offset, size, bleed) => {
-        const cross = both && offset === 0 ? 0.5 : 0;
-        ctx.rect(x, baseline + offset - bleed - cross, width, size + bleed + cross);
-      },
-    );
-  }
+  });
 }
 
-/** Horizontal stack growing to the right from `origin`. */
+/** Horizontal stack growing from `origin`: positive pieces to the right, negative ones to the left. */
 export function fillStackedRow(
   ctx: Ctx,
   y: number,
@@ -513,18 +593,19 @@ export function fillStackedRow(
   pieces: readonly StackPiece[],
   radius = 4,
 ): void {
-  fillStack(
-    ctx,
-    pieces,
-    height,
-    radius,
-    (total, r) => {
-      roundRect(ctx, origin, y, total, height, r);
-    },
-    (offset, size, bleed) => {
-      ctx.rect(origin + offset - bleed, y, size + bleed, height);
-    },
-  );
+  const base = snap(origin);
+  fillStack(ctx, pieces, height, radius, (from, to, last, r) => {
+    const right = to > from;
+    const corner = last ? r : 0;
+    roundRect(
+      ctx,
+      base + from,
+      y,
+      to - from,
+      height,
+      right ? { tr: corner, br: corner } : { tl: corner, bl: corner },
+    );
+  });
 }
 
 function fillStack(
@@ -532,34 +613,31 @@ function fillStack(
   pieces: readonly StackPiece[],
   cross: number,
   radius: number,
-  clip: (total: number, radius: number) => void,
-  piece: (offset: number, size: number, bleed: number) => void,
+  trace: (from: number, to: number, last: boolean, radius: number) => void,
 ): void {
-  const parts = pieces.filter((p) => p.size > 0.2 && Number.isFinite(p.size));
-  if (parts.length === 0 || !(Math.abs(cross) > 0)) return;
-  const total = parts.reduce((sum, p) => sum + p.size, 0);
-  if (!(total > 0)) return;
-  const r = fitRadius(cross, total, radius);
-  ctx.save();
-  clip(total, r);
-  ctx.clip();
-  let offset = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const size = parts[i].size;
-    const bleed = i === 0 ? 0 : 0.75;
-    ctx.beginPath();
-    piece(offset, size, bleed);
-    ctx.fillStyle = parts[i].fillStyle;
-    ctx.fill();
-    offset += size;
+  if (!(Math.abs(cross) > 0)) return;
+  for (const sign of [1, -1]) {
+    const parts = pieces.filter((p) => Number.isFinite(p.size) && p.size * sign > 0.2);
+    let from = 0;
+    parts.forEach((part, i) => {
+      const last = i === parts.length - 1;
+      const to = from + Math.abs(part.size);
+      const size = snap(to) - snap(from);
+      const gap = !last && size > hair() * 2 ? Math.min(size - hair(), thin(sizes.gap / 2)) : 0;
+      if (size > 0) {
+        trace(sign * snap(from), sign * (snap(to) - gap), last, fitRadius(cross, size, radius));
+        ctx.fillStyle = part.fillStyle;
+        ctx.fill();
+      }
+      from = to;
+    });
   }
-  ctx.restore();
 }
 
 /**
- * Decide which axis labels can be drawn without overlapping.
- * The first and last labels are kept. A later label drops any middle label it
- * would collide with, including the last label versus its neighbors.
+ * Decide which axis labels can be drawn without overlapping: every label, else every
+ * second, every third, and so on, so the ones that stay are evenly spaced. When not
+ * even three fit, the two ends are kept.
  */
 export function cullAxisLabels(
   widths: readonly number[],
@@ -576,21 +654,24 @@ export function cullAxisLabels(
     const left = align === "left" ? x : align === "right" ? x - width : x - width / 2;
     return { left, right: left + width };
   };
-  let lastRight = -Infinity;
-  for (let i = 0; i < n; i++) {
-    const { left, right } = box(i);
-    const must = i === 0 || i === n - 1;
-    if (must || left > lastRight + gap) {
-      keep[i] = true;
-      lastRight = right;
-    }
+  if (n === 0) return keep;
+  for (let step = 1; step * 2 < n || step === 1; step++) {
+    let fits = true;
+    for (let i = step; i < n && fits; i += step) fits = box(i).left >= box(i - step).right + gap;
+    if (!fits) continue;
+    for (let i = 0; i < n; i += step) keep[i] = true;
+    return keep;
   }
-  if (n > 1 && keep[n - 1]) {
-    const last = box(n - 1);
-    for (let i = 1; i < n - 1; i++) {
-      if (!keep[i]) continue;
-      if (box(i).right + gap > last.left) keep[i] = false;
-    }
-  }
+  keep[0] = true;
+  if (n > 1 && box(n - 1).left >= box(0).right + 2) keep[n - 1] = true;
   return keep;
+}
+
+/** Column of a candle around `x`: a crisp wick at `mid` and a body of whole device pixels, centered on it. */
+export function candleBox(x: number, width: number, line = 1): { mid: number; x: number; w: number } {
+  const wick = Math.max(1, Math.round(hair(line) * ratio));
+  let body = Math.max(wick, Math.round(width * ratio));
+  if ((body - wick) % 2 !== 0) body = body > wick + 1 ? body - 1 : body + 1;
+  const mid = crisp(x, line);
+  return { mid, x: mid - body / ratio / 2, w: body / ratio };
 }

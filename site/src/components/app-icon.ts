@@ -8,6 +8,7 @@ const PATHS: Record<string, string> = {
   sun: "M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1",
   moon: "M13.5 9.6A6 6 0 0 1 6.4 2.5a6 6 0 1 0 7.1 7.1Z",
   play: "M4.5 2.5v11l9-5.5Z",
+  motion: "M1.5 8h2.5l2-5 4 10 2-5h2.5",
   pause: "M5 2.5v11M11 2.5v11",
   shuffle: "M1.5 4.5H4l6 7h4M1.5 11.5H4L5.6 9.6M8.4 6.4 10 4.5h4M12 2.5l2 2-2 2M12 9.5l2 2-2 2",
   copy: "M5.5 5.5h8v8h-8ZM10.5 5.5v-3h-8v8h3",

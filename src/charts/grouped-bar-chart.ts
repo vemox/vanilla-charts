@@ -1,18 +1,22 @@
 import {
-  type Scale,
   ChartBase,
-  PALETTE,
-  rgba,
-  roundRect,
-  groupedBarLayout,
-  fitRadius,
   type ChartOptions,
+  type Entrance,
+  type HitResult,
+  PALETTE,
+  type Scale,
   type TooltipRow,
+  barCorners,
+  groupedBarLayout,
+  roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class GroupedBarChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Grouped Bar", "grouped", {
       maxPts: 6,
@@ -45,40 +49,22 @@ export class GroupedBarChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    this.hit = null;
-    if (this.data.length === 0) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const rows = this.rows();
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
+    const { left, right, top, bottom } = this.pad;
+    const w = this.w - left - right;
+    const h = this.h - top - bottom;
+    const n = this.data.length;
     const count = this.series.length;
     const axis = this.axis();
-    const layout = groupedBarLayout(w, this.data.length, count);
-    this.hoverIdx = -1;
-    for (let g = 0; g < rows.length; g++) {
-      const gvals = rows[g].values || [];
-      for (let k = 0; k < gvals.length; k++) {
-        const by = PAD.top + h - axis.inside(Math.max(0, gvals[k])) * h;
-        const bh = PAD.top + h - axis.inside(Math.min(0, gvals[k])) * h - by;
-        const bx = PAD.left + g * layout.slot + layout.pad + k * (layout.bar + layout.innerGap);
-        if (this.mx >= bx && this.mx <= bx + layout.bar && this.my >= by && this.my <= by + bh) {
-          this.hoverIdx = g;
-          this.hit = {
-            datum: rows[g],
-            sourceIndex: g,
-            seriesIndex: k,
-            markType: "bar",
-            distancePx: 0,
-            anchorX: bx + layout.bar / 2,
-            anchorY: by + bh / 2,
-          };
-          return;
-        }
-      }
-    }
+    const { slot, pad, bar, innerGap } = groupedBarLayout(w, n, count);
+    this.hoverIdx = slotAt(this.mx, left, w, n);
+    this.hit = null;
+    if (this.hoverIdx < 0) return;
+    const start = left + this.hoverIdx * slot + pad;
+    const s = Math.min(count - 1, Math.max(0, Math.floor((this.mx - start) / (bar + innerGap))));
+    const value = this.rows()[this.hoverIdx].values[s];
+    const x = start + s * (bar + innerGap) + bar / 2;
+    this.hitSeries("bar", x, 1, () => top + h - axis.inside(value) * h);
+    if (this.hit) (this.hit as HitResult<Row>).seriesIndex = s;
   }
 
   override render(): void {
@@ -98,7 +84,6 @@ export class GroupedBarChart extends ChartBase<Row> {
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const layout = groupedBarLayout(w, this.data.length, count);
     for (let i = 0; i < this.data.length; i++) {
-      const hovGroup = i === this.hoverIdx;
       for (let s = 0; s < count; s++) {
         const col = PALETTE[s % PALETTE.length];
         const value = data[i].values?.[s];
@@ -106,12 +91,16 @@ export class GroupedBarChart extends ChartBase<Row> {
         const bh = PAD.top + h - axis.inside(Math.min(0, value)) * h - by;
         if (!(bh > 0)) continue;
         const bx = PAD.left + i * layout.slot + layout.pad + s * (layout.bar + layout.innerGap);
-        const grad = ctx.createLinearGradient(0, by, 0, by + bh);
-        grad.addColorStop(0, col.a);
-        grad.addColorStop(1, rgba(col.b, 0.75));
-        ctx.globalAlpha = hovGroup ? 1 : 0.88;
-        roundRect(ctx, bx, by, layout.bar, bh, fitRadius(layout.bar, bh, this.barRadius));
-        ctx.fillStyle = grad;
+        ctx.globalAlpha = this.focus(i);
+        roundRect(
+          ctx,
+          bx,
+          by,
+          layout.bar,
+          bh,
+          barCorners(layout.bar, bh, this.barRadius, value < 0 ? "down" : "up"),
+        );
+        ctx.fillStyle = col.a;
         ctx.fill();
         ctx.globalAlpha = 1;
       }

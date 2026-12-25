@@ -1,8 +1,24 @@
-import { ChartBase, PALETTE, clamp, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  angleInSpan,
+  clamp,
+  fillWedge,
+  hair,
+  mixColor,
+  snap,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
+/** Full turns from the first row to the last. */
+const TURNS = 3;
+
 export class SpiralPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spiral Plot", "spiral", { streamable: false, showStats: false, ...options });
     this.nameSeries([], [7]);
@@ -22,80 +38,57 @@ export class SpiralPlotChart extends ChartBase<Row> {
     return [{ label: this.fmt(item.y), color: PALETTE[7].a }];
   }
 
-  override updateHover(): void {
-    const data = this.rows();
-
-    const cx = this.w / 2,
-      cy = this.h / 2;
-    const maxR = Math.max(12, Math.min(this.w, this.h) / 2 - 14);
-    const n = this.data.length;
-    const turns = 3;
+  /** One bar per row on a spiral that starts at the top and winds outward. */
+  private bars(): { a0: number; a1: number; base: number; reach: number; pitch: number }[] {
+    const rows = this.rows();
+    const radius = this.radius;
+    const hole = radius * 0.16;
+    const pitch = (radius - hole) / (TURNS + 1);
     const axis = this.yScale();
-    let best = -1,
-      bestD = Infinity;
-    for (let i = 0; i < n; i++) {
-      const t = i / Math.max(1, n - 1);
-      const ang = t * turns * Math.PI * 2;
-      const rBase = 6 + t * (maxR - 6);
-      const r = rBase * (0.3 + 0.7 * axis.inside(data[i].y));
-      const x = cx + Math.cos(ang) * r,
-        y = cy + Math.sin(ang) * r;
-      const d = Math.hypot(this.mx - x, this.my - y);
-      if (d < 7 && d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    }
-    this.hoverIdx = best;
+    const sweep = (TURNS * Math.PI * 2) / Math.max(1, rows.length);
+    return rows.map((row, i) => ({
+      a0: -Math.PI / 2 + i * sweep,
+      a1: -Math.PI / 2 + (i + 1) * sweep,
+      base: hole + ((i + 0.5) / rows.length) * TURNS * pitch,
+      reach: Math.max(0, axis.inside(row.y) || 0) * pitch * 0.88,
+      pitch,
+    }));
+  }
+
+  private get radius(): number {
+    return Math.max(12, Math.min(this.w, this.h) / 2 - 2);
+  }
+
+  override updateHover(): void {
+    const dx = this.mx - this.w / 2;
+    const dy = this.my - this.h / 2;
+    const far = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    this.hoverIdx = this.bars().findIndex(
+      (bar) => far >= bar.base - 1 && far <= bar.base + bar.pitch && angleInSpan(angle, bar.a0, bar.a1),
+    );
   }
 
   override render(): void {
-    const data = this.rows();
-
-    const ctx = this.ctx;
+    const { ctx } = this;
     ctx.clearRect(0, 0, this.w, this.h);
-    if (this.data.length < 2) {
-      this.drawEmpty(this.data.length === 0 ? "No data" : "Need at least two points");
-      return;
-    }
-    const cx = this.w / 2,
-      cy = this.h / 2;
-    const maxR = Math.max(12, Math.min(this.w, this.h) / 2 - 14);
-    const n = this.data.length;
-    const turns = 3;
-    const col = PALETTE[7];
+    const cx = snap(this.w / 2);
+    const cy = snap(this.h / 2);
+    const rows = this.rows();
+    const bars = this.bars();
     const axis = this.yScale();
-    const pts = [];
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const ang = t * turns * Math.PI * 2;
-      const rBase = 6 + t * (maxR - 6);
-      const r = rBase * (0.3 + 0.7 * axis.inside(data[i].y));
-      pts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
-    }
     ctx.beginPath();
-    for (let p = 0; p < pts.length; p++) {
-      p === 0 ? ctx.moveTo(pts[p].x, pts[p].y) : ctx.lineTo(pts[p].x, pts[p].y);
-    }
-    ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth * 0.9;
+    for (const bar of bars) ctx.arc(cx, cy, bar.base - 0.5, bar.a0, bar.a1);
+    ctx.strokeStyle = this.theme.gridStrong;
+    ctx.lineWidth = hair(this.gridWidth);
     ctx.stroke();
-    for (let q = 0; q < pts.length; q++) {
-      const hov = q === this.hoverIdx;
-      if (!hov) {
-        ctx.beginPath();
-        ctx.arc(pts[q].x, pts[q].y, 1.5 + 2.5 * axis.inside(data[q].y), 0, Math.PI * 2);
-        ctx.fillStyle = col.a;
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.arc(pts[q].x, pts[q].y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = this.theme.bg;
-        ctx.fill();
-        ctx.strokeStyle = col.a;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
+    bars.forEach((bar, i) => {
+      if (!(bar.reach > 0)) return;
+      const color = this.tone({ idx: 7, color: rows[i].color }).a;
+      ctx.globalAlpha = this.focus(i);
+      const fill = mixColor(this.theme.marker, color, 0.45 + 0.55 * axis.inside(rows[i].y));
+      fillWedge(ctx, cx, cy, bar.base, bar.base + bar.reach, bar.a0, bar.a1, fill, this.css.gap / 2);
+    });
+    ctx.globalAlpha = 1;
   }
 }

@@ -1,16 +1,18 @@
 import {
   ChartBase,
-  layoutArcs,
-  arcGap,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
   angleInSpan,
   fillWedge,
-  type ChartOptions,
-  type TooltipRow,
+  layoutArcs,
+  snap,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SemicircleDonutChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Semicircle Donut", "semidonut", {
       streamable: false,
@@ -42,32 +44,34 @@ export class SemicircleDonutChart extends ChartBase<Row> {
     ];
   }
 
-  override updateHover(): void {
-    const data = this.rows();
+  private geom(): { cx: number; cy: number; rOuter: number; rInner: number } {
+    const cy = snap(this.h - 6);
+    const rOuter = Math.max(12, Math.min(this.w / 2 - 8, cy - 6));
+    return {
+      cx: snap(this.w / 2),
+      cy,
+      rOuter,
+      rInner: Math.round(rOuter * (1 - (this.css.donutThickness || 0.32))),
+    };
+  }
 
-    const cx = this.w / 2,
-      cy = this.h * 0.8;
-    const dx = this.mx - cx,
-      dy = this.my - cy;
+  override updateHover(): void {
+    const { cx, cy, rOuter, rInner } = this.geom();
+    const dx = this.mx - cx;
+    const dy = this.my - cy;
     const dist = Math.hypot(dx, dy);
-    const rOuter = Math.min(this.w / 2, this.h * 0.78) - 8,
-      rInner = rOuter * 0.6;
-    if (dy > 6 || dist < rInner || dist > rOuter + 4) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const ang = Math.atan2(dy, dx);
-    const spans = layoutArcs(
-      data.map((d: Row) => d.value),
-      { start: Math.PI, span: Math.PI, gap: arcGap(rOuter, 1.5) },
-    );
-    for (let i = 0; i < spans.length; i++) {
-      if (angleInSpan(ang, spans[i].a0, spans[i].a1)) {
-        this.hoverIdx = spans[i].index;
-        return;
-      }
-    }
     this.hoverIdx = -1;
+    if (dy > 6 || dist < rInner || dist > rOuter + 4) return;
+    const ang = Math.atan2(dy, dx);
+    const spans = this.spans();
+    this.hoverIdx = spans.find((span) => angleInSpan(ang, span.a0, span.a1))?.index ?? -1;
+  }
+
+  private spans() {
+    return layoutArcs(
+      this.rows().map((d: Row) => d.value),
+      { start: Math.PI, span: Math.PI },
+    );
   }
 
   override render(): void {
@@ -75,36 +79,25 @@ export class SemicircleDonutChart extends ChartBase<Row> {
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const cx = this.w / 2,
-      cy = this.h * 0.8;
-    const rOuter = Math.min(this.w / 2, this.h * 0.78) - 8,
-      rInner = rOuter * 0.6;
-    const total = data.reduce((a, b) => a + (b.value > 0 ? b.value : 0), 0);
-    const spans = layoutArcs(
-      data.map((d: Row) => d.value),
-      { start: Math.PI, span: Math.PI, gap: arcGap(rOuter, 1.5) },
-    );
+    const { cx, cy, rOuter, rInner } = this.geom();
+    const total = this.total;
+    const spans = this.spans();
     if (!spans.length || !(total > 0)) {
       this.drawEmpty();
       return;
     }
-    for (let i = 0; i < spans.length; i++) {
-      const span = spans[i];
-      const d = data[span.index];
-      const hov = span.index === this.hoverIdx;
-      const col = this.tone(d);
-      const r = hov ? rOuter + 3 : rOuter;
-      const grad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      fillWedge(ctx, cx, cy, rInner, r, span.a0, span.a1, grad);
+    for (const span of spans) {
+      ctx.globalAlpha = this.focus(span.index);
+      fillWedge(ctx, cx, cy, rInner, rOuter, span.a0, span.a1, this.tone(data[span.index]).a, this.css.gap);
     }
+    ctx.globalAlpha = 1;
     ctx.fillStyle = this.theme.fg;
-    ctx.font = this.textFont(800, 22);
+    ctx.font = this.textFont(700, Math.min(36, Math.max(14, Math.round(rInner * 0.28))));
     ctx.textAlign = "center";
-    ctx.fillText(this.short(total), cx, cy - 6);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(this.short(total), cx, cy - 20);
     ctx.fillStyle = this.theme.muted;
-    ctx.font = this.textFont(600, 11);
-    ctx.fillText(this.options.caption ?? "Total", cx, cy + 12);
+    ctx.font = this.font;
+    ctx.fillText(this.options.caption ?? "Total", cx, cy - 3);
   }
 }

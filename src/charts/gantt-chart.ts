@@ -1,22 +1,25 @@
 import {
-  niceScale,
-  type Scale,
-  fixedScale,
-  dateLabel,
-  minOf,
-  timeOf,
   ChartBase,
-  roundRect,
-  bandLayout,
-  fitRadius,
-  maxOf,
   type ChartOptions,
+  type Entrance,
+  type Scale,
   type TooltipRow,
+  bandLayout,
+  dateLabel,
+  fitRadius,
+  fixedScale,
+  maxOf,
+  minOf,
+  niceScale,
+  roundRect,
+  slotAt,
+  timeOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class GanttChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Gantt Chart", "ganttchart", { streamable: false, showStats: false, ...options });
     this.start();
@@ -67,22 +70,7 @@ export class GanttChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (!data.length) return;
-    const padLeft = this.gutter(90),
-      w = this.w - padLeft - 16,
-      h = this.h - 30;
-    const band = bandLayout(h, data.length, 0.62);
-    if (!(band.slot > 0)) return;
-    const axis = this.axis();
-    const i = Math.floor((this.my - 10) / band.slot);
-    if (i < 0 || i >= data.length) return;
-    const y = 10 + band.slot * i + (band.slot - band.size) / 2;
-    if (this.my < y - 2 || this.my > y + band.size + 2) return;
-    const bx = padLeft + axis.at(data[i].start) * w,
-      bw = (data[i].dur / (axis.hi - axis.lo || 1)) * w;
-    if (this.mx >= bx - 2 && this.mx <= bx + Math.max(bw, 0) + 2) this.hoverIdx = i;
+    this.hoverIdx = slotAt(this.my, 10, this.h - 34, this.data.length);
   }
 
   override render(): void {
@@ -95,41 +83,30 @@ export class GanttChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const padLeft = this.gutter(90);
+    const padLeft = this.gutter(24);
     const w = this.w - padLeft - 16,
-      h = this.h - 30;
+      h = this.h - 34;
     const band = bandLayout(h, this.data.length, 0.62);
     const axis = this.axis();
-    ctx.strokeStyle = this.theme.grid;
-    ctx.lineWidth = 1;
-    for (let g = 0; g <= axis.steps; g++) {
-      const gx = padLeft + (g / axis.steps) * w;
-      ctx.beginPath();
-      ctx.moveTo(gx, 10);
-      ctx.lineTo(gx, 10 + h);
-      ctx.stroke();
-    }
-    this.drawTimeAxis(padLeft, 4 + h, w, axis, data[0].dated);
+    this.drawXGrid(padLeft, 10, w, h, axis);
+    this.drawTimeAxis(padLeft, 10 + h, w, axis, data[0].dated);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
+
       const col = this.tone(d);
       const y = 10 + band.slot * i + (band.slot - band.size) / 2,
         bh = band.size;
       const bx = padLeft + axis.at(d.start) * w,
-        bw = (d.dur / (axis.hi - axis.lo || 1)) * w;
+        bw = (axis.at(d.start + d.dur) - axis.at(d.start)) * w;
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       ctx.fillText(this.cut(d.label, padLeft - 16), padLeft - 10, y + bh / 2);
       if (!Number.isFinite(bx + bw)) continue;
-      const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      ctx.globalAlpha = hov ? 1 : 0.9;
+      ctx.globalAlpha = this.focus(i);
       roundRect(ctx, bx, y, Math.max(bw, 0), bh, fitRadius(bw, bh, this.barRadius));
-      ctx.fillStyle = grad;
+      ctx.fillStyle = col.a;
       ctx.fill();
       ctx.globalAlpha = 1;
     }

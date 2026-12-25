@@ -1,23 +1,27 @@
 import {
-  sumOf,
   ChartBase,
-  PALETTE,
-  roundRect,
-  bandLayout,
-  fitRadius,
-  hitColumn,
-  nearestSeriesSegment,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
   type TooltipRow,
+  bandLayout,
+  barCorners,
+  roundRect,
+  slotAt,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class ParetoChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Pareto Chart", "paretochart", { streamable: false, showStats: false, ...options });
     this.labelMode = "slot";
-    this.nameSeries(["Value", "Running share"], [0, 7]);
+    this.nameSeries(["Value", "Running share"], [0, 4]);
+    // Room for the percent axis.
+    if (options?.padding?.right == null) this.pad.right = 44;
     this.start();
   }
 
@@ -39,50 +43,13 @@ export class ParetoChart extends ChartBase<Row> {
   override tooltipRows(item: Row): TooltipRow[] {
     return [
       { label: this.fmt(item.value), color: PALETTE[0].a },
-      { label: Math.round(item.cumPct) + "% so far", color: PALETTE[7].a },
+      { label: Math.round(item.cumPct) + "% so far", color: PALETTE[4].a },
     ];
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    if (data.length === 0) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.value),
-      1.2,
-    );
-    const band = bandLayout(w, data.length, 0.7);
-    const bar = hitColumn(
-      this.mx,
-      this.my,
-      PAD.left,
-      PAD.top + h,
-      w,
-      data.length,
-      (i: number) => PAD.top + h - axis.at(data[i].value) * h,
-      0.7,
-    );
-    if (bar >= 0) {
-      this.hoverIdx = bar;
-      return;
-    }
-    const idx = [];
-    for (let i = 0; i < data.length; i++) idx.push(i);
-    const line = nearestSeriesSegment(
-      this.mx,
-      this.my,
-      idx,
-      (i: number) => PAD.left + i * band.slot + band.slot / 2,
-      (_s: number, i: number) => PAD.top + h - (data[i].cumPct / 100) * h,
-      1,
-      10,
-    );
-    this.hoverIdx = line ? line.sourceIndex : -1;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -97,10 +64,7 @@ export class ParetoChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.value),
-      1.2,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.value));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const band = bandLayout(w, this.data.length, 0.7);
     const barW = band.size;
@@ -110,18 +74,15 @@ export class ParetoChart extends ChartBase<Row> {
       const bx = PAD.left + i * band.slot + (band.slot - barW) / 2,
         by = PAD.top + h - bh;
       if (!Number.isFinite(bh)) continue;
-      const hov = i === this.hoverIdx;
-      const grad = ctx.createLinearGradient(0, by, 0, PAD.top + h);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      ctx.globalAlpha = hov ? 1 : 0.9;
-      roundRect(ctx, bx, by, barW, bh, fitRadius(barW, bh, this.barRadius * 0.75));
-      ctx.fillStyle = grad;
+
+      ctx.globalAlpha = this.focus(i);
+      roundRect(ctx, bx, by, barW, bh, barCorners(barW, bh, this.barRadius, "up"));
+      ctx.fillStyle = col.a;
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    const col2 = PALETTE[7];
-    const pts = [];
+    const col2 = PALETTE[4];
+    const pts: Point[] = [];
     for (let j = 0; j < this.data.length; j++) {
       const x = PAD.left + j * band.slot + band.slot / 2;
       const y = PAD.top + h - (data[j].cumPct / 100) * h;
@@ -134,26 +95,25 @@ export class ParetoChart extends ChartBase<Row> {
     ctx.strokeStyle = col2.a;
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
-    for (let m = 0; m < pts.length; m++) {
-      const hov2 = m === this.hoverIdx;
-      ctx.beginPath();
-      ctx.arc(pts[m].x, pts[m].y, hov2 ? 6 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = col2.a;
-      ctx.fill();
-    }
+    pts.forEach((point, i) => {
+      this.dot(point.x, point.y, this.swell(i), col2.a);
+    });
     const y80 = PAD.top + h - (80 / 100) * h;
-    ctx.strokeStyle = this.theme.hairline;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(PAD.left, y80);
-    ctx.lineTo(PAD.left + w, y80);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    this.reference(PAD.left, y80, PAD.left + w, y80, this.theme.muted);
+    // The line has its own scale: the running share, on the right.
+    ctx.fillStyle = this.theme.muted;
+    ctx.font = this.font;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const share of [0, 20, 40, 60, 80, 100]) {
+      ctx.fillText(`${share}%`, PAD.left + w + 8, PAD.top + h - (share / 100) * h);
+    }
     this.drawXLabels(
       PAD.left,
       PAD.top + h,
       w,
       data.map((d) => d.label),
+      "slot",
     );
   }
 }

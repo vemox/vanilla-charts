@@ -1,18 +1,21 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
   PALETTE,
+  type Point,
+  type TooltipRow,
   clamp,
-  rgba,
   drawSmoothPath,
   fillSmoothBand,
-  hitEvenRibbon,
-  type ChartOptions,
-  type TooltipRow,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class RangeAreaChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Range Area Chart", "rangearea", {
       streamable: true,
@@ -55,29 +58,8 @@ export class RangeAreaChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (this.data.length < 2 || !(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const rows = this.rows();
-    const axis = this.valueScale(
-      rows.flatMap((d: Row) => [d.min, d.max]),
-      1.1,
-    );
-    const base = PAD.top + h;
-    this.hoverIdx = hitEvenRibbon(
-      this.mx,
-      this.my,
-      rows.length,
-      PAD.left,
-      w,
-      (i: number) => base - axis.at(rows[i].max) * h,
-      (i: number) => base - axis.at(rows[i].min) * h,
-      8,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -92,15 +74,12 @@ export class RangeAreaChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.flatMap((d: Row) => [d.min, d.max]),
-      1.1,
-    );
+    const axis = this.valueScale(data.flatMap((d: Row) => [d.min, d.max]));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const col = PALETTE[6];
-    const topPts = [],
-      botPts = [],
-      avgPts = [];
+    const topPts: Point[] = [],
+      botPts: Point[] = [],
+      avgPts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
       const x = PAD.left + (i / (this.data.length - 1)) * w;
       topPts.push({ x: x, y: PAD.top + h - axis.at(data[i].max) * h });
@@ -108,22 +87,19 @@ export class RangeAreaChart extends ChartBase<Row> {
       avgPts.push({ x: x, y: PAD.top + h - axis.at(data[i].avg) * h });
     }
     fillSmoothBand(ctx, topPts, botPts);
-    ctx.fillStyle = rgba(col.a, 0.22);
+    ctx.fillStyle = this.wash(col.a, 0.22);
     ctx.fill();
     ctx.beginPath();
     drawSmoothPath(ctx, avgPts);
     ctx.strokeStyle = PALETTE[7].a;
-    ctx.lineWidth = this.lineWidth * 1.1;
+    ctx.lineWidth = this.lineWidth;
     ctx.stroke();
-    if (this.hoverIdx >= 0 && this.hoverIdx < avgPts.length) {
-      const hp = avgPts[this.hoverIdx];
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      ctx.strokeStyle = PALETTE[7].a;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = PAD.left + (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
+      const y = this.between(cursor.at, (i) => avgPts[i].y);
+      this.drawCursorDot(x, y, PALETTE[7].a, cursor.alpha);
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

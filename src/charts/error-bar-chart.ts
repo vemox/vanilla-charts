@@ -1,4 +1,14 @@
-import { ChartBase, PALETTE, niceMax, minOf, maxOf, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  maxOf,
+  minOf,
+  niceMax,
+  slotAt,
+} from "../core.ts";
 
 type Row = { label?: string; value: number; low?: number; high?: number; error?: number };
 
@@ -21,6 +31,8 @@ function band(row: Row): { value: number; low: number; high: number } | null {
 
 /** Category points with a vertical interval. Not a range-plot of two unrelated series. */
 export class ErrorBarChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Error Bar", "errorbar", { streamable: false, showStats: false, ...options });
     this.labelMode = "slot";
@@ -50,34 +62,8 @@ export class ErrorBarChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    this.hoverIdx = -1;
-    const rows = this.data;
-    const n = rows.length;
-    const pad = this.pad;
-    const w = this.w - pad.left - pad.right;
-    const h = this.h - pad.top - pad.bottom;
-    if (n === 0 || !(w > 0) || !(h > 0)) return;
-    const scale = this.scale(rows, h);
-    if (!scale) return;
-    const slot = w / n;
-    let best = -1;
-    let bestD = 14;
-    for (let i = 0; i < n; i++) {
-      const span = band(rows[i]);
-      if (!span) continue;
-      const x = pad.left + slot * i + slot / 2;
-      const y = scale.y(span.value);
-      const y0 = scale.y(span.high);
-      const y1 = scale.y(span.low);
-      const onWhisker =
-        Math.abs(this.mx - x) <= 6 && this.my >= Math.min(y0, y1) - 3 && this.my <= Math.max(y0, y1) + 3;
-      const d = Math.hypot(this.mx - x, this.my - y);
-      if (onWhisker || d < bestD) {
-        best = i;
-        bestD = onWhisker ? 0 : d;
-      }
-    }
-    this.hoverIdx = best;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -107,21 +93,12 @@ export class ErrorBarChart extends ChartBase<Row> {
       const y = scale.y(span.value);
       const y0 = scale.y(span.high);
       const y1 = scale.y(span.low);
-      const hot = i === this.hoverIdx;
-      ctx.strokeStyle = hot ? col.a : col.b;
-      ctx.lineWidth = hot ? 2 : 1.4;
-      ctx.beginPath();
-      ctx.moveTo(x, y0);
-      ctx.lineTo(x, y1);
-      ctx.moveTo(x - 5, y0);
-      ctx.lineTo(x + 5, y0);
-      ctx.moveTo(x - 5, y1);
-      ctx.lineTo(x + 5, y1);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x, y, hot ? this.pointRadius + 1.5 : this.pointRadius, 0, Math.PI * 2);
-      ctx.fillStyle = col.a;
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.rule(x, y0, x, y1, col.a);
+      this.rule(x - 6, y0, x + 6, y0, col.a);
+      this.rule(x - 6, y1, x + 6, y1, col.a);
+      this.dot(x, y, this.pointRadius + 1, col.a);
+      ctx.globalAlpha = 1;
     }
     this.drawXLabels(
       pad.left,

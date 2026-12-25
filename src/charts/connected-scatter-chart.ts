@@ -1,8 +1,17 @@
-import { ChartBase, PALETTE, clamp, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  REACH,
+  type TooltipRow,
+  clamp,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class ConnectedScatterChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Connected Scatter", "connscatter", { streamable: false, showStats: false, ...options });
     this.start();
@@ -20,7 +29,7 @@ export class ConnectedScatterChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [{ label: `X ${this.fmt(item.x)}, Y ${this.fmt(item.y)}`, color: PALETTE[5].a }];
+    return [{ label: `X ${this.fmt(item.x)}, Y ${this.fmt(item.y)}`, color: PALETTE[0].a }];
   }
 
   override updateHover(): void {
@@ -37,7 +46,7 @@ export class ConnectedScatterChart extends ChartBase<Row> {
       const x = PAD.left + ax.at(data[i].x) * w,
         y = PAD.top + h - ay.at(data[i].y) * h;
       const d = Math.hypot(this.mx - x, this.my - y);
-      if (d < 9 && d < bestD) {
+      if (d < REACH && d < bestD) {
         bestD = d;
         best = i;
       }
@@ -56,21 +65,19 @@ export class ConnectedScatterChart extends ChartBase<Row> {
     const ax = this.xScale(),
       ay = this.yScale();
     this.drawYAxis(PAD.left, PAD.top, w, h, ay);
-    const col = PALETTE[5];
+    const col = PALETTE[0];
     const pts = data.map((d: Row) => ({ x: PAD.left + ax.at(d.x) * w, y: PAD.top + h - ay.at(d.y) * h }));
     ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth * 0.8;
+    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
     for (let i = 0; i < pts.length; i++) {
       i === 0 ? ctx.moveTo(pts[i].x, pts[i].y) : ctx.lineTo(pts[i].x, pts[i].y);
     }
     ctx.stroke();
     for (let j = 0; j < pts.length; j++) {
-      const hov = j === this.hoverIdx;
-      ctx.beginPath();
-      ctx.arc(pts[j].x, pts[j].y, hov ? 7 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = j === pts.length - 1 ? PALETTE[4].a : col.a;
-      ctx.fill();
+      ctx.globalAlpha = this.focus(j);
+      this.dot(pts[j].x, pts[j].y, 4.5, j === pts.length - 1 ? PALETTE[4].a : col.a);
+      ctx.globalAlpha = 1;
     }
     this.drawXAxis(PAD.left, PAD.top + h, w, ax);
   }

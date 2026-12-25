@@ -1,4 +1,4 @@
-import { maxOf, ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type TooltipRow, maxOf } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -45,8 +45,23 @@ export class BubbleChart extends ChartBase<Row> {
   /** Bubble area follows `size`. The largest bubble is a seventh of the plot height across. */
   private radius(): (d: Row) => number {
     const most = maxOf(this.rows().map((d) => d.size)) || 1;
-    const reach = Math.max(6, Math.min(20, this.h / 14));
-    return (d) => Math.max(2, Math.sqrt(d.size / most) * reach);
+    return (d) => Math.max(2, Math.sqrt(d.size / most) * this.reach);
+  }
+
+  /** Largest radius. The axes end this far inside the plot, so no bubble covers a label. */
+  private get reach(): number {
+    return Math.max(6, Math.min(20, Math.round(this.h / 14)));
+  }
+
+  private plot(): { x: (v: number) => number; y: (v: number) => number; box: number[] } {
+    const { reach, pad } = this;
+    const left = pad.left + reach;
+    const top = pad.top + reach;
+    const w = Math.max(1, this.w - pad.right - reach - left);
+    const h = Math.max(1, this.h - pad.bottom - reach - top);
+    const ax = this.xScale();
+    const ay = this.yScale();
+    return { x: (v) => left + ax.at(v) * w, y: (v) => top + h - ay.at(v) * h, box: [left, top, w, h] };
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
@@ -63,20 +78,15 @@ export class BubbleChart extends ChartBase<Row> {
 
   override updateHover(): void {
     const data = this.rows();
-    const PAD = this.pad;
-
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const ax = this.xScale(),
-      ay = this.yScale(),
-      radius = this.radius();
+    const plot = this.plot();
+    const radius = this.radius();
     let best = -1,
       bestD = Infinity;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
       const r = radius(d);
-      const x = PAD.left + ax.at(d.x) * w;
-      const y = PAD.top + h - ay.at(d.y) * h;
+      const x = plot.x(d.x);
+      const y = plot.y(d.y);
       const dist = Math.hypot(this.mx - x, this.my - y);
       if (dist < r + 3 && dist < bestD) {
         bestD = dist;
@@ -88,31 +98,30 @@ export class BubbleChart extends ChartBase<Row> {
 
   override render(): void {
     const data = this.rows();
-    const PAD = this.pad;
-
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const ax = this.xScale(),
-      ay = this.yScale(),
-      radius = this.radius();
-    this.drawYAxis(PAD.left, PAD.top, w, h, ay);
-    for (let i = 0; i < this.data.length; i++) {
-      const d = data[i];
-      const r = radius(d);
-      const x = PAD.left + ax.at(d.x) * w;
-      const y = PAD.top + h - ay.at(d.y) * h;
-      const hov = i === this.hoverIdx;
-      const col = this.tone(d);
+    const { reach, pad } = this;
+    const plot = this.plot();
+    const [left, top, w, h] = plot.box;
+    const radius = this.radius();
+    this.drawYAxis(pad.left, top, w + reach * 2, h, this.yScale());
+    // Small bubbles go on top of large ones.
+    const order = data.map((_, i) => i).sort((a, b) => data[b].size - data[a].size);
+    for (const i of order) {
+      const x = plot.x(data[i].x);
+      const y = plot.y(data[i].y);
+      if (!Number.isFinite(x + y)) continue;
+      const color = this.tone(data[i]).a;
+      ctx.globalAlpha = this.focus(i);
       ctx.beginPath();
-      ctx.arc(x, y, hov ? r * 1.15 : r, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 0.85 : 0.55);
+      ctx.arc(x, y, radius(data[i]), 0, Math.PI * 2);
+      ctx.fillStyle = this.wash(color, 0.5);
       ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = rgba(col.a, 0.9);
+      ctx.lineWidth = this.css.outlineWidth;
+      ctx.strokeStyle = color;
       ctx.stroke();
     }
-    this.drawXAxis(PAD.left, PAD.top + h, w, ax);
+    ctx.globalAlpha = 1;
+    this.drawXAxis(left, this.h - pad.bottom, w, this.xScale());
   }
 }

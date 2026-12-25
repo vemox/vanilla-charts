@@ -1,17 +1,20 @@
 import {
   ChartBase,
-  PALETTE,
-  rgba,
-  fillSmoothBand,
-  hitEvenRibbon,
-  maxOf,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
   type TooltipRow,
+  fillSmoothBand,
+  maxOf,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class StreamGraphChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Stream Graph", "streamgraph", { streamable: false, showStats: false, ...options });
     this.nameSeries("values");
@@ -44,27 +47,8 @@ export class StreamGraphChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    if (data.length < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - 20;
-    const sums = data.map((d: Row) => (d.values || []).reduce((a: number, b: number) => a + b, 0));
-    const maxSum = maxOf(sums) || 1;
-    const mid = PAD.top + h / 2;
-    this.hoverIdx = hitEvenRibbon(
-      this.mx,
-      this.my,
-      data.length,
-      PAD.left,
-      w,
-      (i: number) => mid - (sums[i] / 2 / maxSum) * h,
-      (i: number) => mid + (sums[i] / 2 / maxSum) * h,
-      6,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -78,7 +62,7 @@ export class StreamGraphChart extends ChartBase<Row> {
       return;
     }
     const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - 20;
+      h = this.h - PAD.top - PAD.bottom - 6;
     const sums = data.map((d: Row) => d.values.reduce((a: any, b: any) => a + b, 0));
     const maxSum = maxOf(sums) || 1;
     let baselines = data.map((d: Row) => {
@@ -88,8 +72,8 @@ export class StreamGraphChart extends ChartBase<Row> {
     const count = this.series.length;
     for (let s2 = 0; s2 < count; s2++) {
       const col = PALETTE[s2 % PALETTE.length];
-      const topPts = [],
-        botPts = [];
+      const topPts: Point[] = [],
+        botPts: Point[] = [];
       const base = baselines.slice();
       for (let i = 0; i < this.data.length; i++) {
         const x = PAD.left + (i / (this.data.length - 1)) * w;
@@ -101,13 +85,19 @@ export class StreamGraphChart extends ChartBase<Row> {
         base[i] += val;
       }
       baselines = base;
-      const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + h);
-      grad.addColorStop(0, rgba(col.a, 0.85));
-      grad.addColorStop(1, rgba(col.a, 0.45));
       fillSmoothBand(ctx, topPts, botPts);
-      ctx.fillStyle = grad;
+      ctx.fillStyle = col.a;
       ctx.fill();
+      // The seam between two layers is a line of the card.
+      ctx.strokeStyle = this.theme.marker;
+      ctx.lineWidth = Math.max(0.01, this.css.gap / 2);
+      ctx.stroke();
     }
-    this.drawRowLabels(PAD.left, PAD.top + h - 8, w);
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = PAD.left + (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
+    }
+    this.drawRowLabels(PAD.left, PAD.top + h + 6, w);
   }
 }

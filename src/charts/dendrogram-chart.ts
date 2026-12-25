@@ -1,10 +1,12 @@
 import {
   ChartBase,
-  buildTree,
   type ChartOptions,
   type TooltipRow,
   type TreeNode,
   type TreeRow,
+  buildTree,
+  crisp,
+  hair,
 } from "../core.ts";
 
 /** `height` is where a cluster joins. Without it, each join sits one step above its children. */
@@ -19,6 +21,7 @@ interface Joint {
 }
 
 export class DendrogramChart extends ChartBase<DendrogramRow> {
+  protected override morphs = false;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Dendrogram", "dendrogram", { streamable: false, showStats: false, ...options });
     this.start();
@@ -93,13 +96,14 @@ export class DendrogramChart extends ChartBase<DendrogramRow> {
     ctx.clearRect(0, 0, this.w, this.h);
     const { roots, leaves } = this.joints();
     ctx.strokeStyle = this.theme.hairline;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = hair(this.css.ruleWidth);
+    ctx.lineJoin = "miter";
     ctx.beginPath();
     const visit = (joint: Joint) => {
       for (const kid of joint.kids) {
-        ctx.moveTo(kid.x, kid.y);
-        ctx.lineTo(kid.x, joint.y);
-        ctx.lineTo(joint.x, joint.y);
+        ctx.moveTo(crisp(kid.x), kid.kids.length > 0 ? crisp(kid.y) : kid.y);
+        ctx.lineTo(crisp(kid.x), crisp(joint.y));
+        ctx.lineTo(crisp(joint.x), crisp(joint.y));
         visit(kid);
       }
     };
@@ -107,10 +111,9 @@ export class DendrogramChart extends ChartBase<DendrogramRow> {
     ctx.stroke();
     const room = (this.w - 60) / Math.max(1, leaves.length - 1) - 4;
     leaves.forEach((leaf, i) => {
-      ctx.beginPath();
-      ctx.arc(leaf.x, leaf.y, i === this.hoverIdx ? 6 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = this.tone({ idx: i, color: leaf.node.color }).a;
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.dot(crisp(leaf.x), leaf.y, 4.5, this.tone({ idx: i, color: leaf.node.color }).a, 2);
+      ctx.globalAlpha = 1;
       if (room < 14) return;
       ctx.fillStyle = this.theme.muted;
       ctx.font = this.font;

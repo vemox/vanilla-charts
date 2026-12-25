@@ -1,8 +1,22 @@
-import { ChartBase, PALETTE, genOhlcBar, maxOf, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  candleBox,
+  fillBox,
+  genOhlcBar,
+  maxOf,
+  mixColor,
+  slotAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class PriceVolumeChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "wipe";
   last = 100;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Price / Volume", "pricevolume", {
@@ -51,46 +65,8 @@ export class PriceVolumeChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (data.length === 0) return;
-    const w = this.w - PAD.left - PAD.right;
-    const priceH = (this.h - PAD.top - PAD.bottom) * 0.68,
-      volH = (this.h - PAD.top - PAD.bottom) * 0.22;
-    const volTop = PAD.top + priceH + 14;
-    if (!(w > 0)) return;
-    let lo = Infinity,
-      hi = -Infinity;
-    for (let i = 0; i < data.length; i++) {
-      lo = Math.min(lo, data[i].l);
-      hi = Math.max(hi, data[i].h);
-    }
-    const axis = this.rangeScale(lo, hi, 4);
-    lo = axis.lo;
-    hi = axis.hi;
-    const slot = w / data.length;
-    const iSlot = Math.floor((this.mx - PAD.left) / slot);
-    if (iSlot < 0 || iSlot >= data.length) return;
-    const d = data[iSlot];
-    const yFor = (v: number) => PAD.top + priceH - ((v - lo) / (hi - lo || 1)) * priceH;
-    const x = PAD.left + iSlot * slot + slot / 2;
-    const bw = slot * 0.5;
-    const yH = yFor(d.h),
-      yL = yFor(d.l);
-    const top = Math.min(yFor(d.o), yFor(d.c)),
-      bh = Math.max(1.5, Math.abs(yFor(d.c) - yFor(d.o)));
-    const maxVol = maxOf(data.map((row: Row) => row.vol)) * 1.2 || 1;
-    const vh = (d.vol / maxVol) * volH;
-    const onWick =
-      Math.abs(this.mx - x) <= 4 && this.my >= Math.min(yH, yL) - 2 && this.my <= Math.max(yH, yL) + 2;
-    const onBody = this.mx >= x - bw / 2 && this.mx <= x + bw / 2 && this.my >= top && this.my <= top + bh;
-    const onVol =
-      this.mx >= x - bw / 2 &&
-      this.mx <= x + bw / 2 &&
-      this.my >= volTop + volH - vh &&
-      this.my <= volTop + volH;
-    if (onWick || onBody || onVol) this.hoverIdx = iSlot;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -114,35 +90,23 @@ export class PriceVolumeChart extends ChartBase<Row> {
       hi = Math.max(hi, data[i].h);
     }
     const axis = this.rangeScale(lo, hi, 4);
-    lo = axis.lo;
-    hi = axis.hi;
     this.drawYAxis(PAD.left, PAD.top, w, priceH, axis);
     if (data[0].named) this.drawRowLabels(PAD.left, volTop + volH, w, "slot");
+    this.rule(PAD.left, volTop + volH, PAD.left + w, volTop + volH, this.theme.gridStrong);
     const slot = w / this.data.length;
-    const yFor = (v: any) => PAD.top + priceH - ((v - lo) / (hi - lo)) * priceH;
-    const maxVol = maxOf(data.map((d: Row) => d.vol)) * 1.2 || 1;
+    const yFor = (v: any) => PAD.top + priceH - axis.at(v) * priceH;
+    const maxVol = maxOf(data.map((d: Row) => d.vol)) || 1;
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const d = data[i2];
       const x = PAD.left + i2 * slot + slot / 2;
       const up = d.c >= d.o;
       const col = up ? this.theme.good : this.theme.bad;
-      const hov = i2 === this.hoverIdx;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = hov ? 2 : 1.2;
-      ctx.beginPath();
-      ctx.moveTo(x, yFor(d.h));
-      ctx.lineTo(x, yFor(d.l));
-      ctx.stroke();
-      const yO = yFor(d.o),
-        yC = yFor(d.c);
-      const top = Math.min(yO, yC),
-        bh = Math.max(1.5, Math.abs(yC - yO));
-      const bw = slot * 0.5;
-      ctx.fillStyle = col;
-      ctx.fillRect(x - bw / 2, top, bw, bh);
+      ctx.globalAlpha = this.focus(i2);
+      this.candle(x, slot * 0.6, yFor(d.h), yFor(d.l), yFor(d.o), yFor(d.c), col);
       const vh = (d.vol / maxVol) * volH;
-      ctx.globalAlpha = hov ? 1 : 0.7;
-      ctx.fillRect(x - bw / 2, volTop + volH - vh, bw, vh);
+      const bar = candleBox(x, Math.min(this.css.candleMaxWidth, slot * 0.6), this.css.ruleWidth);
+      ctx.fillStyle = mixColor(this.theme.marker, col, 0.55);
+      fillBox(ctx, bar.x, volTop + volH - vh, bar.w, vh);
       ctx.globalAlpha = 1;
     }
   }

@@ -1,8 +1,18 @@
-import { ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type TooltipRow,
+  crisp,
+  slotAt,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class LollipopChart extends ChartBase<Row> {
+  protected override zooms = "rows" as const;
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Lollipop Chart", "lollipop", { streamable: false, ...options });
     this.labelMode = "slot";
@@ -25,36 +35,8 @@ export class LollipopChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.rows();
-    this.hoverIdx = -1;
-    if (data.length === 0) return;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.value),
-      1.2,
-    );
-    const slot = w / data.length;
-    const base = PAD.top + h - axis.inside(0) * h;
-    let best = -1,
-      bestD = 12;
-    for (let i = 0; i < data.length; i++) {
-      const x = PAD.left + slot * i + slot / 2;
-      const y = PAD.top + h - axis.at(data[i].value) * h;
-      const d = Math.hypot(this.mx - x, this.my - y);
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      } else if (
-        Math.abs(this.mx - x) < 5 &&
-        this.my >= Math.min(y, base) - 2 &&
-        this.my <= Math.max(y, base) + 2 &&
-        best < 0
-      )
-        best = i;
-    }
-    this.hoverIdx = best;
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
   }
 
   override render(): void {
@@ -69,10 +51,7 @@ export class LollipopChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.value),
-      1.2,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.value));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const slot = w / this.data.length;
     const col = PALETTE[0];
@@ -80,20 +59,11 @@ export class LollipopChart extends ChartBase<Row> {
       const x = PAD.left + slot * i + slot / 2;
       const y = PAD.top + h - axis.at(data[i].value) * h;
       if (!Number.isFinite(y)) continue;
-      const hov = i === this.hoverIdx;
-      ctx.strokeStyle = rgba(col.a, 0.6);
-      ctx.lineWidth = this.lineWidth;
-      ctx.beginPath();
-      ctx.moveTo(x, PAD.top + h - axis.inside(0) * h);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x, y, hov ? 8 : 6, 0, Math.PI * 2);
-      const grad = ctx.createRadialGradient(x, y, 0, x, y, hov ? 8 : 6);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, col.b);
-      ctx.fillStyle = grad;
-      ctx.fill();
+      const zero = PAD.top + h - axis.inside(0) * h;
+      ctx.globalAlpha = this.focus(i);
+      this.rule(x, zero, x, y, col.a);
+      this.dot(crisp(x - 1, 2), y, 6, col.a);
+      ctx.globalAlpha = 1;
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

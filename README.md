@@ -3,7 +3,7 @@
 # vanilla-charts
 
 **128 canvas charts for plain TypeScript and JavaScript.**<br>
-No framework, no dependencies, and every color comes from your CSS.
+No framework, no dependencies, up to 100 million rows, and every line and color comes from your CSS.
 
 [![npm](https://img.shields.io/npm/v/%40vemox%2Fvanilla-charts?color=2bbbad&label=npm)](https://www.npmjs.com/package/@vemox/vanilla-charts)
 [![JSR](https://img.shields.io/jsr/v/%40vemox/vanilla-charts?color=2bbbad&label=jsr)](https://jsr.io/@vemox/vanilla-charts)
@@ -106,6 +106,10 @@ All 128 charts work this way: an element, an options object, and an array of pla
 | `padding` | per chart | Space around the plot: `{ top, right, bottom, left }` |
 | `showStats` | `false` | Row count, average, and maximum below the plot |
 | `fontFamily`, `fontSize` | page font stack, `11` | Canvas text |
+| `animation` | `true` | `false`, or durations: `{ enter, update, hover, easing }` |
+| `zoom` | `false` | Zoom by drag, wheel, pinch, and keyboard, with an overview strip |
+| `onZoom` | none | `({ from, to }) => void`, called with the rows in view |
+| `arrays` | none | Number arrays instead of rows, for very long lines and areas |
 | `sample` | `false` | Fill the chart with made-up rows |
 | `onError` | console | `(error, phase) => void`, called when this chart fails |
 
@@ -116,11 +120,39 @@ All 128 charts work this way: an element, an options object, and an array of pla
 | `setData(rows)` | Replace the rows |
 | `appendData(rows, options?)` | Add one row or many, for live data |
 | `clear()` | Remove all rows |
+| `setArrays({ y, start, step, time })` | Replace the rows of a line or area chart with number arrays |
+| `zoomTo(from, to)`, `resetZoom()` | Show some of the rows, or all. `view` tells which |
+| `setAnimation(value)`, `replay()` | Change the motion, or play the entrance again |
 | `setTheme(theme)` | Switch the colors |
 | `update()` | Draw again after you edited a row in place |
 | `resize()` | Measure the element again. Happens by itself when its size changes |
 | `restyle()` | Read the CSS variables again. Happens by itself when a class changes |
 | `destroy()` | Remove the chart and its listeners |
+
+### Millions of rows
+
+```ts
+const chart = new LineChart(element, {
+  zoom: true,
+  arrays: { y: new Float32Array(100_000_000), start: Date.UTC(2026, 0, 1), step: 1000, time: true },
+});
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/zoom-dark.webp">
+  <img src="docs/media/zoom-light.webp" width="900" alt="A line chart of 100 million rows, zoomed in, with the overview strip and the zoom buttons below">
+</picture>
+
+A draw takes under a millisecond of script, whether the array holds a thousand or a hundred million rows. The [guide](docs/guide.md#large-series) shows how to load them in a worker.
+
+### Motion
+
+```ts
+Engine.animation = false; // off for every chart on the page
+new LineChart(element, { data, animation: false }); // off for one
+```
+
+In CSS: `--charts-animation: none`. The system setting for reduced motion always wins.
 
 ### Live data
 
@@ -135,12 +167,14 @@ socket.onmessage = (event) => {
 
 | Export | What it is |
 |---|---|
+| `Engine.animation` | Motion of all charts, on or off |
 | `Engine.onError` | Set it to receive the errors of all charts |
+| `buildIndex` | Prepares a very long array, for use in a worker |
 | `CHART_REGISTRY` | Every chart with its key, title, and class. Importing it brings in all charts |
 | `ChartBase` | Base class for [your own chart](docs/guide.md#your-own-chart) |
 | `heikinAshi`, `renkoBricks`, `kagiLines`, `pointAndFigure`, `volumeProfile` | Price transforms as functions |
 
-## Colors
+## Styling
 
 Set `--charts-*` variables on any element. They apply to every chart inside it.
 
@@ -150,13 +184,14 @@ Set `--charts-*` variables on any element. They apply to every chart inside it.
   --charts-foreground: #e9f2f2;
   --charts-series-1: #f6b352;
   --charts-series-2: oklch(0.78 0.09 210);
-  --charts-line-width: 3px;
+  --charts-line-width: 1.5px;
+  --charts-hover-opacity: 0.6;
 }
 ```
 
 <img src="docs/media/themes.webp" width="900" alt="The same line chart in three color themes">
 
-The [reference](docs/css-variables.md) lists every variable, and the [demo](https://vemox.github.io/vanilla-charts/#theming) has an editor that writes this CSS for you.
+The [reference](docs/css-variables.md) lists every variable, from line widths to the tooltip shadow, and the [demo](https://vemox.github.io/vanilla-charts/#theming) has an editor that writes this CSS for you.
 
 ## All charts
 
@@ -175,7 +210,7 @@ The [reference](docs/css-variables.md) lists every variable, and the [demo](http
 - **Browsers.** Checked in Chromium and in WebKit, the engine of Safari. Not yet tested in Firefox.
 - **Accessibility.** Arrow keys step through the marks and announce each one. If the numbers matter, put a table with the same rows next to the chart.
 - **Server rendering.** Importing the package is safe in Node. Create the charts in the browser.
-- **Size.** 17 kB gzipped with one line chart, 105 kB with all 128.
+- **Size.** 34 kB gzipped with one line chart, 118 kB with all 128.
 
 ## License
 

@@ -39,7 +39,7 @@ export function mountSheet(): (key: string) => void {
     title.textContent = entry.title;
     note.textContent = entry.summary ?? "";
     facts.textContent = `${entry.className} / ${entry.category}`;
-    chart = mountChart(entry, plot);
+    chart = mountChart(entry, plot, { zoom: true });
     usage.set(
       `import { ${entry.className} } from "@vemox/vanilla-charts";\nimport "@vemox/vanilla-charts/style.css";\n\nconst chart = new ${entry.className}(element, { data: rows });`,
     );
@@ -85,6 +85,7 @@ export function mountSheet(): (key: string) => void {
         icon("shuffle"),
         "New data",
       ),
+      h("button", { class: "btn", type: "button", onclick: () => chart?.replay() }, icon("play"), "Replay"),
       facts,
     ),
     h(

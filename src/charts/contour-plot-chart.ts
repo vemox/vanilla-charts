@@ -1,12 +1,25 @@
-import { ChartBase, PALETTE, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import type { Point } from "../types.ts";
+import {
+  ChartBase,
+  type ChartOptions,
+  PALETTE,
+  type Scale,
+  type TooltipRow,
+  clipRect,
+  finiteRange,
+  fixedScale,
+  hair,
+  mixColor,
+} from "../core.ts";
 
 type Row = Record<string, any>;
 
 const CELL = 4;
-const LEVELS = [0.12, 0.28, 0.45, 0.62, 0.8];
+const LEVELS = [0.06, 0.16, 0.28, 0.41, 0.55, 0.7, 0.85];
 
 /** Point density of raw `x`/`y` rows as filled levels. `weight` counts a row more than once. */
 export class ContourPlotChart extends ChartBase<Row> {
+  private rings: { from: Float64Array; loops: Point[][][] } | null = null;
   private field: { key: string; cols: number; rows: number; values: Float64Array } | null = null;
 
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -22,6 +35,22 @@ export class ContourPlotChart extends ChartBase<Row> {
       const near = () => (Math.random() + Math.random() + Math.random() - 1.5) * 26;
       for (let i = 0; i < 60; i++) this.data.push({ x: cx + near(), y: cy + near() });
     }
+  }
+
+  /** The rows with room around them, so the outer level closes inside the plot. */
+  private roomy(field: "x" | "y", domain: readonly [number, number] | undefined): Scale {
+    if (domain) return fixedScale(domain[0], domain[1]);
+    const { lo, hi } = finiteRange(this.rows().map((row) => row[field]));
+    const room = (hi - lo) * 0.26 || 1;
+    return fixedScale(lo - room, hi + room);
+  }
+
+  override xScale(): Scale {
+    return this.roomy("x", this.options.xDomain);
+  }
+
+  override yScale(): Scale {
+    return this.roomy("y", this.options.yDomain);
   }
 
   /** Bin to the cell grid, then blur twice per axis. The cost does not grow with the kernel. */
@@ -71,7 +100,7 @@ export class ContourPlotChart extends ChartBase<Row> {
   }
 
   override tooltipRows(): TooltipRow[] {
-    return [{ label: `${Math.round(this.cellAt() * 100)}% of the peak density`, color: PALETTE[1].a }];
+    return [{ label: `${Math.round(this.cellAt() * 100)}% of the peak density`, color: PALETTE[0].a }];
   }
 
   override updateHover(): void {
@@ -84,43 +113,114 @@ export class ContourPlotChart extends ChartBase<Row> {
     const w = this.w - pad.left - pad.right;
     const h = this.h - pad.top - pad.bottom;
     const { cols, rows, values } = this.density();
-    this.drawYAxis(pad.left, pad.top, w, h, this.yScale());
-    const colors = [
-      rgba(PALETTE[0].a, 0.16),
-      rgba(PALETTE[0].a, 0.3),
-      rgba(PALETTE[7].a, 0.42),
-      rgba(PALETTE[1].a, 0.55),
-      rgba(PALETTE[5].a, 0.72),
-    ];
-    for (let r = 0; r < rows; r++) {
-      // One rectangle per run of equal cells.
-      let from = 0;
-      let level = levelOf(values[r * cols]);
-      for (let c = 1; c <= cols; c++) {
-        const next = c < cols ? levelOf(values[r * cols + c]) : -2;
-        if (next === level) continue;
-        if (level >= 0) {
-          ctx.fillStyle = colors[level];
-          ctx.fillRect(
-            pad.left + from * CELL,
-            pad.top + r * CELL,
-            Math.min((c - from) * CELL, w - from * CELL),
-            Math.min(CELL, h - r * CELL),
-          );
-        }
-        from = c;
-        level = next;
-      }
+    const ax = this.xScale();
+    const ay = this.yScale();
+    this.drawRoundY(pad.left, pad.top, w, h, ay.lo, ay.hi);
+    ctx.save();
+    clipRect(ctx, pad.left, pad.top, w, h);
+    ctx.lineWidth = hair(this.lineWidth);
+    if (this.rings?.from !== values) {
+      this.rings = { from: values, loops: LEVELS.map((level) => outlines(values, cols, rows, level)) };
     }
-    this.drawXAxis(pad.left, pad.top + h, w, this.xScale());
+    this.rings.loops.forEach((loops, i) => {
+      const share = i / (LEVELS.length - 1);
+      ctx.beginPath();
+      for (const loop of loops) {
+        loop.forEach((point, k) => {
+          const x = pad.left + (point.x + 0.5) * CELL;
+          const y = pad.top + (point.y + 0.5) * CELL;
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+      }
+      ctx.fillStyle = mixColor(this.theme.marker, PALETTE[0].a, 0.14 + share * 0.72);
+      ctx.fill("evenodd");
+      ctx.strokeStyle = mixColor(this.theme.marker, PALETTE[0].a, 0.34 + share * 0.66);
+      ctx.stroke();
+    });
+    ctx.restore();
+    this.rule(pad.left, pad.top + h, pad.left + w, pad.top + h, this.theme.gridStrong);
+    this.drawRoundX(pad.left, pad.top + h, w, ax.lo, ax.hi);
   }
 }
 
-/** Index of the highest level that `value` reaches, or -1. */
-function levelOf(value: number): number {
-  let level = LEVELS.length - 1;
-  while (level >= 0 && !(value >= LEVELS[level])) level--;
-  return level;
+const TOP = 0;
+const RIGHT = 1;
+const BOTTOM = 2;
+const LEFT = 3;
+
+/**
+ * Pairs of cell edges that an outline crosses, by which corners are inside: 8 top left,
+ * 4 top right, 2 bottom right, 1 bottom left. The inside is always on the left hand, so
+ * the pieces of neighboring cells join end to start.
+ */
+const CROSSINGS: readonly (readonly number[])[] = [
+  [],
+  [BOTTOM, LEFT],
+  [RIGHT, BOTTOM],
+  [RIGHT, LEFT],
+  [TOP, RIGHT],
+  [TOP, RIGHT, BOTTOM, LEFT],
+  [TOP, BOTTOM],
+  [TOP, LEFT],
+  [LEFT, TOP],
+  [BOTTOM, TOP],
+  [LEFT, TOP, RIGHT, BOTTOM],
+  [RIGHT, TOP],
+  [LEFT, RIGHT],
+  [BOTTOM, RIGHT],
+  [LEFT, BOTTOM],
+  [],
+];
+
+/** Closed outlines of the area at or above `level`, in grid coordinates (marching squares). */
+function outlines(values: Float64Array, cols: number, rows: number, level: number): Point[][] {
+  // A frame of zeros around the grid closes every outline.
+  const at = (c: number, r: number) => (c < 0 || r < 0 || c >= cols || r >= rows ? 0 : values[r * cols + c]);
+  const wide = cols + 2;
+  const next = new Map<number, number>();
+  const points = new Map<number, Point>();
+  for (let r = -1; r < rows; r++) {
+    for (let c = -1; c < cols; c++) {
+      const tl = at(c, r);
+      const tr = at(c + 1, r);
+      const br = at(c + 1, r + 1);
+      const bl = at(c, r + 1);
+      const code =
+        (tl >= level ? 8 : 0) + (tr >= level ? 4 : 0) + (br >= level ? 2 : 0) + (bl >= level ? 1 : 0);
+      const pairs = CROSSINGS[code];
+      if (pairs.length === 0) continue;
+      const cross = (edge: number): number => {
+        const down = edge === LEFT || edge === RIGHT;
+        const col = edge === RIGHT ? c + 1 : c;
+        const row = edge === BOTTOM ? r + 1 : r;
+        const id = ((row + 1) * wide + col + 1) * 2 + (down ? 1 : 0);
+        if (!points.has(id)) {
+          const from = at(col, row);
+          const to = down ? at(col, row + 1) : at(col + 1, row);
+          const t = (level - from) / (to - from || 1);
+          points.set(id, down ? { x: col, y: row + t } : { x: col + t, y: row });
+        }
+        return id;
+      };
+      for (let i = 0; i < pairs.length; i += 2) next.set(cross(pairs[i]), cross(pairs[i + 1]));
+    }
+  }
+  const loops: Point[][] = [];
+  for (const start of [...next.keys()]) {
+    if (!next.has(start)) continue;
+    const loop: Point[] = [];
+    let id: number | undefined = start;
+    while (id !== undefined && next.has(id)) {
+      loop.push(points.get(id)!);
+      const to: number = next.get(id)!;
+      next.delete(id);
+      id = to;
+    }
+    loops.push(loop);
+  }
+  return loops;
 }
 
 /** Box blur along one line of the grid, in place. */

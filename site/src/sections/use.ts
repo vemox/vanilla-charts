@@ -57,14 +57,41 @@ socket.onmessage = (event) => {
 };`,
   },
   {
-    name: "Set colors in CSS",
+    name: "A hundred million rows",
+    lang: "ts",
+    source: `// One Float32Array for each series instead of one object for each row.
+const chart = new LineChart(element, {
+  zoom: true,
+  arrays: { y: values, start: Date.UTC(2026, 0, 1), step: 1000, time: true },
+});
+
+// Drag, Ctrl or ⌘ and the wheel, pinch, or + − 0. Or from code:
+chart.zoomTo(2_000_000, 2_500_000);
+chart.resetZoom();`,
+  },
+  {
+    name: "Turn motion off",
+    lang: "ts",
+    source: `import { Engine, LineChart } from "@vemox/vanilla-charts";
+
+// Every chart on the page.
+Engine.animation = false;
+
+// One chart, or your own durations in milliseconds.
+new LineChart(element, { data, animation: false });
+new LineChart(element, { data, animation: { enter: 300, update: 200, hover: 80 } });`,
+  },
+  {
+    name: "Style it in CSS",
     lang: "css",
     source: `.dashboard {
   --charts-background: var(--surface);
   --charts-foreground: var(--text);
   --charts-series-1: oklch(0.72 0.14 185);
   --charts-series-2: oklch(0.78 0.13 80);
-  --charts-line-width: 3px;
+  --charts-line-width: 1.5px;
+  --charts-hover-opacity: 0.6;
+  --charts-enter-duration: 300ms;
 }`,
   },
   {

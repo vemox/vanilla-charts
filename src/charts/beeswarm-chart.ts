@@ -1,8 +1,9 @@
-import { ChartBase, rgba, type ChartOptions, type TooltipRow } from "../core.ts";
+import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class BeeswarmChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   private offsets: number[] = [];
   private laidOut = "";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -18,12 +19,18 @@ export class BeeswarmChart extends ChartBase<Row> {
   }
 
   /** Vertical offset per row. Touching dots step away from the center line. */
+  /** Larger dots while there are few of them. */
+  private get diameter(): number {
+    const area = (this.w * this.h) / Math.max(1, this.data.length);
+    return Math.round(Math.max(6, Math.min(14, Math.sqrt(area) * 0.35)));
+  }
+
   private layout(): number[] {
     const data = this.rows();
     const w = this.w - this.pad.left - this.pad.right;
     const axis = this.xScale();
     const reach = this.h / 2 - 30;
-    const size = 8;
+    const size = this.diameter;
     const xs = data.map((d) => axis.at(d.value) * w);
     const key = `${reach}:${xs.join()}`;
     if (key === this.laidOut) return this.offsets;
@@ -35,7 +42,7 @@ export class BeeswarmChart extends ChartBase<Row> {
       while (xs[i] - xs[order[first]] > size) first++;
       const near = order.slice(first, at);
       for (let step = 0; step < 400; step++) {
-        const y = Math.ceil(step / 2) * 4 * (step % 2 === 0 ? 1 : -1);
+        const y = ((Math.ceil(step / 2) * size) / 2) * (step % 2 === 0 ? 1 : -1);
         if (Math.abs(y) > reach) break;
         ys[i] = y;
         if (near.every((j) => Math.hypot(xs[i] - xs[j], y - ys[j]) >= size)) break;
@@ -57,7 +64,7 @@ export class BeeswarmChart extends ChartBase<Row> {
     const PAD = this.pad;
 
     const w = this.w - PAD.left - PAD.right,
-      midY = this.h / 2;
+      midY = (this.h - 26) / 2;
     const axis = this.xScale();
     let best = -1,
       bestD = Infinity;
@@ -66,7 +73,7 @@ export class BeeswarmChart extends ChartBase<Row> {
       const x = PAD.left + axis.at(d.value) * w,
         y = midY + (this.offsets[i] ?? 0);
       const dist = Math.hypot(this.mx - x, this.my - y);
-      if (dist < 7 && dist < bestD) {
+      if (dist < REACH && dist < bestD) {
         bestD = dist;
         best = i;
       }
@@ -81,20 +88,19 @@ export class BeeswarmChart extends ChartBase<Row> {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
     const w = this.w - PAD.left - PAD.right,
-      midY = this.h / 2;
+      midY = (this.h - 26) / 2;
     const axis = this.xScale();
     this.offsets = this.layout();
+    this.drawXGrid(PAD.left, 8, w, this.h - 34, axis);
     this.drawXAxis(PAD.left, this.h - 26, w, axis);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const col = this.tone(d.color || d._raw.idx != null ? d : { idx: 0 });
       const x = PAD.left + axis.at(d.value) * w,
         y = midY + (this.offsets[i] ?? 0);
-      ctx.beginPath();
-      ctx.arc(x, y, hov ? 7 : 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(col.a, hov ? 1 : 0.75);
-      ctx.fill();
+      ctx.globalAlpha = this.focus(i);
+      this.dot(x, y, this.diameter / 2 - 0.5, col.a, 1);
+      ctx.globalAlpha = 1;
     }
   }
 }

@@ -1,22 +1,25 @@
 import {
-  densityOf,
-  fixedScale,
   ChartBase,
-  PALETTE,
-  rgba,
-  drawSmoothPath,
-  hitEvenFill,
-  maxOf,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
+  type Point,
   type TooltipRow,
+  densityOf,
+  drawSmoothPath,
+  maxOf,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class DensityPlotChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Density Plot", "density", { streamable: false, showStats: false, ...options });
     this.nameSeries([], [6]);
+    // No value axis: a density has no unit a reader would look up.
+    if (options?.padding?.left == null) this.pad.left = 16;
     this.start();
   }
 
@@ -61,29 +64,8 @@ export class DensityPlotChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    if (!(w > 0) || !(h > 0)) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const rows = this.curve();
-    const axis = this.valueScale(
-      rows.map((d: Row) => d.y),
-      1.15,
-    );
-    const base = PAD.top + h;
-    this.hoverIdx = hitEvenFill(
-      this.mx,
-      this.my,
-      rows.length,
-      PAD.left,
-      w,
-      (i: number) => base - axis.at(rows[i].y) * h,
-      base,
-      8,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = pointAt(this.mx, left, this.w - left - right, this.curve().length);
   }
 
   override render(): void {
@@ -98,21 +80,16 @@ export class DensityPlotChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.y),
-      1.15,
-    );
-    this.drawGrid(PAD.left, PAD.top, w, h, axis.steps);
+    const axis = this.valueScale(data.map((d: Row) => d.y));
+    this.rule(PAD.left, PAD.top + h, PAD.left + w, PAD.top + h, this.theme.gridStrong);
     const col = PALETTE[6];
-    const pts = [];
+    const pts: Point[] = [];
     for (let i = 0; i < data.length; i++) {
       const x = PAD.left + (i / (data.length - 1)) * w;
       const y = PAD.top + h - axis.at(data[i].y) * h;
       pts.push({ x: x, y: y });
     }
-    const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + h);
-    grad.addColorStop(0, rgba(col.a, 0.5));
-    grad.addColorStop(1, rgba(col.a, 0));
+    const grad = this.washDown(col.a, PAD.top, PAD.top + h, 0.36);
     ctx.beginPath();
     drawSmoothPath(ctx, pts);
     ctx.lineTo(pts[pts.length - 1].x, PAD.top + h);
@@ -126,16 +103,17 @@ export class DensityPlotChart extends ChartBase<Row> {
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
     const last = data[data.length - 1];
-    this.drawXAxis(PAD.left, PAD.top + h, w, fixedScale(data[0].x, last.x));
-    if (this.hoverIdx >= 0 && this.hoverIdx < pts.length) {
-      const hp = pts[this.hoverIdx];
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    this.drawRoundX(PAD.left, PAD.top + h, w, data[0].x, last.x);
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = PAD.left + (cursor.at / (data.length - 1)) * w;
+      this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
+      this.drawCursorDot(
+        x,
+        this.between(cursor.at, (i) => pts[i].y),
+        col.a,
+        cursor.alpha,
+      );
     }
   }
 }

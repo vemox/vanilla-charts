@@ -1,16 +1,17 @@
 import {
   ChartBase,
-  rgba,
-  roundRect,
+  type ChartOptions,
+  type Entrance,
+  type TooltipRow,
   cellBox,
   pointInCell,
-  type ChartOptions,
-  type TooltipRow,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class HeatmapChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Heatmap", "heatmap", { streamable: false, showStats: false, ...options });
     this.yField = "v";
@@ -108,17 +109,11 @@ export class HeatmapChart extends ChartBase<Row> {
       const x = left + d.c * cw,
         y = PAD.top + d.r * ch;
       const col = this.heatStop(t);
-      const alpha = 0.25 + t * 0.7;
-      const hov = i === this.hoverIdx;
       const box = cellBox(x, y, cw, ch);
       roundRect(ctx, box.x, box.y, box.w, box.h, box.r);
-      ctx.fillStyle = rgba(col, hov ? Math.min(1, alpha + 0.2) : alpha);
+      ctx.fillStyle = col;
       ctx.fill();
-      if (hov) {
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = this.theme.fg;
-        ctx.stroke();
-      }
+      this.outline(i);
     }
     ctx.fillStyle = this.theme.muted;
     ctx.font = FONT;

@@ -1,19 +1,20 @@
 import {
+  ChartBase,
+  type ChartOptions,
+  type Entrance,
+  type Point,
+  type TooltipRow,
+  densityOf,
+  drawSmoothPath,
   finiteRange,
   maxOf,
-  densityOf,
-  fixedScale,
   quartiles,
-  ChartBase,
-  rgba,
-  drawSmoothPath,
-  type ChartOptions,
-  type TooltipRow,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class RidgelineChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Ridgeline Plot", "ridgeline", { streamable: false, showStats: false, ...options });
     this.start();
@@ -67,8 +68,8 @@ export class RidgelineChart extends ChartBase<Row> {
     const data = this.rows();
     this.hoverIdx = -1;
     if (!data.length) return;
-    const left = this.gutter(70);
-    const w = this.w - left - 20,
+    const left = this.gutter(24);
+    const w = this.w - left - 12,
       h = this.h - 44,
       rowH = h / (data.length + 0.5),
       overlap = rowH * 1.5;
@@ -96,47 +97,47 @@ export class RidgelineChart extends ChartBase<Row> {
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const left = this.gutter(70);
-    const w = this.w - left - 20;
+    const left = this.gutter(24);
+    const w = this.w - left - 12;
     const h = this.h - 44;
     const rowH = h / (this.data.length + 0.5);
     const overlap = rowH * 1.5;
     if (data[0].values) {
       const { lo, hi } = this.range(data);
-      this.drawXAxis(left, 14 + h, w, fixedScale(lo, hi));
+      this.drawRoundX(left, 14 + h, w, lo, hi);
     }
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
       if (d.curve.length < 2) continue;
-      const hov = i === this.hoverIdx;
       const col = this.tone(d);
       const baseY = 14 + rowH * (i + 1.5);
-      const pts = [];
+      const pts: Point[] = [];
       for (let k = 0; k < d.curve.length; k++) {
         const x = left + (k / (d.curve.length - 1)) * w;
         const y = baseY - d.curve[k] * overlap;
         pts.push({ x: x, y: y });
       }
-      const grad = ctx.createLinearGradient(0, baseY - overlap, 0, baseY);
-      grad.addColorStop(0, rgba(col.a, hov ? 0.85 : 0.55));
-      grad.addColorStop(1, rgba(col.a, 0.08));
       ctx.beginPath();
       drawSmoothPath(ctx, pts);
       ctx.lineTo(pts[pts.length - 1].x, baseY);
       ctx.lineTo(pts[0].x, baseY);
       ctx.closePath();
-      ctx.fillStyle = grad;
+      // Opaque: a ridge hides what lies behind it, so the shapes stay readable.
+      ctx.fillStyle = this.theme.marker;
+      ctx.fill();
+      ctx.fillStyle = this.wash(col.a, this.tint(i, 0.55, 0.8, 0.2));
       ctx.fill();
       ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth * (hov ? 1 : 0.6);
+      ctx.lineWidth = this.lineWidth;
       ctx.beginPath();
       drawSmoothPath(ctx, pts);
       ctx.stroke();
+      this.rule(left, baseY, left + w, baseY, this.theme.gridStrong);
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.cut(d.label, left - 16), left - 10, baseY - 6);
+      ctx.fillText(this.cut(d.label, left - 16), left - 10, baseY - 5);
     }
   }
 }

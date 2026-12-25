@@ -1,51 +1,66 @@
 {
   "machine": "headless Chromium 158 on a 2-core cloud machine without a GPU",
-  "date": "19 December 2026",
+  "date": "25 December 2026",
   "results": {
+    "Line, arrays-1000000": {
+      "first": 3.9,
+      "redraw": 0.3,
+      "hover": 0.05
+    },
+    "Line, arrays-10000000": {
+      "first": 32,
+      "redraw": 0.4,
+      "hover": 0.05
+    },
+    "Line, arrays-100000000": {
+      "first": 307,
+      "redraw": 0.5,
+      "hover": 0.05
+    },
     "Line-10000": {
-      "first": 0.7,
-      "redraw": 0.14,
-      "hover": 0.01
+      "first": 0.9,
+      "redraw": 0.6,
+      "hover": 0.05
     },
     "Line-100000": {
-      "first": 5.3,
-      "redraw": 0.19,
-      "hover": 0
+      "first": 3.9,
+      "redraw": 1.9,
+      "hover": 0.05
     },
     "Line-1000000": {
-      "first": 29.4,
-      "redraw": 0.19,
-      "hover": 0.01
+      "first": 33,
+      "redraw": 0.3,
+      "hover": 0.05
     },
     "Area-10000": {
-      "first": 1,
-      "redraw": 0.35,
-      "hover": 0
+      "first": 0.9,
+      "redraw": 0.5,
+      "hover": 0.05
     },
     "Area-100000": {
-      "first": 5,
-      "redraw": 0.24,
-      "hover": 0
+      "first": 3.2,
+      "redraw": 0.6,
+      "hover": 0.05
     },
     "Area-1000000": {
-      "first": 23.2,
-      "redraw": 0.27,
-      "hover": 0
+      "first": 23,
+      "redraw": 0.4,
+      "hover": 0.05
     },
     "Scatter-10000": {
-      "first": 3.8,
-      "redraw": 2.84,
-      "hover": 0
+      "first": 4,
+      "redraw": 3,
+      "hover": 0.05
     },
     "Scatter-100000": {
-      "first": 11.2,
-      "redraw": 4.38,
-      "hover": 0.06
+      "first": 13,
+      "redraw": 4.3,
+      "hover": 0.05
     },
     "Scatter-1000000": {
-      "first": 102,
-      "redraw": 5.37,
-      "hover": 0.83
+      "first": 99,
+      "redraw": 5,
+      "hover": 0.9
     }
   }
 }

@@ -1,13 +1,15 @@
 import {
   type Bin,
-  binValues,
   ChartBase,
-  PALETTE,
-  rgba,
-  bandLayout,
-  hitColumn,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  barCorners,
+  binEdges,
+  binValues,
+  roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -18,6 +20,7 @@ export interface HistogramOptions extends ChartOptions {
 }
 
 export class HistogramChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: HistogramOptions) {
     super(container, "Histogram", "histogram", { streamable: false, showStats: false, ...options });
     this.labelMode = "slot";
@@ -86,29 +89,8 @@ export class HistogramChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const PAD = this.pad;
-    const data = this.bars();
-    if (data.length === 0) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const w = this.w - PAD.left - PAD.right,
-      h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.count),
-      1.2,
-    );
-    this.hoverIdx = hitColumn(
-      this.mx,
-      this.my,
-      PAD.left,
-      PAD.top + h,
-      w,
-      data.length,
-      (i: number) => PAD.top + h - axis.at(data[i].count) * h,
-      0.9,
-      1,
-    );
+    const { left, right } = this.pad;
+    this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.bars().length);
   }
 
   override render(): void {
@@ -123,24 +105,16 @@ export class HistogramChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(
-      data.map((d: Row) => d.count),
-      1.2,
-    );
+    const axis = this.valueScale(data.map((d: Row) => d.count));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
-    const band = bandLayout(w, data.length, 0.9);
     const col = PALETTE[0];
     for (let i = 0; i < data.length; i++) {
       const bh = axis.at(data[i].count) * h;
-      const bx = PAD.left + i * band.slot + (band.slot - band.size) / 2,
-        by = PAD.top + h - bh;
-      const hov = i === this.hoverIdx;
-      const grad = ctx.createLinearGradient(0, by, 0, PAD.top + h);
-      grad.addColorStop(0, col.a);
-      grad.addColorStop(1, rgba(col.b, 0.7));
-      ctx.globalAlpha = hov ? 1 : 0.9;
-      ctx.fillStyle = grad;
-      ctx.fillRect(bx, by, band.size, bh);
+      const bin = binEdges(w, data.length, i);
+      ctx.globalAlpha = this.focus(i);
+      ctx.fillStyle = col.a;
+      roundRect(ctx, PAD.left + bin.x, PAD.top + h - bh, bin.size, bh, barCorners(bin.size, bh, 2, "up"));
+      if (bh > 0) ctx.fill();
       ctx.globalAlpha = 1;
     }
     this.drawEdges(PAD.left, PAD.top + h, w);

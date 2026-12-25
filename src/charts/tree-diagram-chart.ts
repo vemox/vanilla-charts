@@ -1,13 +1,15 @@
 import {
   ChartBase,
-  buildTree,
-  rgba,
-  roundRect,
-  walkTree,
   type ChartOptions,
   type TooltipRow,
   type TreeNode,
   type TreeRow,
+  buildTree,
+  crisp,
+  hair,
+  mixColor,
+  roundRect,
+  walkTree,
 } from "../core.ts";
 
 interface Box {
@@ -20,10 +22,11 @@ interface Box {
   branch: number;
 }
 
-const BOX_H = 26;
+const BOX_H = 28;
 
 /** Top-down tree of any depth. Leaves share the width, parents sit above their children. */
 export class TreeDiagramChart extends ChartBase<TreeRow> {
+  protected override morphs = false;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Tree Diagram", "treediagram", { streamable: false, showStats: false, ...options });
     this.start();
@@ -98,34 +101,37 @@ export class TreeDiagramChart extends ChartBase<TreeRow> {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.w, this.h);
     const boxes = this.boxes();
-    ctx.strokeStyle = this.theme.gridStrong;
-    ctx.lineWidth = 1.4;
+    // One path, so crossings of the translucent line do not turn darker.
+    ctx.strokeStyle = this.theme.hairline;
+    ctx.lineWidth = hair(this.css.ruleWidth);
+    ctx.lineJoin = "miter";
     ctx.beginPath();
     for (const { parent, x, y } of boxes) {
       if (!parent) continue;
-      const mid = (parent.y + y) / 2;
-      ctx.moveTo(parent.x, parent.y);
-      ctx.bezierCurveTo(parent.x, mid, x, mid, x, y);
+      const mid = crisp((parent.y + y) / 2);
+      ctx.moveTo(crisp(parent.x), parent.y);
+      ctx.lineTo(crisp(parent.x), mid);
+      ctx.lineTo(crisp(x), mid);
+      ctx.lineTo(crisp(x), y);
     }
     ctx.stroke();
-    const font = this.textFont(700, 10);
+    const font = this.textFont(600, 11);
+    const narrow = this.textFont(600, 9.5);
     boxes.forEach((box, i) => {
       const color = this.tone({ idx: box.branch, color: box.node.color }).a;
       const left = box.x - box.w / 2;
       const top = box.y - BOX_H / 2;
-      // An opaque plate first, so links do not show through a translucent box.
-      roundRect(ctx, left, top, box.w, BOX_H, 8);
-      ctx.fillStyle = this.theme.bg;
-      ctx.fill();
-      const fill = rgba(color, i === this.hoverIdx ? 1 : 0.8);
-      ctx.fillStyle = fill;
+      roundRect(ctx, left, top, box.w, BOX_H, 6);
+      ctx.fillStyle = mixColor(this.theme.marker, color, this.focus(i, 0.45));
       ctx.fill();
       if (box.w < 22) return;
-      ctx.fillStyle = this.textOn(fill);
-      ctx.font = font;
+      ctx.fillStyle = this.textOn(color);
+      const small = box.w < 60;
+      const face = small ? narrow : font;
+      ctx.font = face;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.cut(box.node.label, box.w - 10, font), box.x, box.y);
+      ctx.fillText(this.cut(box.node.label, box.w - (small ? 4 : 10), face), box.x, box.y);
     });
   }
 }

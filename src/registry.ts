@@ -208,7 +208,7 @@ export const CHART_REGISTRY: readonly RegistryEntry[] = [
     className: "DonutChart",
     category: "Composition",
     Ctor: DonutChart,
-    summary: "Parts of a whole with labelled leaders.",
+    summary: "Parts of a whole, with the total in the middle.",
   },
   {
     key: "gauge",

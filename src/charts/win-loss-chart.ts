@@ -1,17 +1,18 @@
 import {
   ChartBase,
-  rgba,
-  bandLayout,
-  roundRect,
-  fitRadius,
-  hitColumnSpan,
   type ChartOptions,
+  type Entrance,
   type TooltipRow,
+  bandLayout,
+  barCorners,
+  roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class WinLossChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Win / Loss", "winloss", { streamable: true, showStats: false, mini: true, ...options });
     this.start();
@@ -48,25 +49,7 @@ export class WinLossChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    if (!data.length) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const h = this.h,
-      mid = h / 2,
-      bh = h * 0.28;
-    this.hoverIdx = hitColumnSpan(
-      this.mx,
-      this.my,
-      0,
-      this.w,
-      data.length,
-      (i: number) => (data[i].win ? mid - bh - 2 : mid + 2),
-      (i: number) => (data[i].win ? mid - 2 : mid + 2 + bh),
-      0.66,
-      2,
-    );
+    this.hoverIdx = slotAt(this.mx, 0, this.w, this.data.length);
   }
 
   override render(): void {
@@ -80,29 +63,33 @@ export class WinLossChart extends ChartBase<Row> {
     }
     const w = this.w,
       h = this.h;
-    const mid = h / 2;
+    const mid = Math.round(h / 2) + 8;
     const band = bandLayout(w, this.data.length, 0.66);
     const wins = data.filter((d: Row) => d.win).length;
     ctx.fillStyle = this.theme.fg;
-    ctx.font = this.textFont(700, 11);
+    ctx.font = this.textFont(600, 12);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText(wins + "W / " + (this.data.length - wins) + "L", 4, 2);
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const bx = i * band.slot + (band.slot - band.size) / 2;
-      const bh = h * 0.28;
+      const bh = Math.round(h * 0.3);
       const col = d.win ? this.theme.good : this.theme.bad;
-      ctx.fillStyle = hov ? col : rgba(col, 0.75);
-      const by = d.win ? mid - bh - 2 : mid + 2;
-      roundRect(ctx, bx, by, band.size, bh, fitRadius(band.size, bh, this.barRadius * 0.5));
+      ctx.fillStyle = col;
+      ctx.globalAlpha = this.focus(i);
+      const by = d.win ? mid - bh - 1 : mid + 2;
+      roundRect(
+        ctx,
+        bx,
+        by,
+        band.size,
+        bh,
+        barCorners(band.size, bh, this.barRadius * 0.5, d.win ? "up" : "down"),
+      );
       ctx.fill();
     }
-    ctx.strokeStyle = this.theme.gridStrong;
-    ctx.beginPath();
-    ctx.moveTo(0, mid);
-    ctx.lineTo(w, mid);
-    ctx.stroke();
+    ctx.globalAlpha = 1;
+    this.rule(0, mid, w, mid, this.theme.gridStrong);
   }
 }

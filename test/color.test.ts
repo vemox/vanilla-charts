@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { overlayTheme } from "../src/css-theme.ts";
 import { fmtStep, isCardToken, luminance, mixColor, parseColor, readableOn, rgba } from "../src/math.ts";
-import { DARK_THEME, LIGHT_THEME } from "../src/theme.ts";
+import { DARK_THEME, LIGHT_THEME, PALETTE_LIGHT, PALETTE_RAW, resolveTheme } from "../src/theme.ts";
 
 const contrast = (a: string, b: string) => {
   const [x, y] = [luminance(parseColor(a)), luminance(parseColor(b))].sort((p, q) => q - p);
@@ -67,5 +67,33 @@ describe("new variables", () => {
     assert.equal(isCardToken("var(--cc-good)"), true);
     assert.equal(isCardToken("var(--evil)"), false);
     assert.equal(isCardToken("var(--cc-good, url(x))"), false);
+  });
+});
+
+describe("gaps and rings", () => {
+  it("take the color of the card", () => {
+    assert.equal(resolveTheme({ name: "light", bg: "#f3f1ec" }).marker, "#f3f1ec");
+    assert.equal(resolveTheme({ bg: "#102030", marker: "#ffffff" }).marker, "#ffffff");
+    assert.deepEqual(
+      parseColor(resolveTheme({ bg: "transparent" }).marker),
+      parseColor(resolveTheme("dark").marker),
+    );
+    assert.equal(
+      overlayTheme(resolveTheme("dark"), { "--charts-background": "#f3f1ec" }).theme.marker,
+      "#f3f1ec",
+    );
+    // Half white over the stock dark card.
+    assert.equal(parseColor(resolveTheme({ bg: "rgba(255,255,255,0.5)" }).marker).a, 1);
+  });
+});
+
+describe("palettes", () => {
+  it("reads on their card: 3:1 or more for every series", () => {
+    for (const [palette, card] of [
+      [PALETTE_RAW, DARK_THEME.bg],
+      [PALETTE_LIGHT, LIGHT_THEME.bg],
+    ] as const) {
+      for (const { a } of palette) assert.ok(contrast(a, card) >= 3, `${a} on ${card}`);
+    }
   });
 });

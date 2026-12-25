@@ -53,7 +53,7 @@
   /* Alone on its row the headline takes the full width. */
   @media (width < 64rem) {
     .hero__title {
-      font-size: 18.6vw;
+      font-size: 15.2vw;
     }
   }
   .hero__lead {
@@ -66,32 +66,22 @@
 
   .strip__plot {
     @apply border-y border-line;
-    --charts-line-width: 1px;
     --charts-series-1: var(--color-mark);
+    --charts-zoom-padding: 12px var(--spacing-gutter);
+    --charts-zoom-radius: 3px;
+    --charts-zoom-border-color: var(--color-line);
   }
-  .strip__plot,
   .strip__plot .cc-plot {
     height: clamp(15rem, 40svh, 25rem);
   }
   .strip__plot .cc-plot {
     min-height: 0;
   }
-  /* The trace is drawn left to right once, the way a chart recorder does it. */
-  @media (prefers-reduced-motion: no-preference) {
-    .strip__plot[data-drawn] .cc-canvas {
-      animation: trace 900ms cubic-bezier(0.3, 0, 0.2, 1);
-    }
-  }
-  @keyframes trace {
-    from {
-      clip-path: inset(0 100% 0 0);
-    }
-    to {
-      clip-path: inset(0);
-    }
+  .strip__plot[aria-busy] .cc-plot {
+    opacity: 0.4;
   }
   .readouts {
-    @apply grid grid-cols-2 border-b border-line lg:grid-cols-[auto_1fr_1fr_1.4fr];
+    @apply grid grid-cols-2 border-b border-line lg:grid-cols-[auto_1fr_1.2fr_1fr_1.2fr];
   }
   .readout {
     @apply min-w-0 border-l border-line px-4 py-4 first:border-l-0 lg:px-6;
@@ -119,7 +109,10 @@
       @apply border-l-0 pl-gutter;
     }
     .readout:nth-child(4) {
-      @apply col-span-2 border-t border-l-0 border-line pl-gutter;
+      @apply border-l-0 pl-gutter;
+    }
+    .readout:nth-child(n + 4) {
+      @apply border-t border-line;
     }
     /* Nothing hovers on a phone, so the line starts with the numbers. */
     .readout__value {

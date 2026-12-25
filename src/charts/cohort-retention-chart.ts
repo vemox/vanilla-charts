@@ -1,14 +1,15 @@
 import {
-  maxOf,
-  clamp,
   ChartBase,
-  PALETTE,
-  rgba,
-  roundRect,
-  cellBox,
-  pointInCell,
   type ChartOptions,
+  type Entrance,
+  PALETTE,
   type TooltipRow,
+  cellBox,
+  clamp,
+  maxOf,
+  mixColor,
+  pointInCell,
+  roundRect,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -17,6 +18,7 @@ type Row = Record<string, any>;
 const LAST = 999;
 
 export class CohortRetentionChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Cohort Retention", "cohortretention", {
       streamable: false,
@@ -97,28 +99,28 @@ export class CohortRetentionChart extends ChartBase<Row> {
       ctx.fillText(this.cut(size.names[r], padLeft - 14), padLeft - 8, r * ch + ch / 2);
     this.drawXLabels(
       padLeft,
-      h - 2,
+      h,
       w,
       Array.from({ length: size.cols }, (_, i) => String(i)),
       "slot",
     );
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
-      const hov = i === this.hoverIdx;
       const x = padLeft + d.period * cw,
         y = d.cohort * ch;
       const t = clamp(d.value / this.full, 0, 1);
       const box = cellBox(x, y, cw, ch);
       roundRect(ctx, box.x, box.y, box.w, box.h, box.r);
-      const fill = hov ? this.theme.fg : rgba(PALETTE[0].a, 0.15 + t * 0.8);
+      const fill = mixColor(this.theme.marker, PALETTE[0].a, 0.16 + t * 0.84);
       ctx.fillStyle = fill;
       ctx.fill();
+      this.outline(i);
       if (cw > 28) {
         ctx.fillStyle = this.textOn(fill);
-        ctx.font = this.textFont(600, 9);
+        ctx.font = this.textFont(600, cw > 40 ? 11 : 9);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(this.percent(d.value), x + cw / 2, y + ch / 2);
+        this.cellText(x + cw / 2, () => ctx.fillText(this.percent(d.value), x + cw / 2, y + ch / 2));
       }
     }
   }

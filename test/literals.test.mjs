@@ -31,3 +31,26 @@ describe("charts paint from the theme", () => {
     assert.deepEqual(scan(/\d+px\s+(?:"|'|Inter|[A-Z][a-z]+,)|sans-serif/), []);
   });
 });
+
+describe("the CSS reference", () => {
+  const root = join(dir, "../..");
+  const read = (path) => readFileSync(join(root, path), "utf8");
+  // `--charts-tooltip-*` in a comment is a family of names, and so is the series.
+  const names = (text) =>
+    new Set((text.match(/--charts-[a-z0-9-]+\*?/g) ?? []).filter((name) => !/-series-|[-*]$/.test(name)));
+  const used = names(read("src/style.css") + read("src/css-theme.ts"));
+  const told = names(read("docs/css-variables.md"));
+
+  it("lists every variable that the code reads", () => {
+    assert.deepEqual(
+      [...used].filter((name) => !told.has(name)),
+      [],
+    );
+  });
+  it("lists no variable that nothing reads", () => {
+    assert.deepEqual(
+      [...told].filter((name) => !used.has(name)),
+      [],
+    );
+  });
+});

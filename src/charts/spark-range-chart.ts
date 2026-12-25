@@ -1,19 +1,22 @@
 import {
   ChartBase,
+  type ChartOptions,
+  type Entrance,
   PALETTE,
+  type Point,
+  type TooltipRow,
   clamp,
-  rgba,
   drawSmoothPath,
-  nearestSmoothSeries,
+  fillBox,
   maxOf,
   minOf,
-  type ChartOptions,
-  type TooltipRow,
+  pointAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class SparkRangeChart extends ChartBase<Row> {
+  protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spark Range", "sparkrange", {
       streamable: true,
@@ -47,27 +50,7 @@ export class SparkRangeChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const data = this.rows();
-    if (data.length < 2) {
-      this.hoverIdx = -1;
-      return;
-    }
-    const vals = data.map((d: Row) => d.y);
-    const maxY = maxOf(vals),
-      minY = minOf(vals);
-    const w = this.w,
-      h = this.h - 4;
-    const span = maxY - minY || 1;
-    const hit = nearestSmoothSeries(
-      this.mx,
-      this.my,
-      data.length,
-      (i: number) => (i / (data.length - 1)) * w,
-      (_s: number, i: number) => 2 + h - ((data[i].y - minY) / span) * h,
-      1,
-      10,
-    );
-    this.hoverIdx = hit ? hit.sourceIndex : -1;
+    this.hoverIdx = pointAt(this.mx, 4, this.w - 10, this.data.length);
   }
 
   override render(): void {
@@ -83,13 +66,13 @@ export class SparkRangeChart extends ChartBase<Row> {
     const maxY = maxOf(vals),
       minY = minOf(vals);
     const w = this.w,
-      h = this.h - 4;
-    ctx.fillStyle = rgba(PALETTE[1].a, 0.12);
-    ctx.fillRect(0, 2, w, h);
-    const pts = [];
+      h = this.h - 30;
+    ctx.fillStyle = this.wash(PALETTE[1].a, 0.12);
+    fillBox(ctx, 0, 20, w, h + 8);
+    const pts: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
-      const x = (i / (this.data.length - 1)) * w;
-      const y = 2 + h - ((data[i].y - minY) / (maxY - minY || 1)) * h;
+      const x = 4 + (i / (this.data.length - 1)) * (w - 10);
+      const y = 24 + h - ((data[i].y - minY) / (maxY - minY || 1)) * h;
       pts.push({ x: x, y: y });
     }
     ctx.beginPath();
@@ -98,15 +81,22 @@ export class SparkRangeChart extends ChartBase<Row> {
     ctx.lineWidth = this.lineWidth;
     ctx.stroke();
     const last = data[this.data.length - 1];
-    const lastY = 2 + h - ((last.y - minY) / (maxY - minY || 1)) * h;
-    ctx.beginPath();
-    ctx.arc(w - 4, lastY, 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = PALETTE[1].a;
-    ctx.fill();
+    const lastY = 24 + h - ((last.y - minY) / (maxY - minY || 1)) * h;
+    this.dot(w - 6, lastY, this.pointRadius, PALETTE[1].a);
+    const cursor = this.cursor();
+    if (cursor) {
+      const x = this.between(cursor.at, (i) => pts[i].x);
+      this.drawCursorDot(
+        x,
+        this.between(cursor.at, (i) => pts[i].y),
+        PALETTE[1].a,
+        cursor.alpha,
+      );
+    }
     ctx.fillStyle = this.theme.muted;
-    ctx.font = this.textFont(600, 9);
+    ctx.font = this.textFont(500, 11);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Low ${this.short(minY)}, high ${this.short(maxY)}`, 4, 4);
+    ctx.fillText(`Low ${this.short(minY)}, high ${this.short(maxY)}`, 2, 0);
   }
 }
