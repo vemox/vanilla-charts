@@ -5,7 +5,9 @@ import {
   PALETTE,
   type Point,
   type TooltipRow,
+  fillArea,
   pointAt,
+  strokeLine,
   sumOf,
 } from "../core.ts";
 
@@ -82,21 +84,8 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
         botPts.push({ x: x, y: yBot });
         cum[i] = base + fracVal;
       }
-      ctx.beginPath();
-      ctx.moveTo(topPts[0].x, topPts[0].y);
-      for (let p = 1; p < topPts.length; p++) ctx.lineTo(topPts[p].x, topPts[p].y);
-      for (let q = botPts.length - 1; q >= 0; q--) ctx.lineTo(botPts[q].x, botPts[q].y);
-      ctx.closePath();
-      ctx.fillStyle = col.a;
-      ctx.fill();
-      if (s === count - 1) continue;
-      ctx.strokeStyle = this.theme.marker;
-      ctx.lineWidth = Math.max(0.01, this.css.gap / 2);
-      ctx.beginPath();
-      for (let p2 = 0; p2 < topPts.length; p2++) {
-        p2 === 0 ? ctx.moveTo(topPts[p2].x, topPts[p2].y) : ctx.lineTo(topPts[p2].x, topPts[p2].y);
-      }
-      ctx.stroke();
+      fillArea(ctx, topPts, botPts, col.a);
+      if (s < count - 1) strokeLine(ctx, topPts, this.theme.marker, Math.max(0.01, this.css.gap / 2));
     }
     const cursor = this.cursor();
     if (cursor) {

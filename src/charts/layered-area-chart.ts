@@ -6,7 +6,9 @@ import {
   type Point,
   type Scale,
   type TooltipRow,
+  fillArea,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -73,21 +75,8 @@ export class LayeredAreaChart extends ChartBase<Row> {
         const y = PAD.top + h - axis.at(data[i].values?.[s] ?? 0) * h;
         pts.push({ x: x, y: y });
       }
-      const grad = this.washDown(col.a, PAD.top, PAD.top + h, 0.32);
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, base);
-      for (let p = 0; p < pts.length; p++) ctx.lineTo(pts[p].x, pts[p].y);
-      ctx.lineTo(pts[pts.length - 1].x, base);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.beginPath();
-      for (let q = 0; q < pts.length; q++) {
-        q === 0 ? ctx.moveTo(pts[q].x, pts[q].y) : ctx.lineTo(pts[q].x, pts[q].y);
-      }
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth;
-      ctx.stroke();
+      fillArea(ctx, pts, base, this.washDown(col.a, PAD.top, PAD.top + h, 0.32));
+      strokeLine(ctx, pts, col.a, this.lineWidth);
     }
     const cursor = this.cursor();
     if (cursor) {

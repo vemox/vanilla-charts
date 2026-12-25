@@ -1,6 +1,6 @@
 {
   "name": "@vemox/vanilla-charts",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "128 canvas charts for plain TypeScript and JavaScript. One render loop, CSS variables for theming, no runtime dependencies.",
   "keywords": [
     "charts",

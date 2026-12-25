@@ -6,11 +6,11 @@ import {
   type Point,
   type TooltipRow,
   barCorners,
-  drawSmoothPath,
   maxOf,
   minOf,
   roundRect,
   slotAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -96,11 +96,7 @@ export class SparkComboChart extends ChartBase<Row> {
       const y = 4 + h * 0.5 - ((data[j].line - minL) / (maxL - minL || 1)) * (h * 0.45);
       pts.push({ x: x, y: y });
     }
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = PALETTE[4].a;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    strokeLine(ctx, pts, PALETTE[4].a, this.lineWidth, "smooth");
     pts.forEach((point, i) => this.drawCursorDot(point.x, point.y, PALETTE[4].a, this.lit(i)));
   }
 }

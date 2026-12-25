@@ -1,24 +1,11 @@
-import { LineChart, type SeriesIndex } from "@vemox/vanilla-charts";
+import { LineChart } from "@vemox/vanilla-charts";
 import { find } from "../lib/dom.js";
-import Rows from "../lib/rows.worker.ts?worker&inline";
+import { RowMakers } from "../lib/rows.js";
 import { currentTheme } from "../lib/theme.js";
-
-interface Batch {
-  count: number;
-  y: Float32Array;
-  index: SeriesIndex;
-  spent: number;
-  error?: string;
-}
+import { wave } from "../lib/wave.js";
 
 const whole = new Intl.NumberFormat("en-US");
 const ms = (time: number) => `${time.toFixed(time < 10 ? 1 : 0)} ms`;
-
-/** 100M rows are 400 MB of numbers. Phones and small machines get up to 10M. */
-export function roomy(): boolean {
-  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
-  return memory >= 8 && !matchMedia("(pointer: coarse)").matches;
-}
 
 export function mountHero(): void {
   const host = find("[data-hero-plot]");
@@ -27,7 +14,6 @@ export function mountHero(): void {
   const view = find("[data-hero-view]");
   const index = find("[data-hero-index]");
   const picker = find("[data-hero-rows]");
-  if (!roomy()) picker.querySelector("[data-large]")?.remove();
 
   const chart = new LineChart(host, {
     theme: currentTheme(),
@@ -52,37 +38,33 @@ export function mountHero(): void {
     time.textContent = ms([...spent].sort((a, b) => a - b)[spent.length >> 1]);
   };
 
-  const worker = new Rows();
+  const makers = new RowMakers();
   let shown = 0;
-  let wanted = 0;
-  const show = (count: number) => {
-    wanted = count;
-    index.textContent = "Making rows";
+  const show = async (count: number) => {
+    index.textContent = "Working";
     host.setAttribute("aria-busy", "true");
-    // Let go of the last rows first. Two sets of a hundred million are 800 MB.
-    chart.setData([]);
-    worker.postMessage(count);
-  };
-  worker.addEventListener("message", ({ data }: MessageEvent<Batch>) => {
-    if (data.count !== wanted) return;
-    host.removeAttribute("aria-busy");
-    if (data.error) {
+    try {
+      const rows = await makers.make(count);
+      if (!rows) return;
+      spent.length = 0;
+      // Only the index stays in memory, 21 MB for a hundred million rows. The chart asks for the
+      // rows around the view once it is close enough to show single ones.
+      const read = (from: number, to: number) => wave(new Float32Array(to - from), from, count);
+      chart.setArrays({ index: rows.index, read });
+      if (shown === 0) chart.replay();
+      shown = count;
+      index.textContent = ms(rows.spent);
+    } catch {
       index.textContent = "Not enough memory";
-      const back = picker.querySelector<HTMLInputElement>(`input[value="${shown || 100_000}"]`);
+      const back = picker.querySelector<HTMLInputElement>(`input[value="${shown}"]`);
       if (back) back.checked = true;
-      if (wanted !== (shown || 100_000)) show(shown || 100_000);
-      return;
     }
-    shown = data.count;
-    spent.length = 0;
-    chart.setArrays({ y: data.y, index: data.index });
-    chart.replay();
-    index.textContent = ms(data.spent);
-  });
+    host.removeAttribute("aria-busy");
+  };
 
   picker.addEventListener("change", (event) => {
     const value = Number((event.target as HTMLInputElement).value);
-    if (value > 0) show(value);
+    if (value > 0) void show(value);
   });
   // The axis starts where the page text starts.
   const margin = find(".hero");
@@ -93,5 +75,5 @@ export function mountHero(): void {
 
   // A browser can restore the radio from the last visit. Draw what it shows.
   const checked = picker.querySelector<HTMLInputElement>("input:checked");
-  show(Number(checked?.value ?? 1_000_000));
+  void show(Number(checked?.value ?? 100_000_000));
 }

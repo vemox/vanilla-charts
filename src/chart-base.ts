@@ -109,6 +109,8 @@ export type Shaped = Record<string, any>;
 
 /** Above this many rows an in-place edit needs `bumpData()`. Below it, every draw rereads the rows. */
 const REREAD = 5000;
+/** The same for the numbers in lists of values that rows hold. */
+const REREAD_VALUES = 20_000;
 
 /** Longest dataset that moves row by row to the next one. */
 const MORPH = 2000;
@@ -235,7 +237,7 @@ export class ChartBase<T extends object = ChartDatum> {
   protected _onError: ChartOptions["onError"];
   private _pending: T[] = [];
   private _shaped: { gen: number; length: number; rows: Shaped[] } | null = null;
-  private _derived: { from: Shaped[]; key: string; rows: Shaped[] } | null = null;
+  private _derived: { from: readonly Shaped[]; key: string; rows: readonly object[] } | null = null;
   private _axes = new Map<string, Map<string, number>>();
   private _scales = new Map<string, { gen: number; length: number; scale: Scale }>();
   private _fade = new HoverFade();
@@ -329,7 +331,7 @@ export class ChartBase<T extends object = ChartDatum> {
     const draw = this.render.bind(this);
     this.render = () => {
       this.applyStyles();
-      if (this.data.length <= REREAD) this.reread();
+      if (this.small()) this.reread();
       const depth = pushStyleHost(this);
       this.useSizes();
       if (!this._stepped) this.settle();
@@ -547,6 +549,11 @@ export class ChartBase<T extends object = ChartDatum> {
     if (strip.width === width && strip.height === height) return;
     strip.width = width;
     strip.height = height;
+  }
+
+  /** Paint the overview strip again with the next frame. */
+  protected redrawStrip(): void {
+    this._stripKey = "";
   }
 
   private paintStrip(): void {
@@ -1110,9 +1117,9 @@ export class ChartBase<T extends object = ChartDatum> {
   }
 
   /** Keep the result of costly work on `rows()` until the rows change. `key` names what else it depends on. */
-  protected derived(from: Shaped[], key: string, make: () => Shaped[]): Shaped[] {
+  protected derived<T extends object>(from: readonly Shaped[], key: string, make: () => T[]): T[] {
     const kept = this._derived;
-    if (kept?.from === from && kept.key === key) return kept.rows;
+    if (kept?.from === from && kept.key === key) return kept.rows as T[];
     const rows = make();
     this._derived = { from, key, rows };
     return rows;
@@ -1125,6 +1132,14 @@ export class ChartBase<T extends object = ChartDatum> {
     if (Math.abs(left - this.pad.left) < 1) return false;
     this.pad.left = left;
     return true;
+  }
+
+  /** Few enough values to read all of them again for every draw. */
+  private small(): boolean {
+    if (this.data.length > REREAD) return false;
+    let values = 0;
+    for (const row of this.data as Shaped[]) values += Array.isArray(row?.values) ? row.values.length : 1;
+    return values <= REREAD_VALUES;
   }
 
   /** Forget prepared rows and scales, so an edit in place shows on this draw. */
@@ -1186,8 +1201,13 @@ export class ChartBase<T extends object = ChartDatum> {
   /** Cut text that is wider than `width` and end it with an ellipsis. */
   protected cut(text: string, width: number, font: string = this.font): string {
     if (measureText(this.ctx, font, text) <= width) return text;
-    let end = text.length;
-    while (end > 1 && measureText(this.ctx, font, text.slice(0, end) + "…") > width) end--;
+    let end = 1;
+    // The longest beginning that fits.
+    for (let over = text.length; over - end > 1;) {
+      const half = (end + over) >> 1;
+      if (measureText(this.ctx, font, text.slice(0, half) + "…") > width) over = half;
+      else end = half;
+    }
     return text.slice(0, end).trimEnd() + "…";
   }
 

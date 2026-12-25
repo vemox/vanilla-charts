@@ -6,11 +6,11 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
   fillBox,
   maxOf,
   minOf,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -75,11 +75,7 @@ export class SparkRangeChart extends ChartBase<Row> {
       const y = 24 + h - ((data[i].y - minY) / (maxY - minY || 1)) * h;
       pts.push({ x: x, y: y });
     }
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = PALETTE[1].a;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    strokeLine(ctx, pts, PALETTE[1].a, this.lineWidth, "smooth");
     const last = data[this.data.length - 1];
     const lastY = 24 + h - ((last.y - minY) / (maxY - minY || 1)) * h;
     this.dot(w - 6, lastY, this.pointRadius, PALETTE[1].a);

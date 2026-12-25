@@ -3,23 +3,38 @@ import type { Point } from "./types.ts";
 type Ctx = CanvasRenderingContext2D;
 type Fill = string | CanvasGradient | CanvasPattern;
 
-const textWidthCache = new Map<string, number>();
+/** Widths by font, then by text. When `young` is full it becomes `old`, so texts in use stay. */
+let young = new Map<string, Map<string, number>>();
+let old = new Map<string, Map<string, number>>();
+let widths = 0;
+const KEEP = 20_000;
 
 export function measureText(ctx: Ctx, font: string, text: string): number {
-  const key = font + "\0" + text;
-  const hit = textWidthCache.get(key);
+  let list = young.get(font);
+  const hit = list?.get(text);
   if (hit !== undefined) return hit;
-  const prev = ctx.font;
-  ctx.font = font;
-  const w = ctx.measureText(text).width;
-  ctx.font = prev;
-  if (textWidthCache.size > 4000) textWidthCache.clear();
-  textWidthCache.set(key, w);
-  return w;
+  let width = old.get(font)?.get(text);
+  if (width === undefined) {
+    const before = ctx.font;
+    if (before !== font) ctx.font = font;
+    width = ctx.measureText(text).width;
+    if (before !== font) ctx.font = before;
+  }
+  if (widths++ >= KEEP) {
+    old = young;
+    young = new Map();
+    widths = 0;
+    list = undefined;
+  }
+  if (!list) young.set(font, (list = new Map()));
+  list.set(text, width);
+  return width;
 }
 
 export function clearTextCache(): void {
-  textWidthCache.clear();
+  young.clear();
+  old.clear();
+  widths = 0;
 }
 
 let ratio = 1;
@@ -27,6 +42,10 @@ let ratio = 1;
 /** Device pixels per CSS pixel of the canvas in use. `ChartBase` sets it before it draws or hit-tests. */
 export function setPixelRatio(value: number): void {
   ratio = value > 0 && Number.isFinite(value) ? value : 1;
+}
+
+export function pixelRatio(): number {
+  return ratio;
 }
 
 /** Nearest edge between two device pixels. A fill that ends here has no gray fringe. */
@@ -204,7 +223,7 @@ export function fillSmoothBand(ctx: Ctx, topPts: readonly Point[], botPts: reado
   ctx.closePath();
 }
 
-function traceSmooth(ctx: Ctx, pts: readonly Point[], reverse: boolean, move: boolean): void {
+export function traceSmooth(ctx: Ctx, pts: readonly Point[], reverse: boolean, move: boolean): void {
   const n = pts.length;
   if (n < 2) return;
   const at = (i: number): Point => (reverse ? pts[n - 1 - i] : pts[i]);

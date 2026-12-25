@@ -67,7 +67,10 @@ const chart = new LineChart(element, {
 
 // Drag, Ctrl or ⌘ and the wheel, pinch, or + − 0. Or from code:
 chart.zoomTo(2_000_000, 2_500_000);
-chart.resetZoom();`,
+chart.resetZoom();
+
+// On a phone: only the index in memory, and the rows read when they come into view.
+chart.setArrays({ index, read: (from, to) => loadRows(from, to) });`,
   },
   {
     name: "Turn motion off",

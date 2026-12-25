@@ -4,8 +4,9 @@ import {
   type Entrance,
   type Point,
   type TooltipRow,
-  fillSmoothBand,
+  fillArea,
   maxOf,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -117,15 +118,13 @@ export class BumpAreaChart extends ChartBase<Row> {
         topPts.push({ x: PAD.left + (t2 / (p - 1)) * w, y: y0 });
         botPts.push({ x: PAD.left + (t2 / (p - 1)) * w, y: y0 + bandH });
       }
-      fillSmoothBand(ctx, topPts, botPts);
       ctx.globalAlpha = this.focus(s, 0.25);
-      ctx.fillStyle = col.a;
-      ctx.fill();
+      fillArea(ctx, topPts, botPts, col.a, "smooth");
       ctx.globalAlpha = 1;
       // Bands that cross are parted by a line of the card.
-      ctx.strokeStyle = this.theme.marker;
-      ctx.lineWidth = Math.max(0.01, this.css.gap / 2);
-      ctx.stroke();
+      const seam = Math.max(0.01, this.css.gap / 2);
+      strokeLine(ctx, topPts, this.theme.marker, seam, "smooth");
+      strokeLine(ctx, botPts, this.theme.marker, seam, "smooth");
     }
     ctx.fillStyle = this.theme.muted;
     ctx.font = FONT;

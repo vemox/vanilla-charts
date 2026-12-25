@@ -61,9 +61,9 @@
             <p class="readout__label" id="rows-label">Rows in the chart</p>
             <div class="segments" data-hero-rows>
               <label class="segments__item"><input type="radio" name="rows" value="100000" />100k</label>
-              <label class="segments__item"><input type="radio" name="rows" value="1000000" checked />1M</label>
+              <label class="segments__item"><input type="radio" name="rows" value="1000000" />1M</label>
               <label class="segments__item"><input type="radio" name="rows" value="10000000" />10M</label>
-              <label class="segments__item" data-large><input type="radio" name="rows" value="100000000" />100M</label>
+              <label class="segments__item"><input type="radio" name="rows" value="100000000" checked />100M</label>
             </div>
           </div>
           <div class="readout">
@@ -79,14 +79,14 @@
             <p class="readout__value" data-hero-drawn>–</p>
           </div>
           <div class="readout">
-            <p class="readout__label">Index, built once in a worker</p>
+            <p class="readout__label">Rows made and indexed in workers</p>
             <p class="readout__value" data-hero-index role="status">–</p>
           </div>
         </div>
         <p class="strip__note">
           Three spikes in the data are one row wide, and they show at every size, because the chart keeps the lowest and
           highest row of every pixel. Drag over the plot to zoom in, or hold <kbd class="key">Ctrl</kbd> or
-          <kbd class="key">⌘</kbd> and turn the wheel. Far enough in, the band becomes a line and then single points.
+          <kbd class="key">⌘</kbd> and turn the wheel. On a touch screen, spread two fingers. Far enough in, the band becomes a line and then single points.
         </p>
       </section>
 
@@ -159,7 +159,7 @@
         <dl class="spec__list">
           <div class="spec__row">
             <dt>Size</dt>
-            <dd>A page with one line chart loads 34 kB gzipped, core included. All 128 charts are 118 kB. What you do not import stays out of the bundle.</dd>
+            <dd>A page with one line chart loads 37 kB gzipped, core included. All 128 charts are 122 kB. What you do not import stays out of the bundle.</dd>
           </div>
           <div class="spec__row">
             <dt>Rendering</dt>
@@ -167,7 +167,7 @@
           </div>
           <div class="spec__row">
             <dt>Data</dt>
-            <dd>A chart keeps your array instead of copying it. <code>appendData</code> queues rows and applies them once per frame. Line and area charts also take plain number arrays, up to a hundred million rows and more.</dd>
+            <dd>A chart keeps your array instead of copying it. <code>appendData</code> queues rows and applies them once per frame. Line and area charts also take plain number arrays, up to a hundred million rows and more. On a phone, 21 MB of index are enough for those. The rows are read as you zoom in.</dd>
           </div>
           <div class="spec__row">
             <dt>Motion</dt>

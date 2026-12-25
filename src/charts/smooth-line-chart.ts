@@ -6,8 +6,8 @@ import {
   type Point,
   type Scale,
   type TooltipRow,
-  drawSmoothPath,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -93,14 +93,7 @@ export class SmoothLineChart extends ChartBase<Row> {
         if (Number.isFinite(y)) pts.push({ x, y });
       }
       if (pts.length < 2) continue;
-      ctx.save();
-      ctx.beginPath();
-      drawSmoothPath(ctx, pts);
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth;
-      ctx.lineJoin = "round";
-      ctx.stroke();
-      ctx.restore();
+      strokeLine(ctx, pts, col.a, this.lineWidth, "smooth");
     }
     const cursor = this.cursor();
     if (cursor) {

@@ -46,10 +46,10 @@ injectStyles();
 <summary>Without a build step</summary>
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.1/dist/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.2/dist/style.css">
 <div id="sales"></div>
 <script type="module">
-  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.1/+esm";
+  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.2/+esm";
 
   new DonutChart(document.querySelector("#sales"), {
     data: [
@@ -143,7 +143,13 @@ const chart = new LineChart(element, {
   <img src="docs/media/zoom-light.webp" width="900" alt="A line chart of 100 million rows, zoomed in, with the overview strip and the zoom buttons below">
 </picture>
 
-A draw takes under a millisecond of script, whether the array holds a thousand or a hundred million rows. The [guide](docs/guide.md#large-series) shows how to load them in a worker.
+A draw takes about a millisecond of script, whether the array holds a thousand or a hundred million rows. The [guide](docs/guide.md#large-series) shows how to load them in a worker.
+
+On a phone, keep only the index in memory, 21 MB for 100 million rows, and let the chart read the rows it shows:
+
+```ts
+chart.setArrays({ index, read: (from, to) => loadRows(from, to) }); // an array or a promise
+```
 
 ### Motion
 
@@ -169,7 +175,7 @@ socket.onmessage = (event) => {
 |---|---|
 | `Engine.animation` | Motion of all charts, on or off |
 | `Engine.onError` | Set it to receive the errors of all charts |
-| `buildIndex` | Prepares a very long array, for use in a worker |
+| `buildIndex`, `mergeIndexes` | Prepare a very long series in a worker, whole or in pieces |
 | `CHART_REGISTRY` | Every chart with its key, title, and class. Importing it brings in all charts |
 | `ChartBase` | Base class for [your own chart](docs/guide.md#your-own-chart) |
 | `heikinAshi`, `renkoBricks`, `kagiLines`, `pointAndFigure`, `volumeProfile` | Price transforms as functions |
@@ -212,7 +218,7 @@ The [reference](docs/css-variables.md) lists every variable, from line widths to
 - **Browsers.** Checked in Chromium and in WebKit, the engine of Safari. Not yet tested in Firefox.
 - **Accessibility.** Arrow keys step through the marks and announce each one. If the numbers matter, put a table with the same rows next to the chart.
 - **Server rendering.** Importing the package is safe in Node. Create the charts in the browser.
-- **Size.** 34 kB gzipped with one line chart, 118 kB with all 128.
+- **Size.** 37 kB gzipped with one line chart, 122 kB with all 128.
 
 ## License
 

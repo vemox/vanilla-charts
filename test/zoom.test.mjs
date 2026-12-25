@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FakeElement, runFrames } from "./dom.mjs";
 
-const { AreaChart, CandleChart, CHART_REGISTRY, Engine, GradientBarChart, LineChart, PieChart } =
+const { AreaChart, buildIndex, CandleChart, CHART_REGISTRY, Engine, GradientBarChart, LineChart, PieChart } =
   await import("../src/index.ts");
 
 const rows = (count) => Array.from({ length: count }, (_, i) => ({ label: `r${i}`, y: 10 + (i % 7) }));
@@ -194,6 +194,7 @@ test("arrays draw like rows, and rows take over again", () => {
 test("arrays are checked", () => {
   const chart = mount(LineChart, {});
   assert.throws(() => chart.setArrays({}), TypeError);
+  assert.throws(() => chart.setArrays({ read: () => null }), /index/);
   assert.throws(() => chart.setArrays({ y: [new Float32Array(3), new Float32Array(4)] }), RangeError);
   chart.setArrays({
     y: [new Float32Array(3), new Float32Array(3)],
@@ -203,6 +204,64 @@ test("arrays are checked", () => {
   });
   assert.deepEqual(chart.series, ["Series 1", "Series 2"]);
   chart.destroy();
+});
+
+test("rows that stay elsewhere are read when they come into view", async () => {
+  const y = new Float32Array(1_000_000).map((_, i) => 50 + (i % 10));
+  y[400_005] = 90;
+  const asked = [];
+  for (const Chart of [LineChart, AreaChart]) {
+    asked.length = 0;
+    const read = async (from, to, series) => {
+      asked.push([from, to, series]);
+      return y.slice(from, to);
+    };
+    const chart = mount(Chart, { zoom: true, animation: false, arrays: { index: buildIndex(y), read } });
+    assert.equal(chart.rowCount, 1_000_000);
+    assert.equal(asked.length, 0, "the index is enough for the whole series");
+    chart.zoomTo(400_000, 400_020);
+    runFrames(5);
+    assert.ok(asked.length > 0 && asked.length < 4);
+    assert.ok(asked.every(([from, to, series]) => to - from <= 32_768 && series === 0));
+    assert.ok(Number.isNaN(chart.rowAt(400_005).y), "not here yet");
+    await new Promise((done) => setTimeout(done));
+    runFrames(5);
+    assert.equal(chart.rowAt(400_005).y, 90);
+    assert.ok(chart.vertexCount >= 21, "single points once the rows are here");
+    const before = asked.length;
+    chart.zoomTo(400_002, 400_012);
+    runFrames(5);
+    assert.equal(asked.length, before, "kept rows are not asked for again");
+    chart.canvas.fire("pointermove", {
+      pointerType: "mouse",
+      clientX: chart.pad.left + 0.3 * (chart.w - chart.pad.left - chart.pad.right),
+      clientY: 60,
+    });
+    assert.equal(chart.hoverIdx, 400_005);
+    chart.destroy();
+  }
+});
+
+test("a reader that fails leaves the range of the rows on screen", async () => {
+  const y = new Float32Array(100_000).fill(5);
+  const { warn } = console;
+  const said = [];
+  console.warn = (...args) => said.push(args);
+  try {
+    const chart = mount(LineChart, {
+      zoom: true,
+      arrays: { index: buildIndex(y), read: () => Promise.reject(new Error("offline")) },
+    });
+    chart.zoomTo(1000, 1200);
+    runFrames(5);
+    await new Promise((done) => setTimeout(done));
+    runFrames(5);
+    assert.ok(chart.vertexCount > 0);
+    assert.equal(said.length, 1);
+    chart.destroy();
+  } finally {
+    console.warn = warn;
+  }
 });
 
 test("prices zoomed in get an axis that fits them", () => {

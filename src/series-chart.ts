@@ -1,18 +1,19 @@
-import { type NumberArray, readRange, type SeriesArrays, type SeriesIndex } from "./arrays.ts";
+import type { NumberArray, SeriesArrays, SeriesIndex } from "./arrays.ts";
 import { ChartBase, type Entrance, PALETTE, type Shaped } from "./chart-base.ts";
-import { clipRect, drawSmoothPath } from "./draw.ts";
+import { clipRect } from "./draw.ts";
 import {
-  bandShare,
+  COLUMNS,
+  middle,
+  paintSeries,
+  rangeOf,
   readStretch,
   type Source,
   sourceOf,
   type Stretch,
-  traceBand,
-  traceEdge,
-  traceLine,
-  traceMean,
 } from "./envelope.ts";
 import { fmtNum, fmtValue, rgba } from "./math.ts";
+import { Pages } from "./pages.ts";
+import { columns, fillArea, strokeLine } from "./pixels.ts";
 import { fixedScale, niceScale, type Scale } from "./scale.ts";
 import { momentText, timeTicks } from "./time.ts";
 import type { Point, TooltipRow } from "./types.ts";
@@ -25,7 +26,7 @@ const REREAD = 5000;
 /** Points nearer than this get no dot. */
 const DOT_PITCH = 14;
 
-const isList = (y: SeriesArrays["y"]): y is readonly NumberArray[] =>
+const isList = (y: NonNullable<SeriesArrays["y"]>): y is readonly NumberArray[] =>
   !ArrayBuffer.isView(y) && typeof y[0] === "object";
 
 /**
@@ -71,19 +72,39 @@ export abstract class SeriesChart extends ChartBase<Row> {
    */
   setArrays(arrays: SeriesArrays): void {
     this.assertAlive();
-    if (arrays?.y == null || typeof arrays.y !== "object") throw new TypeError("setArrays expects { y }");
-    const columns: readonly NumberArray[] = isList(arrays.y) ? arrays.y : [arrays.y as NumberArray];
-    if (columns.some((values) => values.length !== columns[0].length))
-      throw new RangeError("Every series needs the same number of rows");
-    const { index, start = 1, step = 1, time = false } = arrays;
+    const { index, start = 1, step = 1, time = false } = arrays ?? {};
     const ready: readonly SeriesIndex[] = Array.isArray(index) ? index : index ? [index as SeriesIndex] : [];
-    const list = columns.map((values, s) => sourceOf(values, ready[s]));
+    const list = arrays?.read ? this.remote(arrays.read, ready) : this.local(arrays?.y, ready);
     this._arrays = null;
     // Empties the rows and drops everything that was derived from them.
     super.setData([]);
     this._arrays = { list, start, step, time };
     this._parts.clear();
     this.rowsReplaced();
+  }
+
+  private local(y: SeriesArrays["y"], ready: readonly SeriesIndex[]): Source[] {
+    if (y == null || typeof y !== "object") throw new TypeError("setArrays expects { y } or { index, read }");
+    const columns: readonly NumberArray[] = isList(y) ? y : [y as NumberArray];
+    if (columns.some((values) => values.length !== columns[0].length))
+      throw new RangeError("Every series needs the same number of rows");
+    return columns.map((values, s) => sourceOf(values, ready[s]));
+  }
+
+  private remote(read: NonNullable<SeriesArrays["read"]>, ready: readonly SeriesIndex[]): Source[] {
+    if (ready.length === 0) throw new TypeError("setArrays with read needs an index for each series");
+    if (ready.some(({ count }) => count !== ready[0].count))
+      throw new RangeError("Every series needs the same number of rows");
+    return ready.map((index, s) => {
+      const loaded = () => {
+        if (!this.alive || this._arrays?.list[s]?.pages !== pages) return;
+        this._parts.clear();
+        this.redrawStrip();
+        this.update();
+      };
+      const pages = new Pages(index.count, (from, to) => read(from, to, s), loaded);
+      return { count: index.count, index, values: null, pages };
+    });
   }
 
   override setData(data: readonly Row[], opts?: { copy?: boolean }): void {
@@ -109,14 +130,14 @@ export abstract class SeriesChart extends ChartBase<Row> {
   }
 
   override get rowCount(): number {
-    return this._arrays ? this._arrays.list[0].values.length : this.data.length;
+    return this._arrays ? this._arrays.list[0].count : this.data.length;
   }
 
   protected override rowAt(i: number): Row {
     if (!this._arrays) return this.data[i];
     const { list, start, step, time } = this._arrays;
     const x = start + i * step;
-    const values = list.map((source) => source.values[i]);
+    const values = list.map(({ values: all, pages }) => (all ? all[i] : (pages?.value(i) ?? NaN)));
     return { x: time ? new Date(x) : x, y: values[0], values };
   }
 
@@ -187,12 +208,11 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const { from, to } = this.span("aim");
     let lo = Infinity;
     let hi = -Infinity;
-    for (const { values, index } of this.sources()) {
-      const [a, b] = readRange(
-        values,
-        index,
+    for (const source of this.sources()) {
+      const [a, b] = rangeOf(
+        source,
         Math.max(0, Math.floor(from)),
-        Math.min(values.length, Math.ceil(to) + 1),
+        Math.min(source.count, Math.ceil(to) + 1),
       );
       if (a < lo) lo = a;
       if (b > hi) hi = b;
@@ -248,7 +268,7 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const block = Math.floor((row + 0.5) / size);
     const at = size > 1 ? Math.min(n - 1, block * size + (size >> 1)) : Math.round(row);
     const i = Math.min(n - 1, Math.max(Math.ceil(from - 1e-6), Math.min(Math.floor(to + 1e-6), at)));
-    const values = sources.map((_, s) => this.valueAt(s, i, size));
+    const values = sources.map((_, s) => this.valueAt(s, i));
     if (!values.some(Number.isFinite)) return;
     this.hoverIdx = i;
     const axis = this.axis();
@@ -274,13 +294,10 @@ export abstract class SeriesChart extends ChartBase<Row> {
   }
 
   /** The value at row `i`, or the mean of the block around it. */
-  private valueAt(s: number, i: number, size: number): number {
-    const source = this.sources()[s];
-    if (size < 2) return source.values[i];
+  private valueAt(s: number, i: number): number {
     const { from, to } = this.span();
-    const part = this.part(s, from, to, this.pixels(this.plot().w));
-    const mean = part.blocks?.mean[Math.floor(i / size) - part.first];
-    return mean ?? source.values[i];
+    const { blocks, rows, first, size } = this.part(s, from, to, this.pixels(this.plot().w));
+    return (blocks ? blocks.mean[Math.floor(i / size) - first] : rows?.[i - first]) ?? NaN;
   }
 
   /** The rows behind the hovered pixel, when there is more than one. */
@@ -310,15 +327,15 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const sources = this.sources();
     const color = (s: number) => PALETTE[s % PALETTE.length].a;
     if (!range)
-      return sources.slice(0, 12).map(({ values }, s) => {
-        const value = this.fmt(Number.isNaN(values[this.hoverIdx]) ? null : values[this.hoverIdx]);
+      return sources.slice(0, 12).map((_, s) => {
+        const at = this.valueAt(s, this.hoverIdx);
+        const value = this.fmt(Number.isNaN(at) ? null : at);
         return { label: sources.length > 1 ? `${names[s]}: ${value}` : value, color: color(s) };
       });
     const [first, last] = range;
-    const { size } = this.part(0, this.span().from, this.span().to, this.pixels(this.plot().w));
-    const rows = sources.slice(0, 12).map(({ values, index }, s) => {
-      const [lo, hi] = readRange(values, index, first, last + 1);
-      const mean = +this.valueAt(s, this.hoverIdx, size).toPrecision(4);
+    const rows = sources.slice(0, 12).map((source, s) => {
+      const [lo, hi] = rangeOf(source, first, last + 1);
+      const mean = +this.valueAt(s, this.hoverIdx).toPrecision(4);
       return { mean: this.fmt(mean), lo: this.fmt(round(lo)), hi: this.fmt(round(hi)), s };
     });
     if (rows.length > 1)
@@ -337,11 +354,10 @@ export abstract class SeriesChart extends ChartBase<Row> {
   override updateStats(): void {
     super.updateStats();
     if (!this._arrays || !this._statAvg || !this._statMax) return;
-    const { values, index } = this._arrays.list[0];
-    const top = index.levels.at(-1)?.mean;
-    const list = Array.from(top ?? values).filter(Number.isFinite);
+    const [source] = this._arrays.list;
+    const list = Array.from(source.index.levels.at(-1)?.mean ?? source.values ?? []).filter(Number.isFinite);
     this._statAvg.textContent = this.short(list.reduce((sum, v) => sum + v, 0) / list.length);
-    this._statMax.textContent = this.short(readRange(values, index, 0, values.length)[1]);
+    this._statMax.textContent = this.short(rangeOf(source, 0, source.count)[1]);
   }
 
   protected override overview(): { source: Source; color: string }[] {
@@ -384,50 +400,27 @@ export abstract class SeriesChart extends ChartBase<Row> {
     // The whole series fits. A part of it has neighbors on both sides that must not show.
     if (this.zoom?.active) clipRect(ctx, left, top - 1, w, h + 2);
     ctx.lineJoin = "round";
-    sources.forEach((source, s) => {
+    sources.forEach((_, s) => {
       const color = PALETTE[s % PALETTE.length].a;
       const part = this.part(s, from, to, this.pixels(w));
       this._drawn += part.count * (part.blocks ? 2 : 1);
-      const curve = part.blocks || !this.smooth ? null : this.points(source, part, x, y);
-      const band = bandShare(part.crowd);
-      if (this.filled) {
-        ctx.fillStyle = this.washDown(color, top, top + h);
-        this.fillDown(source, part, curve, x, y, base);
-      }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = this.lineWidth;
+      const curve = this.smooth && !part.blocks && part.crowd < COLUMNS ? this.points(part, x, y) : null;
+      if (this.filled) this.fillDown(part, curve, x, y, base, this.washDown(color, top, top + h));
       if (!(this.lineWidth > 0)) return;
-      if (band < 1) {
-        ctx.globalAlpha = 1 - band;
-        ctx.beginPath();
-        if (curve) for (const piece of curve) drawSmoothPath(ctx, piece);
-        else traceLine(ctx, source, part, x, y);
-        ctx.stroke();
-      }
-      if (band > 0) {
-        ctx.globalAlpha = band;
-        ctx.fillStyle = rgba(color, this.css.bandOpacity);
-        ctx.beginPath();
-        traceBand(ctx, part, x, y);
-        ctx.fill();
-        // The edges keep a peak of a single row visible among millions.
-        ctx.globalAlpha = band * Math.min(1, this.css.bandOpacity * 1.6);
-        ctx.beginPath();
-        traceEdge(ctx, part, "max", x, y);
-        traceEdge(ctx, part, "min", x, y);
-        ctx.stroke();
-        ctx.globalAlpha = band;
-        ctx.beginPath();
-        traceMean(ctx, part, x, y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
+      if (curve) for (const piece of curve) strokeLine(ctx, piece, color, this.lineWidth, "smooth");
+      else
+        paintSeries(ctx, part, x, y, {
+          color,
+          band: rgba(color, this.css.bandOpacity),
+          bandOpacity: this.css.bandOpacity,
+          width: this.lineWidth,
+        });
       const pitch = w / (to - from);
       const share = this.filled || part.blocks ? 0 : Math.min(1, (pitch - DOT_PITCH / 2) / (DOT_PITCH / 2));
       if (this.pointRadius > 0 && (n <= 64 && !this.filled ? pitch > 5 : share > 0)) {
         const size = n <= 64 ? this.pointRadius : this.pointRadius * share;
         for (let i = 0; i < part.count; i++) {
-          const v = source.values[part.first + i];
+          const v = part.rows?.[i] ?? NaN;
           if (Number.isFinite(v)) this.dot(x(part.first + i), y(v), size, color);
         }
       }
@@ -446,59 +439,56 @@ export abstract class SeriesChart extends ChartBase<Row> {
   ): void {
     const cursor = this.cursor();
     if (!cursor || cursor.at < from - 1e-6 || cursor.at > to + 1e-6) return;
-    const { y: top, w, h } = this.plot();
-    const { size } = this.part(0, from, to, this.pixels(w));
+    const { y: top, h } = this.plot();
     const at = x(cursor.at);
     this.drawCursor(at, top, top + h, cursor.alpha);
     this.sources().forEach((_, s) => {
-      const value = this.between(cursor.at, (i) => this.valueAt(s, Math.min(this.rowCount - 1, i), size));
+      const value = this.between(cursor.at, (i) => this.valueAt(s, Math.min(this.rowCount - 1, i)));
       this.drawCursorDot(at, y(value), PALETTE[s % PALETTE.length].a, cursor.alpha);
     });
   }
 
-  private points(
-    source: Source,
-    part: Stretch,
-    x: (row: number) => number,
-    y: (value: number) => number,
-  ): Point[][] {
+  private points(part: Stretch, x: (row: number) => number, y: (value: number) => number): Point[][] {
     const pieces: Point[][] = [[]];
-    for (let i = part.first; i < part.first + part.count; i++) {
-      const v = source.values[i];
-      if (Number.isFinite(v)) pieces[pieces.length - 1].push({ x: x(i), y: y(v) });
+    for (let i = 0; i < part.count; i++) {
+      const v = part.rows?.[i] ?? NaN;
+      if (Number.isFinite(v)) pieces[pieces.length - 1].push({ x: x(part.first + i), y: y(v) });
       else if (pieces[pieces.length - 1].length > 0) pieces.push([]);
     }
     return pieces.filter((piece) => piece.length > 0);
   }
 
   private fillDown(
-    source: Source,
     part: Stretch,
     curve: Point[][] | null,
     x: (row: number) => number,
     y: (value: number) => number,
     base: number,
+    fill: string | CanvasGradient,
   ): void {
     const { ctx } = this;
-    const { blocks, first, count } = part;
     if (curve) {
-      for (const piece of curve) {
-        ctx.beginPath();
-        drawSmoothPath(ctx, piece);
-        ctx.lineTo(piece[piece.length - 1].x, base);
-        ctx.lineTo(piece[0].x, base);
-        ctx.closePath();
-        ctx.fill();
-      }
+      for (const piece of curve) fillArea(ctx, piece, base, fill, "smooth");
       return;
     }
-    const value = (i: number) => (blocks ? blocks.mean[i] : source.values[first + i]);
-    const place = (i: number) => x(blocks ? (first + i + 0.5) * part.size - 0.5 : first + i);
+    const values = part.blocks?.mean ?? part.rows ?? [];
+    const place = part.blocks ? (i: number) => x(middle(part, i)) : (i: number) => x(part.first + i);
+    ctx.fillStyle = fill;
+    if (part.blocks || part.crowd >= COLUMNS) {
+      columns(
+        ctx,
+        part.count,
+        place,
+        (i) => y(values[i]),
+        () => base,
+      );
+      return;
+    }
     ctx.beginPath();
-    for (let i = 0; i < count; i++) {
-      if (!Number.isFinite(value(i))) continue;
+    for (let i = 0; i < part.count; i++) {
+      if (!Number.isFinite(values[i])) continue;
       ctx.moveTo(place(i), base);
-      for (; i < count && Number.isFinite(value(i)); i++) ctx.lineTo(place(i), y(value(i)));
+      for (; i < part.count && Number.isFinite(values[i]); i++) ctx.lineTo(place(i), y(values[i]));
       ctx.lineTo(place(i - 1), base);
       ctx.closePath();
     }
@@ -528,6 +518,9 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const ticks = time
       ? timeTicks(...ends, target)
       : this.roundTicks(...ends, target).map(({ value: at }) => ({ at, text: fmtNum(at) }));
+    // Between whole numbers there is no row. 2.5 would stand there as 3.
+    if (!time && Number.isInteger(start) && Number.isInteger(step))
+      ticks.splice(0, ticks.length, ...ticks.filter(({ at }) => Number.isInteger(at)));
     // 1.2M, 1.2M, 1.2M: the short form is too short for this view.
     if (!time && new Set(ticks.map(({ text }) => text)).size < ticks.length)
       for (const tick of ticks) tick.text = fmtValue(tick.at);

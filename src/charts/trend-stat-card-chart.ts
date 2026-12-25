@@ -6,10 +6,11 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
+  fillArea,
   maxOf,
   minOf,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -70,19 +71,8 @@ export class TrendStatCardChart extends ChartBase<Row> {
       const y = this.h - 3 - ((data[i].y - minY) / (maxY - minY || 1)) * (this.h * 0.45 - 6);
       pts.push({ x: x, y: y });
     }
-    const grad = this.washDown(col, this.h * 0.55, this.h, 0.22);
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.lineTo(pts[pts.length - 1].x, this.h);
-    ctx.lineTo(pts[0].x, this.h);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    fillArea(ctx, pts, this.h, this.washDown(col, this.h * 0.55, this.h, 0.22), "smooth");
+    strokeLine(ctx, pts, col, this.lineWidth, "smooth");
     const cursor = this.cursor();
     if (cursor) {
       const x = this.between(cursor.at, (i) => pts[i].x);

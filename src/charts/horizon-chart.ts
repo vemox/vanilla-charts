@@ -5,6 +5,7 @@ import {
   PALETTE,
   type TooltipRow,
   clamp,
+  fillArea,
   maxOf,
   mixColor,
   pointAt,
@@ -54,37 +55,18 @@ export class HorizonChart extends ChartBase<Row> {
     for (let b = 0; b < bands; b++) {
       const lo = b * bandVal,
         hi = (b + 1) * bandVal;
-      ctx.beginPath();
-      let started = false;
-      for (let i = 0; i < this.data.length; i++) {
-        const x = (i / (this.data.length - 1)) * w;
-        const y = data[i].y <= lo ? h : h - ((clamp(data[i].y, lo, hi) - lo) / bandVal) * h;
-        if (!started) {
-          ctx.moveTo(x, h);
-          started = true;
-        }
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fillStyle = posColors[b];
-      ctx.fill();
-      ctx.beginPath();
-      started = false;
-      for (let j = 0; j < this.data.length; j++) {
-        const x2 = (j / (this.data.length - 1)) * w;
-        const negV = -data[j].y;
-        const y2 = negV <= lo ? h : h - ((clamp(negV, lo, hi) - lo) / bandVal) * h;
-        if (!started) {
-          ctx.moveTo(x2, h);
-          started = true;
-        }
-        ctx.lineTo(x2, y2);
-      }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fillStyle = negColors[b];
-      ctx.fill();
+      const layer = (sign: number, color: string) => {
+        const points = data.map((d: Row, i) => {
+          const v = sign * d.y;
+          return {
+            x: (i / (data.length - 1)) * w,
+            y: v <= lo ? h : h - ((clamp(v, lo, hi) - lo) / bandVal) * h,
+          };
+        });
+        fillArea(ctx, points, h, color);
+      };
+      layer(1, posColors[b]);
+      layer(-1, negColors[b]);
     }
     this.rule(0, h, w, h, this.theme.gridStrong);
     this.drawRowLabels(0, h, w);

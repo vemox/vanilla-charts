@@ -55,7 +55,7 @@ chart.clear();
 ```
 
 - The chart keeps your array and never changes your row objects. `appendData` pushes into that array.
-- An edit in place shows after `chart.update()`. Above 5,000 rows, call `chart.bumpData()` first.
+- An edit in place shows after `chart.update()`. Above 5,000 rows, or 20,000 numbers in lists of `values`, call `chart.bumpData()` first.
 - A missing value, `null`, `NaN`, or an infinity is skipped. `setData` throws if a row is not an object.
 - Numbers must be numbers. Some databases return decimals as strings: convert `"12.5"` with `Number()` first.
 - Dates are shown in UTC, like the ISO string `2026-01-31`. A `Date` made from local parts can land on the day before. Use `Date.UTC(…)` or an ISO string.
@@ -211,7 +211,7 @@ chart.setArrays({ y: next }); // other rows
 
 The chart keeps your arrays and does not copy them. After a change in place, call `setArrays` again.
 
-The index takes a few milliseconds for a million rows and several hundred for a hundred million. Build it in a worker to keep the page free. The arrays move over without a copy:
+The index takes a few milliseconds for a million rows and about 150 for a hundred million. Build it in a worker to keep the page free. The arrays move over without a copy:
 
 ```ts
 // worker.ts
@@ -228,7 +228,35 @@ addEventListener("message", async ({ data: url }) => {
 worker.addEventListener("message", ({ data }) => chart.setArrays(data));
 ```
 
-A hundred million rows are 400 MB. That is fine on a desktop and too much for most phones.
+### Rows that stay elsewhere
+
+A hundred million rows are 400 MB, too much for most phones. Their index is 21 MB, and it is all the chart needs until someone zooms in. So give it the index and a function that reads rows, instead of the rows:
+
+```ts
+chart.setArrays({
+  index,
+  // Rows `from` up to, but not including, `to`. At once or as a promise.
+  read: async (from, to) => {
+    const range = `bytes=${from * 4}-${to * 4 - 1}`;
+    const response = await fetch("/voltage.f32", { headers: { range } });
+    return new Float32Array(await response.arrayBuffer());
+  },
+});
+```
+
+The chart asks for pages of 32,768 rows around the view and keeps the last 128 of them for each series. While a page is on its way, the range of its rows is on screen. With several series, `index` is a list and `read` gets the number of the series as its third argument.
+
+To build the index without having all rows in memory, index one piece after another and put the results together. The length of every piece but the last must be a multiple of 64. Pieces can come from several workers:
+
+```ts
+import { buildIndex, mergeIndexes } from "@vemox/vanilla-charts/arrays";
+
+const parts = [];
+for await (const piece of pieces) parts.push(buildIndex(piece));
+const index = mergeIndexes(parts);
+```
+
+`buildIndex` uses a small WebAssembly module for `Float32Array`. Where a content security policy forbids it, the same loop runs in JavaScript and takes about twice as long.
 
 Scatter charts above 2,000 rows draw one mark per screen cell, and the tooltip says how many rows share it. The other charts draw every row in view. They are meant for what a person can read: hundreds of marks at a time, not a hundred thousand. With `zoom`, bar and price charts can hold long series and show a part of them.
 

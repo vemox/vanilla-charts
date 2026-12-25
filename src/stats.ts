@@ -17,7 +17,9 @@ export interface Quartiles {
 }
 
 function numbers(values: readonly unknown[]): number[] {
-  return values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const out: number[] = [];
+  for (const v of values) if (typeof v === "number" && Number.isFinite(v)) out.push(v);
+  return out;
 }
 
 /** Linear-interpolated quantile of an ascending array. `p` is 0–1. */
@@ -84,6 +86,34 @@ export interface Density {
   curve: number[];
 }
 
+/** Bandwidths from a point within which a value counts. */
+const REACH = 5;
+
+/**
+ * Values between `lo` and `hi` as places and weights. Many values are put together in cells of
+ * `cell`, each at the mean of its values, so the density of a million costs as much as that of a thousand.
+ */
+function gather(list: readonly number[], cell: number, lo: number, hi: number): [number[], number[]] {
+  const count = Math.ceil((hi - lo) / cell);
+  if (list.length < 500 || !(count < list.length)) return [list as number[], list.map(() => 1)];
+  const sum = new Float64Array(count);
+  const used = new Float64Array(count);
+  for (const v of list) {
+    const k = Math.floor((v - lo) / cell);
+    if (!(k >= 0 && k < count)) continue;
+    sum[k] += v - lo;
+    used[k]++;
+  }
+  const at: number[] = [];
+  const weight: number[] = [];
+  for (let k = 0; k < count; k++) {
+    if (used[k] === 0) continue;
+    at.push(lo + sum[k] / used[k]);
+    weight.push(used[k]);
+  }
+  return [at, weight];
+}
+
 /** Gaussian kernel density. `lo` and `hi` default to the data range plus one bandwidth. */
 export function densityOf(values: readonly unknown[], points = 48, lo?: number, hi?: number): Density | null {
   const list = numbers(values);
@@ -91,12 +121,19 @@ export function densityOf(values: readonly unknown[], points = 48, lo?: number, 
   const width = bandwidth(list);
   const from = lo ?? list.reduce((a, b) => Math.min(a, b), Infinity) - width;
   const to = hi ?? list.reduce((a, b) => Math.max(a, b), -Infinity) + width;
-  const curve = Array.from({ length: points }, (_, i) => {
-    const x = from + (i / (points - 1)) * (to - from);
-    let sum = 0;
-    for (const v of list) sum += Math.exp(-0.5 * ((x - v) / width) ** 2);
-    return sum;
-  });
+  const step = (to - from) / (points - 1);
+  const [at, weight] = gather(list, width / 8, from - width * REACH, to + width * REACH);
+  const curve = new Array<number>(points).fill(0);
+  for (let k = 0; k < at.length; k++) {
+    // Farther away than this, a value adds less than one part in a hundred thousand.
+    const first = step > 0 ? Math.max(0, Math.ceil((at[k] - width * REACH - from) / step)) : 0;
+    const last =
+      step > 0 ? Math.min(points - 1, Math.floor((at[k] + width * REACH - from) / step)) : points - 1;
+    for (let i = first; i <= last; i++) {
+      const away = (from + i * step - at[k]) / width;
+      curve[i] += weight[k] * Math.exp(-0.5 * away * away);
+    }
+  }
   const peak = curve.reduce((a, b) => Math.max(a, b), 0) || 1;
   return { lo: from, hi: to, curve: curve.map((v) => v / peak) };
 }

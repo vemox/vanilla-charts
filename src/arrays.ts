@@ -5,6 +5,8 @@
  * for a hundred million.
  */
 
+import { fastLeaves } from "./leaves.ts";
+
 export type NumberArray =
   | Float32Array
   | Float64Array
@@ -17,10 +19,25 @@ export type NumberArray =
   | Uint32Array
   | readonly number[];
 
-/** Rows of a line or area chart without one object per row. */
+/**
+ * Gives rows `from` up to, but not including, `to` of one series. Null when they cannot be had.
+ * The rows can come at once or later: from a file, a server, a database, or a worker.
+ */
+export type RowReader = (
+  from: number,
+  to: number,
+  series: number,
+) => NumberArray | null | Promise<NumberArray | null>;
+
+/** Rows of a line or area chart without one object per row. Give `y`, or `index` and `read`. */
 export interface SeriesArrays {
   /** The values of one series, or one array for each series. NaN is a gap. */
-  y: NumberArray | readonly NumberArray[];
+  y?: NumberArray | readonly NumberArray[];
+  /**
+   * Instead of `y`: the rows stay where they are, and the chart asks for the few around the view
+   * once it is zoomed in. Until then it draws from `index`, which has to be given.
+   */
+  read?: RowReader;
   /** x of the first row. Default 1. */
   start?: number;
   /** Distance in x from one row to the next. Default 1. */
@@ -56,29 +73,61 @@ const level = (size: number, blocks: number): IndexLevel => ({
 });
 
 /**
- * Index the values of one series. A hundred million rows take a few hundred milliseconds,
- * so for more than about ten million, call this in a worker.
+ * Index the values of one series. A hundred million rows take about 150 ms on
+ * a desktop computer, so for more than about ten million, call this in a worker.
  */
 export function buildIndex(values: NumberArray): SeriesIndex {
   const count = values.length;
-  const levels: IndexLevel[] = [];
-  if (count <= LEAF) return { count, levels };
+  if (count === 0) return { count, levels: [] };
   const leaf = level(LEAF, Math.ceil(count / LEAF));
   readLeaves(values, leaf, count);
-  levels.push(leaf);
+  return { count, levels: raise(leaf) };
+}
+
+/**
+ * One index from the indexes of consecutive pieces. So a series can be indexed piece by piece,
+ * in several workers or while it loads, and never has to be in memory as a whole. The number of
+ * rows of every piece except the last must be a multiple of 64.
+ */
+export function mergeIndexes(parts: readonly SeriesIndex[]): SeriesIndex {
+  const pieces = parts.filter(({ count }) => count > 0);
+  const count = pieces.reduce((sum, part) => sum + part.count, 0);
+  if (count === 0) return { count, levels: [] };
+  const leaf = level(LEAF, Math.ceil(count / LEAF));
+  let at = 0;
+  pieces.forEach((part, i) => {
+    if (part.count % LEAF !== 0 && i < pieces.length - 1)
+      throw new RangeError(`Piece ${i + 1} has ${part.count} rows, which is not a multiple of ${LEAF}`);
+    const [from] = part.levels;
+    leaf.min.set(from.min, at);
+    leaf.max.set(from.max, at);
+    leaf.mean.set(from.mean, at);
+    at += from.min.length;
+  });
+  return { count, levels: raise(leaf) };
+}
+
+/** The coarser levels above `leaf`. */
+function raise(leaf: IndexLevel): IndexLevel[] {
+  const levels = [leaf];
   for (let below = leaf; below.min.length > FAN;) {
     const next = level(below.size * FAN, Math.ceil(below.min.length / FAN));
     for (let i = 0; i < next.min.length; i++) join(below, i * FAN, FAN, next, i);
     levels.push(next);
     below = next;
   }
-  return { count, levels };
+  return levels;
 }
 
-/** One function per call site keeps the loop fast for every kind of array. */
+/** Below this many rows, starting the fast loop costs more than it saves. */
+const FAST = 50_000;
+
 function readLeaves(values: NumberArray, leaf: IndexLevel, count: number): void {
   const { min, max, mean } = leaf;
-  for (let block = 0, i = 0; block < min.length; block++) {
+  const whole = Math.floor(count / LEAF);
+  const done =
+    values instanceof Float32Array && count >= FAST && fastLeaves(values, whole, min, max, mean) ? whole : 0;
+  for (let block = done, i = done * LEAF; block < min.length; block++) {
     const end = Math.min(count, i + LEAF);
     const rows = end - i;
     let lo = Infinity;
@@ -133,6 +182,8 @@ export function readBlocks(
   first: number,
   count: number,
   size: number,
+  /** Row that `values[0]` stands for. */
+  zero = 0,
 ): IndexLevel {
   const out = level(size, count);
   let source: IndexLevel | null = null;
@@ -143,7 +194,7 @@ export function readBlocks(
     return out;
   }
   for (let i = 0; i < count; i++) {
-    const from = (first + i) * size;
+    const from = (first + i) * size - zero;
     const [lo, hi, sum, used] = scan(values, from, Math.min(values.length, from + size));
     out.min[i] = used > 0 ? lo : NaN;
     out.max[i] = used > 0 ? hi : NaN;

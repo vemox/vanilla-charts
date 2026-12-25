@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { blockSize, buildIndex, readBlocks, readRange } from "../src/arrays.ts";
+import { blockSize, buildIndex, mergeIndexes, readBlocks, readRange } from "../src/arrays.ts";
 import { bandShare, readStretch, sourceOf } from "../src/envelope.ts";
 
 function noise(count: number): Float32Array {
@@ -69,6 +69,32 @@ describe("series index", () => {
     assert.equal(a.blocks?.max[shift + 5], b.blocks?.max[5]);
   });
 
+  it("gives the same index with SIMD as row by row", () => {
+    const values = noise(200_037);
+    values.fill(NaN, 640, 900);
+    values[70_000] = Infinity;
+    values[70_001] = -Infinity;
+    // A 64-bit array takes the loop in JavaScript.
+    const slow = buildIndex(Float64Array.from(values));
+    buildIndex(values).levels.forEach((level, i) => {
+      assert.deepEqual(level.min, slow.levels[i].min);
+      assert.deepEqual(level.max, slow.levels[i].max);
+      level.mean.forEach((mean, k) => {
+        const other = slow.levels[i].mean[k];
+        assert.ok(Object.is(mean, other) || Math.abs(mean - other) < 1e-6, `mean ${k} of level ${i}`);
+      });
+    });
+  });
+
+  it("puts the indexes of pieces together", () => {
+    const values = noise(100_003);
+    const cuts = [0, 6400, 6464, 64_000, 100_003];
+    const parts = cuts.slice(1).map((to, i) => buildIndex(values.subarray(cuts[i], to)));
+    assert.deepEqual(mergeIndexes(parts), buildIndex(values));
+    assert.deepEqual(mergeIndexes([]), buildIndex([]));
+    assert.throws(() => mergeIndexes([buildIndex(noise(100)), buildIndex(noise(64))]), RangeError);
+  });
+
   it("refuses an index of other rows", () => {
     assert.throws(() => sourceOf(noise(100), buildIndex(noise(99))), RangeError);
   });
@@ -77,7 +103,7 @@ describe("series index", () => {
     assert.equal(blockSize(1.9), 1);
     assert.equal(blockSize(1000), 512);
     assert.deepEqual(
-      [bandShare(1), bandShare(4), bandShare(8), bandShare(16), bandShare(1e6)],
+      [1, 4, 8, 16, 1e6].map((crowd) => bandShare({ crowd, coarse: false })),
       [0, 0, 0.5, 1, 1],
     );
   });

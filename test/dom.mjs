@@ -132,6 +132,7 @@ function recorder(canvas) {
       canvas,
       log,
       measureText: (text) => ({ width: String(text).length * 6 }),
+      getLineDash: () => [],
       createLinearGradient: (...args) => gradient("createLinearGradient", args),
       createRadialGradient: (...args) => gradient("createRadialGradient", args),
     },
