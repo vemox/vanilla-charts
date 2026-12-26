@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Rank over time, one line per competitor. Rows: `{ label, ranks }`. */
 export class BumpChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "reveal";

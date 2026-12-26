@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow } f
 
 type Row = Record<string, any>;
 
+/** Every value as a dot that avoids its neighbors. Rows: `{ value }`. */
 export class BeeswarmChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   private offsets: number[] = [];

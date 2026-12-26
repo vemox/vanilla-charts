@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow } f
 
 type Row = Record<string, any>;
 
+/** Every raw value, grouped by category. Rows: `{ category, value }`. */
 export class StripPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

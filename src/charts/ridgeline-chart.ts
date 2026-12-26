@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Overlapping distributions, one ridge per group. Rows: `{ label, values }`. */
 export class RidgelineChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

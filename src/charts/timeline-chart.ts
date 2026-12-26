@@ -15,6 +15,7 @@ type Row = Record<string, any>;
 
 const LONG_DATE = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
+/** Named events in order. Rows: `{ label, date }`. */
 export class TimelineChart extends ChartBase<Row> {
   protected override morphs = false;
   protected override entrance: Entrance = "reveal";

@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Progress per category in concentric arcs. Rows: `{ label, value }`. */
 export class RadialBarChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";

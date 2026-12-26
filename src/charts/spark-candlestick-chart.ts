@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A price run in a small space. Rows: `{ o, h, l, c }`. */
 export class SparkCandlestickChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   last = 100;

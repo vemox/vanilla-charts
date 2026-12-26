@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow } f
 
 type Row = Record<string, any>;
 
+/** Items placed in four fields by two scores. Rows: `{ x, y, label }`. */
 export class QuadrantChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

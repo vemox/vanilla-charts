@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** The full shape of each distribution. Rows: `{ label, values }`. */
 export class ViolinPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

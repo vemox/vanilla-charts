@@ -3,6 +3,7 @@ import { isSafeColor, mixColor, parseColor } from "./math.ts";
 import type { SeriesStop } from "./css-theme.ts";
 import type { Theme, ThemeName } from "./types.ts";
 
+/** Colors and font of the dark theme. */
 export const DARK_THEME: Theme = {
   name: "dark",
   bg: "#121a22",
@@ -20,6 +21,7 @@ export const DARK_THEME: Theme = {
   fontSize: 11,
 };
 
+/** Colors and font of the light theme. */
 export const LIGHT_THEME: Theme = {
   name: "light",
   bg: "#fffdf8",
@@ -42,6 +44,7 @@ const THEMES: Record<ThemeName, Theme> = {
   light: LIGHT_THEME,
 };
 
+/** A complete theme from a name or from some of its values. The rest comes from the dark or the light one. */
 export function resolveTheme(input?: ThemeName | Partial<Theme> | null): Theme {
   if (!input) return { ...DARK_THEME };
   if (typeof input === "string") return { ...(THEMES[input] ?? DARK_THEME) };

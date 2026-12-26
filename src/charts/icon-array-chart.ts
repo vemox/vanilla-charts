@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A share out of a hundred squares. Rows: `{ label, value }`. */
 export class IconArrayChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

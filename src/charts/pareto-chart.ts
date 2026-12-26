@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Causes by size with the cumulative share. Rows: `{ label, value }`. */
 export class ParetoChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

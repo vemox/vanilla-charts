@@ -225,6 +225,7 @@ const PLAIN_VARS: readonly string[] = [
   ...MOTION_VARS,
 ];
 
+/** Names of the `--charts-*` variables that a canvas reads. `chart.restyle()` picks up changes to them. */
 export const CHART_STYLE_VARS: readonly string[] = [
   ...COLOR_VARS,
   ...PLAIN_VARS,

@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** The span from low to high for each category. Rows: `{ label, low, high }`. */
 export class RangePlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

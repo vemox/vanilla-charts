@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, PALETTE, type TooltipRow, fillBox, rgba, 
 
 type Row = Record<string, any>;
 
+/** Services and their state. Rows: `{ label, status }`. */
 export class StatusListChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Status List", "statuslist", {

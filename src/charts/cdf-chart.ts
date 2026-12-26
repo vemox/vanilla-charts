@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** The share of values at or below each point. Rows: `{ value }`. */
 export class CDFChart extends ChartBase<Row> {
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {

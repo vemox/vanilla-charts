@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, genOhlcBa
 
 type Row = Record<string, any>;
 
+/** Open, high, low, and close per period. Rows: `{ o, h, l, c }`. */
 export class CandleChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

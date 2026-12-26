@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Each month's trend across the years. Rows: `{ label, values }`. */
 export class CyclePlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {

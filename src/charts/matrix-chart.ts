@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Labelled cells shaded by value. Rows: `{ row, column, value }`. */
 export class MatrixChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Volume bars with a price line. Rows: `{ x, values }`. */
 export class SparkComboChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";

@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** The same chart per region, side by side. Rows: `{ label, values }`. */
 export class SmallMultiplesChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

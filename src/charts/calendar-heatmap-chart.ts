@@ -23,6 +23,7 @@ function weekday(time: number): number {
   return (new Date(time).getUTCDay() + 6) % 7;
 }
 
+/** Activity per day across the weeks. Rows: `{ date, value }`. */
 export class CalendarHeatmapChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   days = 7;

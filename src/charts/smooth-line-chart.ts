@@ -18,6 +18,7 @@ function valueOf(row: Row, s: number): number {
   return typeof v === "number" ? v : NaN;
 }
 
+/** Series as curves through every point. Rows: `{ label, values }`. */
 export class SmoothLineChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override refits = true;

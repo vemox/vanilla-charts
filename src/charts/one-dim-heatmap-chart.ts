@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, fillBox }
 
 type Row = Record<string, any>;
 
+/** One measure as a strip of color. Rows: `{ x, value }`. */
 export class OneDimHeatmapChart extends ChartBase<Row> {
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "reveal";

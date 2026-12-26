@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Quartiles beside the raw values. Rows: `{ category, value }`. */
 export class BoxStripComboChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

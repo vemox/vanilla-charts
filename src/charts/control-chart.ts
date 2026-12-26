@@ -27,6 +27,7 @@ export interface ControlOptions extends ChartOptions {
   limits?: number;
 }
 
+/** A process with its mean and control limits. Rows: `{ x, y }`. */
 export class ControlChart extends ChartBase<Row> {
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ControlOptions) {

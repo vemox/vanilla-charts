@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Now against before, per day. Rows: `{ label, values }`. */
 export class ComparisonBarsMiniChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";

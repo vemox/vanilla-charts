@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Links between groups around a circle. Rows: `{ source, target, value }`. */
 export class ChordDiagramChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Chord Diagram", "chord", {

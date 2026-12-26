@@ -4,6 +4,7 @@
  * instead of making the movement longer.
  */
 
+/** How the speed of a movement changes on the way. */
 export type Easing = "linear" | "ease-out" | "ease-in-out";
 
 /** What `options.animation` accepts besides `true` and `false`. Milliseconds. `false` or 0 leaves a part out. */

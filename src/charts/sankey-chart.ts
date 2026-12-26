@@ -5,6 +5,7 @@ type Row = Record<string, any>;
 /** Width of a node. */
 const BAR = 6;
 
+/** Flow between sources and targets, by width. Rows: `{ source, target, value }`. */
 export class SankeyChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

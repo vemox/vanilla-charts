@@ -7,6 +7,7 @@ function spread(index: number): number {
   return ((index * 0.6180339887) % 1) - 0.5;
 }
 
+/** Grouped values, spread sideways so none hide. Rows: `{ category, value }`. */
 export class JitterPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

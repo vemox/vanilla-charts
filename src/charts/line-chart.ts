@@ -3,6 +3,7 @@ import { SeriesChart } from "../series-chart.ts";
 
 type Row = Record<string, any>;
 
+/** One or more series. Keeps spikes at a million rows. Rows: `{ label, values }`. */
 export class LineChart extends SeriesChart {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Multi-Series Line", "line", { maxPts: 8, streamable: false, ...options });

@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Links between items on one line. Rows: `{ source, target, value }`. */
 export class ArcDiagramChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type TooltipRow, maxOf } from "../core.ts
 
 type Row = Record<string, any>;
 
+/** Two values by position, a third by size. Rows: `{ x, y, size, group, label }`. */
 export class BubbleChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   private nextN = 0;

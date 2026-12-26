@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A measure against its target and three bands. Rows: `{ label, value, target, max }`. */
 export class BulletChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

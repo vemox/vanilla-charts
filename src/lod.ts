@@ -54,6 +54,7 @@ export interface Bin2D {
   maxY: number;
 }
 
+/** The nearest point to (`px`, `py`) on the line from (`ax`, `ay`) to (`bx`, `by`), and its distance. */
 export function distToSegment(
   px: number,
   py: number,
@@ -238,6 +239,7 @@ export function decimateUnion(
   return out;
 }
 
+/** Sort points into square cells of the plot. Points outside of it, or without a place, are left out. */
 export function buildScreenGrid(
   n: number,
   xAt: (index: number) => number,
@@ -283,6 +285,7 @@ export function buildScreenGrid(
   return { cols, rows, x0, y0, cell: size, counts, offsets, indices, placed };
 }
 
+/** The point nearest to (`px`, `py`) within `radius`, or null. Only the cells around it are searched. */
 export function nearestInGrid(
   grid: ScreenGrid,
   px: number,
@@ -324,6 +327,7 @@ export function nearestInGrid(
   return { index: bestI, dist: Math.sqrt(bestD), aggregateCount: bestCount };
 }
 
+/** Count points in a grid of `cols` by `rows` cells between the given limits. */
 export function bin2d(
   n: number,
   xAt: (index: number) => number,

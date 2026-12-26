@@ -25,6 +25,7 @@ interface NodeBox {
   branch: number;
 }
 
+/** A hierarchy as stacked rows, parent above child. Rows: `{ id, parent, label, value }`. */
 export class IcicleChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   private _key = "";

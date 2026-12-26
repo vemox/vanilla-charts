@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Recent activity as a strip. Rows: `{ value }`. */
 export class SparkHeatStripChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

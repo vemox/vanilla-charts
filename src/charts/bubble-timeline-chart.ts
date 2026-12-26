@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, maxOf, ti
 
 type Row = Record<string, any>;
 
+/** Events by time and lane, sized by weight. Rows: `{ x, category, size }`. */
 export class BubbleTimelineChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

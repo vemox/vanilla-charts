@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Series stacked into a moving total. Rows: `{ x, values }`. */
 export class StackedAreaChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override refits = true;

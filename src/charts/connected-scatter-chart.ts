@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Two values that move together over time. Rows: `{ label, x, y }`. */
 export class ConnectedScatterChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

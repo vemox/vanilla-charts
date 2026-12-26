@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** One number with its change and trend. Rows: `{ x, y }`. */
 export class TrendStatCardChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

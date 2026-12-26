@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Series in front of each other, not stacked. Rows: `{ label, values }`. */
 export class LayeredAreaChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override refits = true;

@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Several series side by side in each group. Rows: `{ label, values }`. */
 export class GroupedBarChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override refits = true;

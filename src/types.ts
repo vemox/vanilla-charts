@@ -8,6 +8,7 @@ export interface Point {
   y: number;
 }
 
+/** Room on each side of a plot, in CSS pixels. */
 export interface Padding {
   top: number;
   right: number;
@@ -30,24 +31,29 @@ export interface Rgb {
 export type ChartValue =
   number | string | boolean | null | ChartValue[] | { readonly [key: string]: ChartValue };
 
+/** A row of data. Each chart reads the fields it needs and ignores the others. */
 export interface ChartDatum {
   [key: string]: ChartValue | undefined;
 }
 
+/** One line of the tooltip, with a color dot when `color` is set. */
 export interface TooltipRow {
   /** Rendered as text, never as HTML. */
   label: string | number;
   color?: string;
 }
 
+/** One entry of a legend. */
 export interface LegendItem {
   label: string;
   /** CSS color. Ignored unless it passes the library color allowlist. */
   color?: string;
 }
 
+/** A built-in theme. */
 export type ThemeName = "dark" | "light";
 
+/** Colors and font of a chart. Missing values come from the theme that `name` picks. */
 export interface Theme {
   name: ThemeName;
   bg: string;
@@ -79,6 +85,7 @@ export interface TooltipContent {
   rows?: TooltipRow[];
 }
 
+/** What every chart accepts as its second argument. */
 export interface ChartOptions {
   /** Rows to draw right away. The same as calling `setData` after construction. */
   data?: readonly object[];
@@ -157,6 +164,7 @@ export interface ChartOptions {
   onError?: (error: unknown, phase: ChartPhase) => void;
 }
 
+/** What a chart was doing when an error came up. */
 export type ChartPhase = "render" | "stream" | "tick" | "resize" | "interaction" | "frame";
 
 export type ErrorReporter = (error: unknown, chart: unknown, phase: ChartPhase) => void;
@@ -166,6 +174,7 @@ export interface LegendSpec {
   colorIdx?: readonly number[];
 }
 
+/** Open, high, low, and close of one period. */
 export interface OhlcBar {
   o: number;
   h: number;
@@ -173,6 +182,7 @@ export interface OhlcBar {
   c: number;
 }
 
+/** Place, speed, and size of a node while a network settles. */
 export interface GraphNode {
   x: number;
   y: number;
@@ -182,6 +192,7 @@ export interface GraphNode {
   group: number;
 }
 
+/** A link between two nodes, by their positions in the list. */
 export type GraphEdge = [number, number];
 
 /** Structural handle shared by every chart instance. */
@@ -203,6 +214,7 @@ export interface ChartConstructor {
   new (container: HTMLElement, options?: ChartOptions): ChartHandle;
 }
 
+/** A chart in `CHART_REGISTRY`. */
 export interface RegistryEntry {
   key: string;
   title: string;
@@ -218,8 +230,10 @@ export interface RegistryEntry {
   summary?: string;
 }
 
+/** `append` keeps all rows. `rolling` drops the oldest ones. */
 export type AppendMode = "append" | "rolling";
 
+/** What happens to new rows while more than `maxPendingPoints` wait to be drawn. */
 export type OverflowPolicy = "queue" | "drop-oldest" | "reject";
 
 /**
@@ -251,6 +265,7 @@ export interface AppendOptions {
   overflowPolicy?: OverflowPolicy;
 }
 
+/** How many rows `appendData` took and how many it dropped. */
 export interface AppendResult {
   accepted: number;
   dropped: number;

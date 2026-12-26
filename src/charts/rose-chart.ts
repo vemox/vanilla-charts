@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Share as radius, in equal angles. Rows: `{ label, value }`. */
 export class RoseChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";

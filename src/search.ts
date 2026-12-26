@@ -36,6 +36,7 @@ const KEY_TERMS: Record<string, readonly string[]> = {
   timelinechart: ["timeline", "events"],
 };
 
+/** Everything `searchCharts` looks through for one chart, in lower case. */
 export function chartSearchText(entry: RegistryEntry): string {
   return [
     entry.key,

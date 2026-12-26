@@ -16,6 +16,7 @@ type Row = Record<string, any>;
 
 import type { HistogramOptions } from "./histogram-chart.ts";
 
+/** A histogram against the normal curve. Rows: `{ value }`. */
 export class HistogramNormalChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

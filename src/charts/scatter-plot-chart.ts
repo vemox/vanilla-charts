@@ -15,6 +15,7 @@ type Row = Record<string, any>;
 
 const DENSE = 2000;
 
+/** Two values per point. Bins to the screen when dense. Rows: `{ x, y, group }`. */
 export class ScatterPlotChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "pop";

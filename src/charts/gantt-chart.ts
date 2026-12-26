@@ -18,6 +18,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Tasks by start and duration. Rows: `{ label, start, end }`. */
 export class GanttChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

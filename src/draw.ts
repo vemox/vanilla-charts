@@ -9,6 +9,7 @@ let old = new Map<string, Map<string, number>>();
 let widths = 0;
 const KEEP = 20_000;
 
+/** Width of `text` in `font`, in CSS pixels. Widths are kept, so asking again is cheap. */
 export function measureText(ctx: Ctx, font: string, text: string): number {
   let list = young.get(font);
   const hit = list?.get(text);
@@ -215,6 +216,7 @@ export function drawSmoothPath(ctx: Ctx, pts: readonly Point[]): void {
   traceSmooth(ctx, pts, false, true);
 }
 
+/** Trace a closed band between two smooth lines. Fill or stroke it afterwards. */
 export function fillSmoothBand(ctx: Ctx, topPts: readonly Point[], botPts: readonly Point[]): void {
   if (topPts.length < 2 || botPts.length < 2) return;
   ctx.beginPath();
@@ -248,6 +250,7 @@ export function traceSmooth(ctx: Ctx, pts: readonly Point[], reverse: boolean, m
   }
 }
 
+/** Limit drawing to a rectangle until the next `ctx.restore()`. */
 export function clipRect(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   ctx.beginPath();
   ctx.rect(x, y, Math.max(0, w), Math.max(0, h));
@@ -314,6 +317,7 @@ export function arcGap(radius: number, gapPx = 1.5): number {
   return gapPx / radius;
 }
 
+/** Whether `angle` lies between `a0` and `a1`, in radians, also across a full turn. */
 export function angleInSpan(angle: number, a0: number, a1: number): boolean {
   const sweep = a1 - a0;
   if (sweep >= TAU - 1e-3) return true;

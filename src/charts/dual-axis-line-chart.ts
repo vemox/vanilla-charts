@@ -18,6 +18,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Two units over the same months. Rows: `{ label, values }`. */
 export class DualAxisLineChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

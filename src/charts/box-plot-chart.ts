@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Median, quartiles, and whiskers per group. Rows: `{ label, values }`. */
 export class BoxPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

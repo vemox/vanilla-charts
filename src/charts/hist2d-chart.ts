@@ -15,6 +15,7 @@ import { bin2d, type Bin2D } from "../lod.ts";
 
 type Row = { x?: number; y?: number };
 
+/** Point counts on a rectangular grid. Rows: `{ x, y }`. */
 export class Hist2DChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   binsX = 12;

@@ -19,6 +19,7 @@ export interface HistogramOptions extends ChartOptions {
   bins?: number;
 }
 
+/** How often values fall into each bin. Rows: `{ value }`. */
 export class HistogramChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: HistogramOptions) {

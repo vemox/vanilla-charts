@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Several attributes per item, around a circle. Rows: `{ label, values }`. */
 export class RadarChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "grow";

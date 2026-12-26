@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Stacked series around a floating center. Rows: `{ x, values }`. */
 export class StreamGraphChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

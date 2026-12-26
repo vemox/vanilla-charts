@@ -9,6 +9,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Column width and segment height both carry a value. Rows: `{ label, values }`. */
 export class MarimekkoChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";

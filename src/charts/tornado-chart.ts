@@ -22,6 +22,7 @@ interface Laid {
   cx: number;
 }
 
+/** Which input moves the result most, up and down. Rows: `{ label, down, up }`. */
 export class TornadoChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A daily or yearly cycle that closes. Rows: `{ label, value }`. */
 export class PolarLineChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
