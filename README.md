@@ -11,7 +11,7 @@ No framework, no dependencies, up to 100 million rows, and every line and color 
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/p1mo)
 
-[Live demo](https://vemox.github.io/vanilla-charts/) · [Guide](docs/guide.md) · [All charts](docs/charts.md) · [CSS variables](docs/css-variables.md) · [Style studio](https://vemox.github.io/vanilla-charts/studio.html)
+[Live demo](https://vemox.github.io/vanilla-charts/) · [Guide](docs/guide.md) · [All charts](docs/charts.md) · [CSS variables](docs/css-variables.md) · [Style studio](https://vemox.github.io/vanilla-charts/studio.html) · [Changelog](https://vemox.github.io/vanilla-charts/docs.html#changelog)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/gallery-dark.webp">
@@ -218,7 +218,7 @@ The [reference](docs/css-variables.md) lists every variable, from line widths to
 - **Browsers.** Checked in Chromium and in WebKit, the engine of Safari. Not yet tested in Firefox.
 - **Accessibility.** Arrow keys step through the marks and announce each one. If the numbers matter, put a table with the same rows next to the chart.
 - **Server rendering.** Importing the package is safe in Node. Create the charts in the browser.
-- **Size.** 37 kB gzipped with one line chart, 122 kB with all 128.
+- **Size.** 38 kB gzipped with one line chart, 123 kB with all 128.
 
 ## License
 

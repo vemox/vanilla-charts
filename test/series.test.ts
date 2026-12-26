@@ -111,6 +111,26 @@ describe("series transforms", () => {
     assert.equal(renkoBricks([10, 11], 2).length, 0);
   });
 
+  it("prints every brick of a price that has no exact binary form", () => {
+    const bricks = renkoBricks([0, 0.3, 0], 0.1);
+    assert.deepEqual(
+      bricks.map(({ dir, low, high }) => [dir, low, high]),
+      [
+        [1, 0, 0.1],
+        [1, 0.1, 0.2],
+        [1, 0.2, 0.3],
+        [-1, 0.2, 0.3],
+        [-1, 0.1, 0.2],
+        [-1, 0, 0.1],
+      ],
+    );
+  });
+
+  it("refuses a brick that would print without end", () => {
+    assert.throws(() => renkoBricks([1, 1e9], 1e-6), RangeError);
+    assert.throws(() => renkoBricks([1e17, 2e17], 1), RangeError);
+  });
+
   it("correlates identical columns and ignores labels", () => {
     assert.ok(Math.abs(pearson([1, 2, 3, 4], [2, 4, 6, 8]) - 1) < 1e-9);
     const { keys, cols } = numericColumns([

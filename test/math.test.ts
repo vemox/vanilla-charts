@@ -56,6 +56,10 @@ describe("math", () => {
     assert.equal(fmtNum(1500), "1.5k");
     assert.equal(fmtNum(-2_000_000), "-2M");
     assert.equal(fmtNum(12.34), "12.3");
+    assert.equal(fmtNum(999.7), "1k");
+    assert.equal(fmtNum(999_999), "1M");
+    assert.equal(fmtNum(-999_999_999), "-1B");
+    assert.equal(fmtNum(2.5e12), "2.5T");
   });
 
   it("parses hex and rejects injected colors", () => {

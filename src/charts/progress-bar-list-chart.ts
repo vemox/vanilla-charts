@@ -41,7 +41,8 @@ export class ProgressBarListChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    this.hoverIdx = slotAt(this.my, 0, this.h, this.data.length);
+    const { shown, size } = this.fitRows(24);
+    this.hoverIdx = slotAt(this.my, 0, shown * size, shown);
   }
 
   override render(): void {
@@ -49,8 +50,9 @@ export class ProgressBarListChart extends ChartBase<Row> {
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const rowH = this.h / this.data.length;
-    for (let i = 0; i < this.data.length; i++) {
+    const { shown, size: rowH } = this.fitRows(24);
+    this.drawMore(data.length - shown, 2);
+    for (let i = 0; i < shown; i++) {
       const d = data[i];
       const col = this.tone(d);
       const y = rowH * i + rowH / 2;

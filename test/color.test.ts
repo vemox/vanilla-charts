@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { overlayTheme } from "../src/css-theme.ts";
-import { fmtStep, isCardToken, luminance, mixColor, parseColor, readableOn, rgba } from "../src/math.ts";
+import {
+  fmtStep,
+  isCardToken,
+  isSafeColor,
+  luminance,
+  mixColor,
+  parseColor,
+  readableOn,
+  rgba,
+} from "../src/math.ts";
 import { DARK_THEME, LIGHT_THEME, PALETTE_LIGHT, PALETTE_RAW, resolveTheme } from "../src/theme.ts";
 
 const contrast = (a: string, b: string) => {
@@ -20,6 +29,22 @@ describe("color parsing", () => {
     assert.equal(rgba("rgba(10,20,30,0.5)", 0.5), "rgba(10,20,30,0.25)");
     assert.equal(rgba("transparent", 0.8), "rgba(0,0,0,0)");
     assert.equal(rgba("#0f08", 1), "rgba(0,255,0,0.5333)");
+  });
+  it("reads the space syntax, percentages, and decimals", () => {
+    const same = {
+      "rgb(224 122 61)": "rgba(224,122,61,1)",
+      "rgb(224 122 61 / 50%)": "rgba(224,122,61,0.5)",
+      "rgba(224, 122, 61, 1.0)": "rgba(224,122,61,1)",
+      "rgb(100% 0% 0%)": "rgba(255,0,0,1)",
+      "hsl(210deg 50% 40% / 0.25)": "rgba(51,102,153,0.25)",
+      "hsl(210.0, 50.0%, 40.0%)": "rgba(51,102,153,1)",
+    };
+    for (const [input, output] of Object.entries(same)) {
+      assert.ok(isSafeColor(input), input);
+      assert.equal(rgba(input, 1), output);
+    }
+    for (const input of ["rgb(1 2)", "rgb(1 2 3 4)", "hsl(1 2 3)", "rgb(1,2,3);color:red", "url(x)", "red}"])
+      assert.ok(!isSafeColor(input), input);
   });
   it("mixes", () => {
     assert.equal(mixColor("#000000", "#ffffff", 0.5), "rgba(128,128,128,1)");

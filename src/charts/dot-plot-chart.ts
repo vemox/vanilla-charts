@@ -57,6 +57,7 @@ export class DotPlotChart extends ChartBase<Row> {
     );
     this.drawXGrid(padLeft, PAD.top, w, h, axis);
     const col = PALETTE[1];
+    const radius = Math.min(6, Math.max(1.5, rowH * 0.42));
     this.drawXAxis(padLeft, PAD.top + h, w, axis);
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const cy2 = PAD.top + rowH * i2 + rowH / 2;
@@ -66,7 +67,7 @@ export class DotPlotChart extends ChartBase<Row> {
       ctx.globalAlpha = this.focus(i2);
       const from = padLeft + axis.inside(0) * w;
       this.rule(from, cy2, x, cy2, rgba(col.a, 0.6));
-      this.dot(x, crisp(cy2, 2), 6, col.a);
+      this.dot(x, crisp(cy2, 2), radius, col.a);
       ctx.globalAlpha = 1;
     }
   }

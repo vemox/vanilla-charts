@@ -242,22 +242,79 @@ test("rows that stay elsewhere are read when they come into view", async () => {
   }
 });
 
+test("a reader without rows is not asked again and again", async () => {
+  const y = new Float32Array(100_000).fill(5);
+  let asked = 0;
+  const read = async () => {
+    asked++;
+    return null;
+  };
+  const chart = mount(LineChart, { zoom: true, animation: false, arrays: { index: buildIndex(y), read } });
+  chart.zoomTo(1000, 1200);
+  for (let i = 0; i < 5; i++) {
+    runFrames(5);
+    await new Promise((done) => setTimeout(done));
+  }
+  assert.equal(asked, 1);
+  chart.destroy();
+});
+
+test("a reader may answer with any thenable", async () => {
+  const y = new Float32Array(100_000).fill(5);
+  const read = (from, to) => ({ then: (done) => done(y.slice(from, to)) });
+  const chart = mount(LineChart, { zoom: true, animation: false, arrays: { index: buildIndex(y), read } });
+  chart.zoomTo(1000, 1010);
+  runFrames(5);
+  await new Promise((done) => setTimeout(done));
+  runFrames(5);
+  assert.equal(chart.rowAt(1005).y, 5);
+  chart.destroy();
+});
+
+test("a mouse button released outside the plot does not leave a drag behind", () => {
+  const chart = mount(LineChart, { data: rows(200), zoom: true, animation: false });
+  const at = (x, more) => ({
+    pointerId: 1,
+    pointerType: "mouse",
+    button: 0,
+    clientX: x,
+    clientY: 60,
+    ...more,
+  });
+  chart.canvas.fire("pointerdown", at(chart.pad.left + 2, { buttons: 1 }));
+  chart.canvas.fire("pointermove", at(300, { buttons: 0 }));
+  chart.canvas.fire("pointermove", at(400, { buttons: 0 }));
+  chart.canvas.fire("pointerup", at(400));
+  runFrames(60);
+  assert.deepEqual(chart.view, { from: 0, to: 199 });
+  chart.destroy();
+});
+
 test("a reader that fails leaves the range of the rows on screen", async () => {
   const y = new Float32Array(100_000).fill(5);
   const { warn } = console;
   const said = [];
+  const asked = [];
   console.warn = (...args) => said.push(args);
   try {
     const chart = mount(LineChart, {
       zoom: true,
-      arrays: { index: buildIndex(y), read: () => Promise.reject(new Error("offline")) },
+      arrays: {
+        index: buildIndex(y),
+        read: (from) => {
+          asked.push(from);
+          return Promise.reject(new Error("offline"));
+        },
+      },
     });
     chart.zoomTo(1000, 1200);
     runFrames(5);
     await new Promise((done) => setTimeout(done));
     runFrames(5);
     assert.ok(chart.vertexCount > 0);
-    assert.equal(said.length, 1);
+    assert.ok(asked.includes(0), "the page with the rows in view");
+    assert.equal(new Set(asked).size, asked.length, "no page is asked for twice");
+    assert.equal(said.length, asked.length, "one warning for each failed page");
     chart.destroy();
   } finally {
     console.warn = warn;

@@ -6,6 +6,7 @@ import {
   angleInSpan,
   fillWedge,
   layoutArcs,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -28,15 +29,17 @@ export class DonutChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    const data = this.rows();
-
-    const total = data.reduce((a, b) => a + b.value, 0);
+    const total = this.total();
     return [
       {
         label: this.fmt(item.value) + " — " + Math.round((item.value / total) * 100) + "%",
         color: this.tone(item).a,
       },
     ];
+  }
+
+  private total(): number {
+    return sumOf(this.rows().map((row) => Math.max(0, row.value)));
   }
 
   private list(): { name: string; value: string; color: string }[] {
@@ -88,7 +91,7 @@ export class DonutChart extends ChartBase<Row> {
       cy = G.cy,
       rOuter = G.rOuter,
       rInner = G.rInner;
-    const total = data.reduce((a, b) => a + (b.value > 0 ? b.value : 0), 0);
+    const total = this.total();
     const spans = layoutArcs(data.map((d: Row) => d.value));
     if (!spans.length || !(total > 0)) {
       this.drawEmpty();

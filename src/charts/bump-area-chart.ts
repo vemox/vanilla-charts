@@ -122,7 +122,7 @@ export class BumpAreaChart extends ChartBase<Row> {
       fillArea(ctx, topPts, botPts, col.a, "smooth");
       ctx.globalAlpha = 1;
       // Bands that cross are parted by a line of the card.
-      const seam = Math.max(0.01, this.css.gap / 2);
+      const seam = slotH < 3 ? 0 : Math.min(this.css.gap / 2, slotH / 4);
       strokeLine(ctx, topPts, this.theme.marker, seam, "smooth");
       strokeLine(ctx, botPts, this.theme.marker, seam, "smooth");
     }

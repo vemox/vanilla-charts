@@ -2,12 +2,12 @@ import {
   ChartBase,
   type ChartOptions,
   type TooltipRow,
-  clamp,
   fillBox,
   fitRadius,
   maxOf,
   rgba,
   roundRect,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -30,8 +30,8 @@ export class TableChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const rowH = this.h / this.data.length;
-    this.hoverIdx = clamp(Math.floor(this.my / rowH), 0, this.data.length - 1);
+    const { shown, size } = this.fitRows(18);
+    this.hoverIdx = slotAt(this.my, 0, shown * size, shown);
   }
 
   override render(): void {
@@ -39,9 +39,10 @@ export class TableChart extends ChartBase<Row> {
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const rowH = this.h / this.data.length;
+    const { shown, size: rowH } = this.fitRows(18);
+    this.drawMore(data.length - shown, 10);
     const maxV = maxOf(data.map((d: Row) => Math.abs(d.value))) || 1;
-    for (let i = 0; i < this.data.length; i++) {
+    for (let i = 0; i < shown; i++) {
       const d = data[i];
       const col = this.tone(d);
       const y = rowH * i;
@@ -67,7 +68,7 @@ export class TableChart extends ChartBase<Row> {
       ctx.font = this.textFont(600, 12);
       ctx.textAlign = "right";
       ctx.fillText(this.short(d.value), this.w - 10, y + rowH / 2);
-      if (i < this.data.length - 1) {
+      if (i < data.length - 1) {
         this.rule(0, y + rowH, this.w, y + rowH, this.theme.grid);
       }
     }

@@ -39,11 +39,19 @@ export class KpiGridChart extends ChartBase<Row> {
     ];
   }
 
+  private grid(): { cols: number; rows: number; ch: number } {
+    const cols = this.data.length > 1 ? 2 : 1;
+    const { shown, size } = this.fitRows(38, Math.ceil(this.data.length / cols));
+    return { cols, rows: shown, ch: size };
+  }
+
   override updateHover(): void {
-    const cols = this.data.length > 1 ? 2 : 1,
-      rows = Math.ceil(this.data.length / cols);
-    const cw = this.w / cols,
-      ch = this.h / rows;
+    const { cols, rows, ch } = this.grid();
+    const cw = this.w / cols;
+    if (this.my > rows * ch) {
+      this.hoverIdx = -1;
+      return;
+    }
     const c = clamp(Math.floor(this.mx / cw), 0, cols - 1),
       r = clamp(Math.floor(this.my / ch), 0, rows - 1);
     this.hoverIdx = r * cols + c;
@@ -58,13 +66,13 @@ export class KpiGridChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const cols = this.data.length > 1 ? 2 : 1,
-      rows = Math.ceil(this.data.length / cols);
-    const cw = this.w / cols,
-      ch = this.h / rows;
-    this.rule(cw, 6, cw, this.h - 6, this.theme.grid);
+    const { cols, rows, ch } = this.grid();
+    const cw = this.w / cols;
+    const shown = Math.min(data.length, rows * cols);
+    this.drawMore(data.length - shown, 10);
+    this.rule(cw, 6, cw, rows * ch - 6, this.theme.grid);
     for (let r = 1; r < rows; r++) this.rule(0, r * ch, this.w, r * ch, this.theme.grid);
-    for (let i = 0; i < this.data.length; i++) {
+    for (let i = 0; i < shown; i++) {
       const d = data[i];
       const x0 = (i % cols) * cw,
         y0 = Math.floor(i / cols) * ch;

@@ -62,6 +62,7 @@ export class PyramidChart extends ChartBase<Row> {
     const maxW = this.w * 0.75;
     const cx = this.w / 2;
     const total = data.reduce((a, b) => a + b.value, 0) || 1;
+    const step = this.labelStep(rowH - 1);
     let cum = 0;
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
@@ -82,11 +83,12 @@ export class PyramidChart extends ChartBase<Row> {
       ctx.fillStyle = col.a;
       ctx.fill();
       ctx.globalAlpha = 1;
+      if (i % step !== 0) continue;
       const font = this.textFont(600, 11.5);
       const width = measureText(ctx, font, d.label);
       // Text has to fit the upper, narrower part of its slice. Otherwise it goes beside it.
       const room = wTop + (wBot - wTop) * 0.3;
-      const inside = width + 12 < room;
+      const inside = step === 1 && width + 12 < room;
       ctx.font = font;
       ctx.fillStyle = inside ? this.textOn(col.a) : this.theme.fg;
       ctx.textAlign = inside ? "center" : "left";

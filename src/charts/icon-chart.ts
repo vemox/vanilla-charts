@@ -20,9 +20,14 @@ export class IconChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const count = this.rows().length;
+    const count = this.shown;
     const near = Math.abs(this.my - (this.h / 2 - 8)) < this.reach(this.w / count) + 36;
     this.hoverIdx = near ? slotAt(this.mx, 0, this.w, count) : -1;
+  }
+
+  private get shown(): number {
+    const fits = Math.max(1, Math.floor(this.w / 42));
+    return Math.min(this.data.length, fits);
   }
 
   /** Radius of the largest star. Area follows the value. */
@@ -51,9 +56,11 @@ export class IconChart extends ChartBase<Row> {
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
-    const slot = this.w / this.data.length;
+    const { shown } = this;
+    const slot = this.w / Math.max(1, shown);
+    this.drawMore(data.length - shown, 10);
     const maxV = maxOf(data.map((d: Row) => d.value)) || 1;
-    for (let i = 0; i < this.data.length; i++) {
+    for (let i = 0; i < shown; i++) {
       const d = data[i];
       const col = this.tone(d);
       const r = Math.max(3, Math.sqrt(Math.max(0, d.value) / maxV) * this.reach(slot));

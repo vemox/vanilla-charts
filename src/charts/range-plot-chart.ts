@@ -68,6 +68,7 @@ export class RangePlotChart extends ChartBase<Row> {
     );
     this.drawXGrid(padLeft, PAD.top, w, h, axis);
     this.drawXAxis(padLeft, PAD.top + h, w, axis);
+    const size = Math.min(10, Math.max(1, rowH * 0.7));
     for (let i3 = 0; i3 < this.data.length; i3++) {
       const d = data[i3];
       const cy2 = PAD.top + rowH * i3 + rowH / 2;
@@ -78,7 +79,7 @@ export class RangePlotChart extends ChartBase<Row> {
       const bar = ctx.createLinearGradient(x1, 0, Math.max(x2, x1 + 1), 0);
       bar.addColorStop(0, PALETTE[6].a);
       bar.addColorStop(1, PALETTE[3].a);
-      roundRect(ctx, Math.min(x1, x2), cy2 - 5, Math.abs(x2 - x1), 10, 5);
+      roundRect(ctx, Math.min(x1, x2), cy2 - size / 2, Math.abs(x2 - x1), size, size / 2);
       ctx.fillStyle = bar;
       ctx.fill();
       ctx.globalAlpha = 1;

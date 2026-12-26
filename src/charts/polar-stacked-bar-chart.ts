@@ -87,6 +87,7 @@ export class PolarStackedBarChart extends ChartBase<Row> {
     const spans = layoutArcs(this.data.map(() => 1));
     const maxSum =
       maxOf(data.map((d: Row) => d.values.reduce((a: any, b: any) => a + (b > 0 ? b : 0), 0))) || 1;
+    const every = Math.max(1, Math.ceil(spans.length / 12));
     for (let i = 0; i < spans.length; i++) {
       const span = spans[i];
       const d = data[span.index];
@@ -110,6 +111,7 @@ export class PolarStackedBarChart extends ChartBase<Row> {
         r += seg;
       }
       ctx.globalAlpha = 1;
+      if (span.index % every !== 0) continue;
       const midAng = (span.a0 + span.a1) / 2;
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;

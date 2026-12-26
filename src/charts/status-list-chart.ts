@@ -1,4 +1,4 @@
-import { ChartBase, type ChartOptions, PALETTE, type TooltipRow, clamp, fillBox, rgba } from "../core.ts";
+import { ChartBase, type ChartOptions, PALETTE, type TooltipRow, fillBox, rgba, slotAt } from "../core.ts";
 
 type Row = Record<string, any>;
 
@@ -43,8 +43,8 @@ export class StatusListChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const rowH = this.h / this.data.length;
-    this.hoverIdx = clamp(Math.floor(this.my / rowH), 0, this.data.length - 1);
+    const { shown, size } = this.fitRows(16);
+    this.hoverIdx = slotAt(this.my, 0, shown * size, shown);
   }
 
   override render(): void {
@@ -56,8 +56,9 @@ export class StatusListChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const rowH = this.h / this.data.length;
-    for (let i = 0; i < this.data.length; i++) {
+    const { shown, size: rowH } = this.fitRows(16);
+    this.drawMore(data.length - shown, 8);
+    for (let i = 0; i < shown; i++) {
       const d = data[i];
       const y = rowH * i + rowH / 2;
       if (i > 0) this.rule(0, rowH * i, this.w, rowH * i, this.theme.grid);

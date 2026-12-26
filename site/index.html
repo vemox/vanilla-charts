@@ -15,13 +15,14 @@
 
     <header class="bar">
       <a class="bar__mark" href="#top">vanilla-charts <span class="bar__version" data-version></span></a>
-      <nav class="bar__nav" aria-label="Page">
+      <nav class="bar__nav" id="menu" aria-label="Page" popover data-menu>
         <a class="bar__link" href="#charts">Charts</a>
         <a class="bar__link" href="./studio.html">Style studio</a>
         <a class="bar__link" href="#speed">Speed</a>
         <a class="bar__link" href="#use">Use</a>
         <a class="bar__link" href="./docs.html">Docs</a>
-        <a class="bar__link" data-repo href="#">GitHub</a>
+        <a class="bar__link" href="./docs.html#changelog">Changelog</a>
+        <a class="bar__link" data-repo href="https://github.com/vemox/vanilla-charts">GitHub</a>
       </nav>
       <div class="bar__tools">
         <button class="btn" type="button" data-open-search aria-keyshortcuts="Control+K Meta+K /">
@@ -34,6 +35,9 @@
         </button>
         <button class="btn" data-shape="icon" type="button" data-theme-toggle aria-label="Use the light theme">
           <app-icon name="sun"></app-icon>
+        </button>
+        <button class="btn bar__menu" data-shape="icon" type="button" popovertarget="menu" aria-label="Menu">
+          <app-icon name="menu"></app-icon>
         </button>
       </div>
     </header>
@@ -159,7 +163,7 @@
         <dl class="spec__list">
           <div class="spec__row">
             <dt>Size</dt>
-            <dd>A page with one line chart loads 37 kB gzipped, core included. All 128 charts are 122 kB. What you do not import stays out of the bundle.</dd>
+            <dd>A page with one line chart loads 38 kB gzipped, core included. All 128 charts are 123 kB. What you do not import stays out of the bundle.</dd>
           </div>
           <div class="spec__row">
             <dt>Rendering</dt>
@@ -197,6 +201,7 @@
         <a class="reading__row" href="./docs.html#guide"><span class="reading__name">Guide</span><span class="reading__text">Install, options, live data, themes, accessibility</span><app-icon name="right"></app-icon></a>
         <a class="reading__row" href="./docs.html#charts"><span class="reading__name">Charts and rows</span><span class="reading__text">One example row for each chart, and what is not included</span><app-icon name="right"></app-icon></a>
         <a class="reading__row" href="./docs.html#css-variables"><span class="reading__name">CSS variables</span><span class="reading__text">Every variable with its default and what it reaches</span><app-icon name="right"></app-icon></a>
+        <a class="reading__row" href="./docs.html#changelog"><span class="reading__name">Changelog</span><span class="reading__text">What is new, changed, and fixed in each release</span><app-icon name="right"></app-icon></a>
       </section>
     </main>
 
@@ -209,9 +214,10 @@
         <a class="foot__link" href="#speed">Speed</a>
         <a class="foot__link" href="#use">Use</a>
         <a class="foot__link" href="./docs.html">Docs</a>
-        <a class="foot__link" data-repo href="#">GitHub</a>
-        <a class="foot__link" data-npm href="#">npm</a>
-        <a class="foot__link" data-jsr href="#">JSR</a>
+        <a class="foot__link" href="./docs.html#changelog">Changelog</a>
+        <a class="foot__link" data-repo href="https://github.com/vemox/vanilla-charts">GitHub</a>
+        <a class="foot__link" data-npm href="https://www.npmjs.com/package/@vemox/vanilla-charts">npm</a>
+        <a class="foot__link" data-jsr href="https://jsr.io/@vemox/vanilla-charts">JSR</a>
         <a class="foot__link" href="#top">Back to top</a>
       </nav>
     </footer>

@@ -58,11 +58,13 @@ export class Pages {
     const from = page * PAGE;
     const to = Math.min(this.count, from + PAGE);
     const result = this.read(from, to);
-    if (!(result instanceof Promise)) return result ? this.keep(page, result, to - from) : null;
+    if (!result) return null;
+    if (!("then" in result)) return this.keep(page, result, to - from);
     this.waiting.add(page);
-    result
+    Promise.resolve(result)
       .then((rows) => {
         if (rows) this.keep(page, rows, to - from);
+        else this.failed.set(page, performance.now());
       })
       .catch((error) => {
         // The index still shows the range of these rows. A later draw asks for them again.

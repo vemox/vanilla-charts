@@ -74,7 +74,7 @@ export class RangeAreaChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(data.flatMap((d: Row) => [d.min, d.max]));
+    const axis = this.valueScale(data.flatMap((d: Row) => [d.min, d.max, d.avg]));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const col = PALETTE[6];
     const topPts: Point[] = [],

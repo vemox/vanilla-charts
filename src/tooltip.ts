@@ -1,3 +1,4 @@
+import { colorOf } from "./color.ts";
 import { isSafeColor } from "./math.ts";
 import type { TooltipRow } from "./types.ts";
 
@@ -104,8 +105,8 @@ export const Tooltip: SharedTooltip = {
       const row = rows[i];
       const line = document.createElement("div");
       line.className = "cc-tt-row";
-      const color = row?.color;
-      if (color && isSafeColor(color)) {
+      const color = colorOf(row?.color);
+      if (color) {
         const dot = document.createElement("span");
         dot.className = "cc-tt-dot";
         dot.style.background = color;

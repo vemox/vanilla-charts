@@ -116,7 +116,7 @@ chart.appendData(rows, {
 
 A hidden page does not draw. Rows wait in the queue, up to `maxPendingPoints` (200,000), and the call returns how many were accepted and dropped. `chart.flushPending()` applies the queue at once.
 
-A zoomed chart that shows the newest row keeps showing it. `transition: { enabled: true }` lets the value axis of line and area charts glide to a new range.
+A zoomed chart that shows the newest row keeps showing it. `transition: { enabled: true, durationMs: 180 }` lets the value axis of line and area charts glide to a new range.
 
 ## Motion
 
@@ -258,7 +258,7 @@ const index = mergeIndexes(parts);
 
 `buildIndex` uses a small WebAssembly module for `Float32Array`. Where a content security policy forbids it, the same loop runs in JavaScript and takes about twice as long.
 
-Scatter charts above 2,000 rows draw one mark per screen cell, and the tooltip says how many rows share it. The other charts draw every row in view. They are meant for what a person can read: hundreds of marks at a time, not a hundred thousand. With `zoom`, bar and price charts can hold long series and show a part of them.
+Scatter charts above 2,000 rows draw one mark per screen cell, and the tooltip says how many rows share it. The other charts draw every row in view. They are meant for what a person can read: hundreds of marks at a time, not a hundred thousand. Where names would overlap, some are left out, and lists end with a line such as “+26 more”. The arrow keys still reach every row. With `zoom`, bar and price charts can hold long series and show a part of them.
 
 ## Import one chart
 
@@ -275,6 +275,8 @@ A bundler that removes unused code gets the same result from `import { SankeyCha
 ```ts
 chart.setTheme({ name: "dark", bg: "#10131a", accent: "#ffb454" });
 ```
+
+Colors in the object, in rows, and in tooltips can be any CSS color except `var()`, such as `tomato` or `oklch(0.7 0.15 180)`. For `var()`, use the CSS variables below.
 
 CSS variables do the same without code, and follow your page. See [CSS variables](css-variables.md).
 

@@ -88,6 +88,7 @@ export class GanttChart extends ChartBase<Row> {
       h = this.h - 34;
     const band = bandLayout(h, this.data.length, 0.62);
     const axis = this.axis();
+    const step = this.labelStep(band.slot);
     this.drawXGrid(padLeft, 10, w, h, axis);
     this.drawTimeAxis(padLeft, 10 + h, w, axis, data[0].dated);
     for (let i = 0; i < this.data.length; i++) {
@@ -102,7 +103,7 @@ export class GanttChart extends ChartBase<Row> {
       ctx.font = FONT;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.cut(d.label, padLeft - 16), padLeft - 10, y + bh / 2);
+      if (i % step === 0) ctx.fillText(this.cut(d.label, padLeft - 16), padLeft - 10, y + bh / 2);
       if (!Number.isFinite(bx + bw)) continue;
       ctx.globalAlpha = this.focus(i);
       roundRect(ctx, bx, y, Math.max(bw, 0), bh, fitRadius(bw, bh, this.barRadius));

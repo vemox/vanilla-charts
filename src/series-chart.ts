@@ -118,7 +118,7 @@ export abstract class SeriesChart extends ChartBase<Row> {
   }
 
   override clear(): void {
-    if (this.clearable) this._arrays = null;
+    this._arrays = null;
     super.clear();
   }
 
