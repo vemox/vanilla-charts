@@ -447,13 +447,13 @@
   .scene {
     @apply min-w-0 p-5;
     color-scheme: dark;
-    background: #080c0f;
-    color: #9aabad;
+    background: #020e0b;
+    color: #a9b6ca;
   }
   .scene[data-scheme="light"] {
     color-scheme: light;
-    background: #e9edec;
-    color: #52625f;
+    background: #e6eeeb;
+    color: #4f625e;
   }
   .scene__name {
     @apply mb-3 text-note font-medium;

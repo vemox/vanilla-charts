@@ -3,10 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>vanilla-charts: 128 chart types in plain TypeScript</title>
+    <title>Vanilla Charts: 128 chart types in plain TypeScript</title>
     <meta name="description" content="128 charts in plain TypeScript. No dependencies, one render loop, and colors that come from your CSS." />
-    <meta name="theme-color" content="#0e1517" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="theme-color" content="#041512" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Vanilla Charts" />
+    <meta property="og:title" content="Vanilla Charts: 128 chart types in plain TypeScript" />
+    <meta property="og:description" content="128 charts in plain TypeScript. No dependencies, one render loop, and colors that come from your CSS." />
+    <meta property="og:url" content="https://vemox.github.io/vanilla-charts/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/vemox/.github/main/packages/vanilla-charts/png/github-social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Vanilla Charts: beautiful, capable charts for the web" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="apple-touch-icon" href="./touch-icon.png" />
     <link rel="stylesheet" href="./src/styles/app.css" />
     <script type="module" src="./src/main.ts"></script>
   </head>
@@ -14,7 +25,11 @@
     <a class="skip" href="#charts">Skip to the charts</a>
 
     <header class="bar">
-      <a class="bar__mark" href="#top">vanilla-charts <span class="bar__version" data-version></span></a>
+      <a class="bar__mark" href="#top">
+        <img class="bar__logo" src="./logo.svg" width="28" height="28" alt="" />
+        <span class="bar__name">Vanilla <span class="bar__accent">Charts</span></span>
+        <span class="bar__version" data-version></span>
+      </a>
       <nav class="bar__nav" id="menu" aria-label="Page" popover data-menu>
         <a class="bar__link" href="#charts">Charts</a>
         <a class="bar__link" href="./studio.html">Style studio</a>
@@ -223,8 +238,8 @@
     </main>
 
     <footer class="foot">
-      <p>vanilla-charts <span data-version></span></p>
-      <p>Built with the library itself and plain TypeScript. No framework.</p>
+      <p class="foot__mark"><img src="./logo.svg" width="20" height="20" alt="" /> Vanilla Charts <span data-version></span></p>
+      <p>Built with the library itself and plain TypeScript. A <a class="foot__brand" href="https://github.com/vemox">vemox</a> project.</p>
       <nav class="foot__nav" aria-label="Footer">
         <a class="foot__link" href="#charts">Charts</a>
         <a class="foot__link" href="./studio.html">Style studio</a>

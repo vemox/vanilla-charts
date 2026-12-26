@@ -4,7 +4,7 @@
     border-radius: var(--radius-control);
   }
   dialog::backdrop {
-    background: color-mix(in srgb, #060a0b 78%, transparent);
+    background: color-mix(in srgb, #020b09 78%, transparent);
   }
   html:has(dialog[open]) {
     overflow: hidden;

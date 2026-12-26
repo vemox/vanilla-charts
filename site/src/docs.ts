@@ -74,7 +74,7 @@ function route(): void {
       if (here) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
-    document.title = `${doc.name} | vanilla-charts`;
+    document.title = `${doc.name} | Vanilla Charts`;
   }
   const target = heading ? document.getElementById(`${doc.id}/${heading}`) : null;
   if (target) target.scrollIntoView();

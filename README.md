@@ -1,13 +1,13 @@
 <div align="center">
 
-# vanilla-charts
+<a href="https://vemox.github.io/vanilla-charts/"><img src="https://raw.githubusercontent.com/vemox/.github/main/packages/vanilla-charts/png/banner.png" width="900" alt="Vanilla Charts: beautiful, capable charts for the web"></a>
 
 **128 canvas charts for plain TypeScript and JavaScript.**<br>
 No framework, no dependencies, up to 100 million rows, and every line and color comes from your CSS.
 
-[![npm](https://img.shields.io/npm/v/%40vemox%2Fvanilla-charts?color=2bbbad&label=npm)](https://www.npmjs.com/package/@vemox/vanilla-charts)
-[![JSR](https://img.shields.io/jsr/v/%40vemox/vanilla-charts?color=2bbbad&label=jsr)](https://jsr.io/@vemox/vanilla-charts)
-[![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-2bbbad)](LICENSE)
+[![npm](https://img.shields.io/npm/v/%40vemox%2Fvanilla-charts?color=14ad97&label=npm)](https://www.npmjs.com/package/@vemox/vanilla-charts)
+[![JSR](https://img.shields.io/jsr/v/%40vemox/vanilla-charts?color=14ad97&label=jsr)](https://jsr.io/@vemox/vanilla-charts)
+[![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-14ad97)](LICENSE)
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/p1mo)
 
@@ -46,10 +46,10 @@ injectStyles();
 <summary>Without a build step</summary>
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.4/dist/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.5/dist/style.css">
 <div id="sales"></div>
 <script type="module">
-  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.4/+esm";
+  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.5/+esm";
 
   new DonutChart(document.querySelector("#sales"), {
     data: [
@@ -245,3 +245,5 @@ The [reference](docs/css-variables.md) lists every variable, from line widths to
 ## License
 
 [Apache License 2.0](LICENSE). Copyright 2026 vemox.
+
+The license covers the code. The logo and the banner belong to vemox and have [terms of their own](https://github.com/vemox/.github/blob/main/LICENSE-MEDIA.md).
