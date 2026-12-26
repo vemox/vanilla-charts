@@ -7,6 +7,12 @@
   .bar__mark {
     @apply flex min-h-11 items-center gap-2 font-semibold whitespace-nowrap;
   }
+  .bar__logo {
+    @apply size-7;
+  }
+  .bar__accent {
+    @apply text-mark;
+  }
   .bar__version {
     @apply font-mono text-note font-normal text-soft;
   }
@@ -45,11 +51,14 @@
     .bar__version {
       @apply hidden;
     }
+    .bar:has([data-open-search]) .bar__name {
+      @apply max-[24rem]:sr-only;
+    }
     .bar__tools {
       @apply gap-1;
     }
     .bar .btn {
-      @apply px-0;
+      @apply min-w-11 px-0;
     }
     .bar .btn__label {
       @apply sr-only;
@@ -323,6 +332,12 @@
     @apply flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line px-gutter py-8;
     @apply text-note text-soft;
     padding-bottom: max(3rem, env(safe-area-inset-bottom));
+  }
+  .foot__mark {
+    @apply flex items-center gap-2;
+  }
+  .foot__brand {
+    @apply text-ink underline decoration-line underline-offset-4 hover:text-mark;
   }
   .foot__nav {
     @apply flex flex-wrap gap-x-6;

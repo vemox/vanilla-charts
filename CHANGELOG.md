@@ -2,6 +2,19 @@
 
 What changed in each release of vanilla-charts, newest first. Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor or patch release can contain breaking changes. They are listed under their own heading.
 
+## 0.1.5 (2026-12-26)
+
+The project wears its own logo and colors. The library itself is the same as 0.1.4.
+
+### Changed
+
+- The website, its icon, and the README carry the Vanilla Charts logo and colors. The default colors of the charts stay as they were.
+- Links to the website show a preview picture when you share them.
+
+### Fixed
+
+- On narrow phones the search button at the top of the website was squeezed. It has its full size again.
+
 ## 0.1.4 (2026-12-26)
 
 Every export explains itself in the editor. No chart looks or works differently.

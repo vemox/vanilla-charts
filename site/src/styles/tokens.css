@@ -1,12 +1,12 @@
 @theme {
   --color-*: initial;
-  --color-ground: #0e1517;
-  --color-panel: #141d20;
-  --color-line: #273438;
-  --color-ink: #eaf1ef;
-  --color-soft: #9aabad;
-  --color-mark: #2fbfb3;
-  --color-on-mark: #04211f;
+  --color-ground: #041512;
+  --color-panel: #0a211c;
+  --color-line: #1b3a34;
+  --color-ink: #f7f9ff;
+  --color-soft: #a9b6ca;
+  --color-mark: #35e0c0;
+  --color-on-mark: #04211c;
   --color-ochre: #d9b06a;
   --color-fail: #fb7185;
 
@@ -32,12 +32,12 @@
 
 /* The ground is a cool white, so the chart colors stay the only warm thing on the page. */
 [data-theme="light"] {
-  --color-ground: #fafbfa;
-  --color-panel: #f1f4f3;
-  --color-line: #d3dbd8;
-  --color-ink: #101a1b;
-  --color-soft: #52625f;
-  --color-mark: #0b7068;
+  --color-ground: #fafcfb;
+  --color-panel: #eff5f3;
+  --color-line: #cfdcd8;
+  --color-ink: #04211c;
+  --color-soft: #4f625e;
+  --color-mark: #087a71;
   --color-on-mark: #f3fffd;
   --color-ochre: #8a5f14;
   --color-fail: #b4303c;
