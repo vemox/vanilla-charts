@@ -10,6 +10,7 @@ import {
 type Row = Record<string, any>;
 
 export class MarimekkoChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";
   private _hitSeg = -1;
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -74,6 +75,7 @@ export class MarimekkoChart extends ChartBase<Row> {
       if (this.mx >= x && this.mx <= x + gw + colGap) {
         let y = PAD.top + h;
         for (let s = grp.segs.length - 1; s >= 0; s--) {
+          if (this.hides(s)) continue;
           const sh = (grp.segs[s].value / grp.total) * h;
           const top = y - sh;
           if (this.my >= top && this.my <= y) {
@@ -109,8 +111,10 @@ export class MarimekkoChart extends ChartBase<Row> {
       const pieces = [];
       for (let s = grp.segs.length - 1; s >= 0; s--) {
         const seg = grp.segs[s];
-        const col = this.tone(seg);
-        pieces.push({ size: (seg.value / (grp.total || 1)) * h, fillStyle: col.a });
+        pieces.push({
+          size: (seg.value / (grp.total || 1)) * h * this.presence(s),
+          fillStyle: this.pale(this.tone(seg).a, s),
+        });
       }
       ctx.globalAlpha = this.focus(g);
       fillStackedColumn(ctx, x, PAD.top + h, Math.max(gw, 1), pieces, this.barRadius);

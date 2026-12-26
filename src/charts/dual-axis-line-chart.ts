@@ -19,6 +19,7 @@ import {
 type Row = Record<string, any>;
 
 export class DualAxisLineChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -57,9 +58,7 @@ export class DualAxisLineChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series
-      .slice(0, 2)
-      .map((name, i) => ({ label: `${name}: ${this.fmt(item.values?.[i])}`, color: PALETTE[i].a }));
+    return this.valueRows(item.values).slice(0, 2);
   }
 
   override updateHover(): void {
@@ -96,8 +95,7 @@ export class DualAxisLineChart extends ChartBase<Row> {
       );
     }
     ctx.restore();
-    const col1 = PALETTE[0],
-      col2 = PALETTE[1];
+    const colors = [0, 1].map((s) => this.pale(PALETTE[s].a, s));
     const pts1: Point[] = [],
       pts2: Point[] = [];
     for (let i = 0; i < this.data.length; i++) {
@@ -105,16 +103,16 @@ export class DualAxisLineChart extends ChartBase<Row> {
       pts1.push({ x: x, y: PAD.top + h - left.at(data[i].values[0]) * h });
       pts2.push({ x: x, y: PAD.top + h - right.at(data[i].values[1]) * h });
     }
-    strokeLine(ctx, pts1, col1.a, this.lineWidth);
-    ctx.setLineDash(this.css.referenceDash);
-    strokeLine(ctx, pts2, col2.a, this.lineWidth);
-    ctx.setLineDash([]);
-    for (let q = 0; q < this.data.length; q++) {
-      const radius = this.swell(q);
-      if (this.data.length > 40 && this.lit(q) === 0) continue;
-      this.dot(pts1[q].x, pts1[q].y, radius, col1.a);
-      this.dot(pts2[q].x, pts2[q].y, radius, col2.a);
-    }
+    const lines = [pts1, pts2];
+    this.inOrder(2, (s) => {
+      if (s === 1) ctx.setLineDash(this.css.referenceDash);
+      strokeLine(ctx, lines[s], colors[s], this.lineWidth);
+      ctx.setLineDash([]);
+      for (let q = 0; q < this.data.length; q++) {
+        if (this.data.length > 40 && this.lit(q) === 0) continue;
+        this.dot(lines[s][q].x, lines[s][q].y, this.swell(q), colors[s]);
+      }
+    });
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }
 }

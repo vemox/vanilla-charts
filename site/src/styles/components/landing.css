@@ -190,6 +190,19 @@
   .group {
     @apply grid gap-2;
   }
+  .legend__label {
+    @apply flex min-h-6 items-center justify-between gap-4 text-note text-soft;
+  }
+  .legend__label output {
+    @apply font-mono text-ink;
+  }
+  .legend__range {
+    @apply h-11 w-full;
+    accent-color: var(--color-mark);
+  }
+  .legend__range:disabled {
+    @apply opacity-40;
+  }
   .group__label {
     @apply text-note text-soft;
   }

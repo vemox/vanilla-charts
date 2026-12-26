@@ -7,6 +7,7 @@ import {
   type Scale,
   type TooltipRow,
   barCorners,
+  clamp,
   groupedBarLayout,
   roundRect,
   slotAt,
@@ -15,6 +16,8 @@ import {
 type Row = Record<string, any>;
 
 export class GroupedBarChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
+  protected override refits = true;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -38,14 +41,11 @@ export class GroupedBarChart extends ChartBase<Row> {
   }
 
   private axis(): Scale {
-    return this.valueScale(this.rows().flatMap((row) => row.values ?? []));
+    return this.valueScale(this.rows().flatMap((row) => this.unhidden(row.values ?? [])));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values?.[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values);
   }
 
   override updateHover(): void {
@@ -55,14 +55,21 @@ export class GroupedBarChart extends ChartBase<Row> {
     const n = this.data.length;
     const count = this.series.length;
     const axis = this.axis();
-    const { slot, pad, bar, innerGap } = groupedBarLayout(w, n, count);
+    const group = groupedBarLayout(w, n, count);
+    const alone = groupedBarLayout(w, n, 1);
     this.hoverIdx = slotAt(this.mx, left, w, n);
     this.hit = null;
     if (this.hoverIdx < 0) return;
-    const start = left + this.hoverIdx * slot + pad;
-    const s = Math.min(count - 1, Math.max(0, Math.floor((this.mx - start) / (bar + innerGap))));
+    const start = left + this.hoverIdx * group.slot;
+    const under = clamp(
+      Math.floor((this.mx - start - group.pad) / (group.bar + group.innerGap)),
+      0,
+      count - 1,
+    );
+    const s = this.hides(under) ? (this.selected?.index ?? under) : under;
     const value = this.rows()[this.hoverIdx].values[s];
-    const x = start + s * (bar + innerGap) + bar / 2;
+    const place = this.groupedBar(s, count, group, alone);
+    const x = start + place.x + place.w / 2;
     this.hitSeries("bar", x, 1, () => top + h - axis.inside(value) * h);
     if (this.hit) (this.hit as HitResult<Row>).seriesIndex = s;
   }
@@ -83,24 +90,22 @@ export class GroupedBarChart extends ChartBase<Row> {
     const axis = this.axis();
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const layout = groupedBarLayout(w, this.data.length, count);
+    const alone = groupedBarLayout(w, this.data.length, 1);
+    const colors = Array.from({ length: count }, (_, s) => this.pale(PALETTE[s % PALETTE.length].a, s));
+    const places = colors.map((_, s) => this.groupedBar(s, count, layout, alone));
+    const order: number[] = [];
+    this.inOrder(count, (s) => order.push(s));
     for (let i = 0; i < this.data.length; i++) {
-      for (let s = 0; s < count; s++) {
-        const col = PALETTE[s % PALETTE.length];
+      for (const s of order) {
+        const { x, w: bar } = places[s];
         const value = data[i].values?.[s];
         const by = PAD.top + h - axis.inside(Math.max(0, value)) * h;
         const bh = PAD.top + h - axis.inside(Math.min(0, value)) * h - by;
         if (!(bh > 0)) continue;
-        const bx = PAD.left + i * layout.slot + layout.pad + s * (layout.bar + layout.innerGap);
+        const bx = PAD.left + i * layout.slot + x;
         ctx.globalAlpha = this.focus(i);
-        roundRect(
-          ctx,
-          bx,
-          by,
-          layout.bar,
-          bh,
-          barCorners(layout.bar, bh, this.barRadius, value < 0 ? "down" : "up"),
-        );
-        ctx.fillStyle = col.a;
+        roundRect(ctx, bx, by, bar, bh, barCorners(bar, bh, this.barRadius, value < 0 ? "down" : "up"));
+        ctx.fillStyle = colors[s];
         ctx.fill();
         ctx.globalAlpha = 1;
       }

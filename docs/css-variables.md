@@ -63,6 +63,7 @@ Every line is 1px unless you say otherwise. `0` removes it.
 | `--charts-point-radius` | 3 | Dots of line, step, radar, control, and dual-axis charts, and of error bars. `0` hides them |
 | `--charts-hover-radius` | 4.5 | Dots under the pointer |
 | `--charts-hover-opacity` | 0.4 | Opacity of the other marks while one is hovered. `1` leaves them alone |
+| `--charts-dim-opacity` | 0.18 | Opacity of the other series while one is selected in the legend. `seriesInteraction.dimOpacity` wins |
 | `--charts-fill-opacity` | 1 | Strength of translucent fills. `0` leaves only the lines, `2` doubles them |
 | `--charts-band-opacity` | 0.35 | Range between the lowest and highest row of a pixel, on very long series |
 | `--charts-gap` | 2 | Space between cells, tiles, and ring segments |
@@ -117,6 +118,9 @@ These reach the HTML around the canvas. Any CSS value works.
 | `--charts-legend-gap`, `--charts-legend-padding` | `6px 16px`, `0 14px 14px` |
 | `--charts-legend-size`, `--charts-legend-color` | `0.72rem`, muted color |
 | `--charts-legend-dot-size`, `--charts-legend-dot-radius` | `8px`, `2px` |
+| `--charts-legend-active-color` | foreground, for the selected name and the one under the pointer |
+| `--charts-legend-active-border`, `--charts-legend-radius` | axis color, `5px`, the frame around the selected name |
+| `--charts-legend-dim-opacity` | `0.35`, for the other swatches while one name is selected |
 | `--charts-stats-padding` | `10px 8px 12px` |
 | `--charts-stats-size`, `--charts-stats-color` | `0.95rem`, accent |
 

@@ -12,6 +12,7 @@ import {
 type Row = Record<string, any>;
 
 export class RadarChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Radar Chart", "radar", { streamable: false, showStats: false, ...options });
@@ -113,7 +114,7 @@ export class RadarChart extends ChartBase<Row> {
       ctx.textAlign = side > 0.2 ? "left" : side < -0.2 ? "right" : "center";
       ctx.fillText(this.cut(axes[a2], side > 0.2 ? this.w - lx - 2 : side < -0.2 ? lx - 2 : 140), lx, ly);
     }
-    for (let s2 = 0; s2 < this.data.length; s2++) {
+    this.inOrder(this.data.length, (s2) => {
       const d = data[s2];
       ctx.globalAlpha = this.focus(s2, 0.25);
       const col = this.tone(d);
@@ -140,6 +141,6 @@ export class RadarChart extends ChartBase<Row> {
         this.dot(x4, y4, this.pointRadius, col.a);
       }
       ctx.globalAlpha = 1;
-    }
+    });
   }
 }

@@ -16,6 +16,7 @@ type Row = Record<string, any>;
 const DENSE = 2000;
 
 export class ScatterPlotChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "pop";
   private _scaleKey = "";
   private _scale: { x: Scale; y: Scale } = { x: niceScale(0, 1), y: niceScale(0, 1) };
@@ -23,6 +24,8 @@ export class ScatterPlotChart extends ChartBase<Row> {
   private _groups: { names: string[]; slots: Map<unknown, number> } = { names: [], slots: new Map() };
   private _gridKey = "";
   private _grid: ScreenGrid | null = null;
+  private _leadKey = "";
+  private _leads = new Int32Array(0);
 
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Scatter Plot", "scatter", { streamable: false, showStats: false, ...options });
@@ -66,6 +69,10 @@ export class ScatterPlotChart extends ChartBase<Row> {
 
   private slot(row: Row): number {
     return this.groups().slots.get(row.group) ?? 0;
+  }
+
+  protected override seriesOf(index: number): number {
+    return this.slot(this.data[index] as Row);
   }
 
   override tooltipTitle(item: Row): string {
@@ -112,12 +119,40 @@ export class ScatterPlotChart extends ChartBase<Row> {
   private project(i: number, w: number, h: number, scale = this._scale): { x: number; y: number } | null {
     const d = this.data[i] as Row;
     if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return null;
+    if (this.alone >= 0 && this.slot(d) !== this.alone) return null;
     return { x: this.pad.left + scale.x.at(d.x) * w, y: this.pad.top + h - scale.y.at(d.y) * h };
+  }
+
+  private get alone(): number {
+    const index = this.selected?.index ?? -1;
+    return this.hides(index === 0 ? 1 : 0) ? index : -1;
+  }
+
+  private leads(grid: ScreenGrid): Int32Array {
+    const top = this.selected?.index ?? -1;
+    const key = `${this._gridKey}:${top}`;
+    if (key === this._leadKey) return this._leads;
+    const { counts, offsets, indices } = grid;
+    const leads = new Int32Array(counts.length).fill(-1);
+    for (let id = 0; id < counts.length; id++) {
+      if (counts[id] === 0) continue;
+      leads[id] = indices[offsets[id]];
+      if (top < 0) continue;
+      for (let k = offsets[id]; k < offsets[id + 1]; k++) {
+        if (this.slot(this.data[indices[k]] as Row) !== top) continue;
+        leads[id] = indices[k];
+        break;
+      }
+    }
+    this._leadKey = key;
+    this._leads = leads;
+    return leads;
   }
 
   private grid(w: number, h: number): ScreenGrid {
     const PAD = this.pad;
-    const key = this.dataGen + ":" + this.data.length + ":" + Math.round(w) + "x" + Math.round(h);
+    const key =
+      this.dataGen + ":" + this.data.length + ":" + Math.round(w) + "x" + Math.round(h) + ":" + this.alone;
     if (this._grid && key === this._gridKey) return this._grid;
     this._grid = buildScreenGrid(
       this.data.length,
@@ -225,20 +260,23 @@ export class ScatterPlotChart extends ChartBase<Row> {
       const grid = this.grid(w, h);
       let maxC = 1;
       for (let c = 0; c < grid.counts.length; c++) if (grid.counts[c] > maxC) maxC = grid.counts[c];
-      for (let id = 0; id < grid.counts.length; id++) {
+      const leads = this.leads(grid);
+      const draw = (id: number) => {
         const count = grid.counts[id];
-        if (count === 0) continue;
-        const i = grid.indices[grid.offsets[id]];
+        if (count === 0) return;
+        const i = leads[id];
         const d = data[i];
-        const col = this.tone({ idx: this.slot(d), color: d.color });
+        const s = this.slot(d);
+        const col = this.tone({ idx: s, color: d.color });
         const p = this.project(i, w, h);
-        if (!p) continue;
+        if (!p) return;
         const alpha = 0.45 + 0.5 * Math.min(1, Math.log(count + 1) / Math.log(maxC + 1));
         ctx.beginPath();
         ctx.arc(p.x, p.y, count > 8 ? 5 : 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(col.a, alpha);
+        ctx.fillStyle = rgba(col.a, alpha * this.strength(s));
         ctx.fill();
-      }
+      };
+      this.inOrder(grid.counts.length, draw, (id) => (leads[id] < 0 ? -1 : this.slot(data[leads[id]])));
       if (this.hoverIdx >= 0) {
         const hp = this.project(this.hoverIdx, w, h);
         const hd = data[this.hoverIdx];
@@ -248,15 +286,16 @@ export class ScatterPlotChart extends ChartBase<Row> {
         }
       }
     } else {
-      for (let j = 0; j < n; j++) {
+      const draw = (j: number) => {
         const row = data[j];
         const paint = this.tone({ idx: this.slot(row), color: row.color });
         const q = this.project(j, w, h);
-        if (!q) continue;
+        if (!q) return;
         ctx.globalAlpha = this.focus(j);
-        this.dot(q.x, q.y, 4.5, paint.a, 1);
+        this.dot(q.x, q.y, 4.5, this.pale(paint.a, this.slot(row)), 1);
         ctx.globalAlpha = 1;
-      }
+      };
+      this.inOrder(n, draw, (j) => this.slot(data[j]));
     }
     this.drawXAxis(PAD.left, PAD.top + h, w, scale.x);
   }

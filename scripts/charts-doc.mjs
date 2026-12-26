@@ -75,12 +75,22 @@ function show(value) {
   return String(value);
 }
 
-/** One row per set of fields, at most two. */
-function rowsOf(entry) {
+/** What a click in the legend selects. */
+function legendOf(chart) {
+  const names = chart.pickNames();
+  if (names.length < 2) return "";
+  if (chart.picks === "rows") return "Rows";
+  if (["bubble", "scatter", "nodegraph", "circulartreemap"].includes(chart.key)) return "Groups";
+  return names[0] === "Series 1" ? "Series" : names.join(", ");
+}
+
+/** One row per set of fields, at most two, and the legend. */
+function lookAt(entry) {
   const chart = new entry.Ctor(new FakeElement("div"), { sample: true });
   const shapes = new Map(chart.data.map((row) => [Object.keys(row).join(), row]));
+  const legend = legendOf(chart);
   chart.destroy();
-  return [...shapes.values()].slice(-2).map((row) => `\`${show(row)}\``);
+  return { rows: [...shapes.values()].slice(-2).map((row) => `\`${show(row)}\``), legend };
 }
 
 const lines = [
@@ -93,16 +103,19 @@ const lines = [
   "- `label`: the name on the axis, in the tooltip, and in the legend. `category` and `name` work too. Without one, `x` is shown, then the row number.",
   "- `color`: any CSS color except `var()`, for charts that draw one mark per row.",
   "",
+  "The last column says what you can click in the legend. See [Legend](guide.md#legend).",
+  "",
   "Rows are drawn in the order you pass them, evenly spaced along the axis. Scatter, bubble, and the other charts with two value axes place `x` by its number.",
   "",
   "This file is generated with `npm run docs`.",
   "",
 ];
 for (const category of CHART_CATEGORIES) {
-  lines.push(`## ${category}`, "", "| Chart | Class | Row |", "|---|---|---|");
+  lines.push(`## ${category}`, "", "| Chart | Class | Row | Legend |", "|---|---|---|---|");
   for (const entry of CHART_REGISTRY.filter((item) => item.category === category)) {
     const note = NOTES[entry.key] ? ` ${NOTES[entry.key]}` : "";
-    lines.push(`| ${entry.title} | \`${entry.className}\` | ${rowsOf(entry).join(" and ")}.${note} |`);
+    const { rows, legend } = lookAt(entry);
+    lines.push(`| ${entry.title} | \`${entry.className}\` | ${rows.join(" and ")}.${note} | ${legend} |`);
   }
   lines.push("");
 }
@@ -111,7 +124,7 @@ lines.push(
   "",
   "- **Maps.** A map needs shapes, a projection, and a hit test for polygons. A scatter of longitude and latitude is not a map.",
   "- **3D.** The library draws on Canvas 2D.",
-  "- **Zoom and pan.** Charts draw every row they hold. Slice the rows to show a range.",
+  "- **Zoom on every chart.** `zoom` works where rows have an order along x. For the others, slice the rows.",
   "- **Statistics beyond the basics.** Histogram, density, box plot, control limits, and regression are computed from raw rows. For other models, compute the points and pass them to a line or scatter chart.",
   "",
 );

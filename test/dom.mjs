@@ -59,6 +59,9 @@ export class FakeElement {
     this.children = [];
     this.append(...nodes);
   }
+  contains(node) {
+    return node === this || this.children.some((child) => child.contains(node));
+  }
   remove() {
     if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this);
     this.parent = null;

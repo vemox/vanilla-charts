@@ -15,6 +15,7 @@ import {
 type Row = Record<string, any>;
 
 export class DivergingBarChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -42,6 +43,10 @@ export class DivergingBarChart extends ChartBase<Row> {
         color: item.value >= 0 ? PALETTE[2].a : PALETTE[3].a,
       },
     ];
+  }
+
+  protected override seriesOf(index: number): number {
+    return this.rows()[index]?.value >= 0 ? 1 : 0;
   }
 
   /** Half the axis. Both directions get the same scale. */
@@ -77,14 +82,16 @@ export class DivergingBarChart extends ChartBase<Row> {
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
 
-      const col = d.value >= 0 ? PALETTE[2] : PALETTE[3];
+      const s = this.seriesOf(i);
+      if (this.strength(s) === 0) continue;
+      const color = this.pale(PALETTE[s === 1 ? 2 : 3].a, s);
       const bh = (Math.abs(d.value) / maxAbs) * (h / 2) * this.growth;
       const bx = PAD.left + i * band.slot + (band.slot - barW) / 2;
       const by = d.value >= 0 ? midY - bh : midY;
       if (!(bh > 0.5)) continue;
       ctx.globalAlpha = this.focus(i);
       roundRect(ctx, bx, by, barW, bh, barCorners(barW, bh, this.barRadius, d.value < 0 ? "down" : "up"));
-      ctx.fillStyle = col.a;
+      ctx.fillStyle = color;
       ctx.fill();
       ctx.globalAlpha = 1;
     }

@@ -3,6 +3,7 @@ import { ChartBase, type ChartOptions, type TooltipRow, maxOf } from "../core.ts
 type Row = Record<string, any>;
 
 export class BubbleChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   private nextN = 0;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bubble Chart", "bubble", { maxPts: 26, showStats: false, ...options });
@@ -40,6 +41,10 @@ export class BubbleChart extends ChartBase<Row> {
   override legendNames(): string[] {
     const names = this.names("group");
     return names.length > 1 || this.options.series ? names : [];
+  }
+
+  protected override seriesOf(index: number): number {
+    return this.rows()[index]?.idx ?? -1;
   }
 
   /** Bubble area follows `size`. The largest bubble is a seventh of the plot height across. */
@@ -107,20 +112,26 @@ export class BubbleChart extends ChartBase<Row> {
     this.drawYAxis(pad.left, top, w + reach * 2, h, this.yScale());
     // Small bubbles go on top of large ones.
     const order = data.map((_, i) => i).sort((a, b) => data[b].size - data[a].size);
-    for (const i of order) {
+    const draw = (i: number) => {
       const x = plot.x(data[i].x);
       const y = plot.y(data[i].y);
-      if (!Number.isFinite(x + y)) continue;
+      if (!Number.isFinite(x + y)) return;
+      const s = data[i].idx;
       const color = this.tone(data[i]).a;
       ctx.globalAlpha = this.focus(i);
       ctx.beginPath();
       ctx.arc(x, y, radius(data[i]), 0, Math.PI * 2);
-      ctx.fillStyle = this.wash(color, 0.5);
+      ctx.fillStyle = this.wash(color, 0.5 * this.strength(s));
       ctx.fill();
       ctx.lineWidth = this.css.outlineWidth;
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = this.pale(color, s);
       ctx.stroke();
-    }
+    };
+    this.inOrder(
+      order.length,
+      (at) => draw(order[at]),
+      (at) => data[order[at]].idx,
+    );
     ctx.globalAlpha = 1;
     this.drawXAxis(left, this.h - pad.bottom, w, this.xScale());
   }

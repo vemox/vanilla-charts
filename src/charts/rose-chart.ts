@@ -14,6 +14,7 @@ import {
 type Row = Record<string, any>;
 
 export class RoseChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Distribution Rose", "rose", {
@@ -110,6 +111,7 @@ export class RoseChart extends ChartBase<Row> {
     for (const span of spans) {
       const d = data[span.index];
       const r = L.rInner + (d.pct / maxPct) * (L.rMax - L.rInner);
+      if (this.focus(span.index) === 0) continue;
       ctx.globalAlpha = this.focus(span.index);
       fillWedge(ctx, L.cx, L.cy, L.rInner, r, span.a0, span.a1, this.tone(d).a, this.css.gap);
     }

@@ -15,6 +15,7 @@ const REGIONS = ["a", "b", "ab"];
  * "a" and "b" hold what is outside the overlap, "ab" the overlap.
  */
 export class EulerDiagramChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Euler Diagram", "euler", { streamable: false, showStats: false, ...options });
     this.nameSeries(["A", "B"], [0, 5]);
@@ -74,6 +75,11 @@ export class EulerDiagramChart extends ChartBase<Row> {
     this.hoverIdx = this.rows().findIndex((row) => row.region === region);
   }
 
+  protected override seriesOf(index: number): number {
+    const at = REGIONS.indexOf(this.rows()[index]?.region);
+    return at < 2 ? at : -1;
+  }
+
   /** Fill strength of a circle: more under the pointer. */
   private regionLit(region: string): number {
     const index = this.rows().findIndex((row) => row.region === region);
@@ -84,12 +90,13 @@ export class EulerDiagramChart extends ChartBase<Row> {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.w, this.h);
     const discs = this.discs();
-    discs.forEach((d, i) => {
+    this.inOrder(2, (i) => {
+      const d = discs[i];
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fillStyle = this.wash(PALETTE[i === 0 ? 0 : 5].a, this.regionLit(REGIONS[i]));
+      ctx.fillStyle = this.wash(PALETTE[i === 0 ? 0 : 5].a, this.regionLit(REGIONS[i]) * this.strength(i));
       ctx.fill();
-      ctx.strokeStyle = this.ink(0.4);
+      ctx.strokeStyle = this.ink(0.4 * this.strength(i));
       ctx.lineWidth = this.css.outlineWidth;
       ctx.stroke();
     });
@@ -105,6 +112,7 @@ export class EulerDiagramChart extends ChartBase<Row> {
     ];
     for (const [region, from, to] of spans) {
       const text = this.short(this.size(region));
+      ctx.fillStyle = this.paleText(this.theme.fg, ["a", "b"].indexOf(region));
       if (to - from > ctx.measureText(text).width + 4) ctx.fillText(text, (from + to) / 2, a.y);
     }
   }

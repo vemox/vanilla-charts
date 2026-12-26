@@ -13,6 +13,7 @@ import {
 type Row = Record<string, any>;
 
 export class BumpChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bump Chart", "bumpchart", { streamable: false, showStats: false, ...options });
@@ -105,7 +106,7 @@ export class BumpChart extends ChartBase<Row> {
       this.rule(PAD.left, y, PAD.left + w, y, this.theme.grid, this.gridWidth);
       ctx.fillText(String(place), PAD.left - 14, y);
     }
-    for (let i = 0; i < this.data.length; i++) {
+    this.inOrder(this.data.length, (i) => {
       const d = data[i];
       const col = this.tone(d);
       ctx.globalAlpha = this.focus(i, 0.25);
@@ -125,6 +126,6 @@ export class BumpChart extends ChartBase<Row> {
         this.dot(x2, y2, this.pointRadius + 1, col.a);
       }
       ctx.globalAlpha = 1;
-    }
+    });
   }
 }

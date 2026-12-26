@@ -19,6 +19,8 @@ function valueOf(row: Row, s: number): number {
 }
 
 export class SmoothLineChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
+  protected override refits = true;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -38,15 +40,11 @@ export class SmoothLineChart extends ChartBase<Row> {
   }
 
   private axis(): Scale {
-    return this.valueScale(this.rows().flatMap((row) => row.values ?? [row.y]));
+    return this.valueScale(this.rows().flatMap((row) => this.unhidden(row.values ?? [row.y])));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    const values = item.values ?? [item.y];
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(values[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values ?? [item.y]);
   }
 
   private seriesCount(): number {
@@ -84,7 +82,7 @@ export class SmoothLineChart extends ChartBase<Row> {
     const count = this.seriesCount();
     const axis = this.axis();
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
-    for (let s = 0; s < count; s++) {
+    this.inOrder(count, (s) => {
       const col = PALETTE[s % PALETTE.length];
       const pts: Point[] = [];
       for (let i = 0; i < this.data.length; i++) {
@@ -92,16 +90,16 @@ export class SmoothLineChart extends ChartBase<Row> {
         const y = PAD.top + h - axis.at(valueOf(data[i], s)) * h;
         if (Number.isFinite(y)) pts.push({ x, y });
       }
-      if (pts.length < 2) continue;
-      strokeLine(ctx, pts, col.a, this.lineWidth, "smooth");
-    }
+      if (pts.length < 2) return;
+      strokeLine(ctx, pts, this.pale(col.a, s), this.lineWidth, "smooth");
+    });
     const cursor = this.cursor();
     if (cursor) {
       const x = PAD.left + (cursor.at / (data.length - 1)) * w;
       this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
       for (let s = 0; s < count; s++) {
         const y = this.between(cursor.at, (i) => PAD.top + h - axis.at(valueOf(data[i], s)) * h);
-        this.drawCursorDot(x, y, PALETTE[s % PALETTE.length].a, cursor.alpha);
+        this.drawCursorDot(x, y, PALETTE[s % PALETTE.length].a, cursor.alpha * this.strength(s));
       }
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);

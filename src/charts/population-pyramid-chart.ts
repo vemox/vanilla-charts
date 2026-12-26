@@ -14,6 +14,7 @@ import {
 type Row = Record<string, any>;
 
 export class PopulationPyramidChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Population Pyramid", "poppyramid", { streamable: false, showStats: false, ...options });
@@ -37,10 +38,10 @@ export class PopulationPyramidChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [
+    return this.unhidden([
       { label: this.series[0] + ": " + this.fmt(item.left), color: PALETTE[6].a },
       { label: this.series[1] + ": " + this.fmt(item.right), color: PALETTE[5].a },
-    ];
+    ]);
   }
 
   override updateHover(): void {
@@ -65,8 +66,8 @@ export class PopulationPyramidChart extends ChartBase<Row> {
     const band = bandLayout(h, this.data.length, 0.74);
     const maxV = maxOf(data.map((d: Row) => Math.max(d.left, d.right))) || 1;
     const step = this.labelStep(band.slot);
-    const colM = PALETTE[6],
-      colF = PALETTE[5];
+    const colM = this.pale(PALETTE[6].a, 0),
+      colF = this.pale(PALETTE[5].a, 1);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = FONT;
@@ -80,14 +81,14 @@ export class PopulationPyramidChart extends ChartBase<Row> {
         fw = (data[i].right / maxV) * (w - 30) * this.growth;
       const bh = band.size;
       ctx.globalAlpha = this.focus(i);
-      if (mw > 0.5) {
+      if (mw > 0.5 && this.strength(0) > 0) {
         roundRect(ctx, cx - 30 - mw, cy - bh / 2, mw, bh, barCorners(mw, bh, this.barRadius, "left"));
-        ctx.fillStyle = colM.a;
+        ctx.fillStyle = colM;
         ctx.fill();
       }
-      if (fw > 0.5) {
+      if (fw > 0.5 && this.strength(1) > 0) {
         roundRect(ctx, cx + 30, cy - bh / 2, fw, bh, barCorners(fw, bh, this.barRadius, "right"));
-        ctx.fillStyle = colF.a;
+        ctx.fillStyle = colF;
         ctx.fill();
       }
       ctx.globalAlpha = 1;

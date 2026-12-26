@@ -1,5 +1,6 @@
 import type { AnimationOptions } from "./motion.ts";
 import type { SeriesArrays } from "./arrays.ts";
+import type { SeriesInteractionOptions, SeriesSelection } from "./selection.ts";
 import type { ZoomOptions, ZoomView } from "./zoom.ts";
 /** A numeric canvas point in CSS pixels. */
 export interface Point {
@@ -137,6 +138,17 @@ export interface ChartOptions {
   zoom?: boolean | ZoomOptions;
   /** Called with the first and last row in view when someone zooms or moves the chart. */
   onZoom?: (view: ZoomView) => void;
+  /**
+   * Click a legend entry to select its series: `highlight` fades the others, `isolate` hides
+   * them. On by default with `highlight`, for every chart whose legend names series, rows, or
+   * groups. `false` makes the legend plain text.
+   */
+  seriesInteraction?: boolean | SeriesInteractionOptions;
+  /**
+   * Called when someone selects a legend entry, and with null when they show all again or
+   * the selected entry is no longer in the data.
+   */
+  onSelect?: (selection: SeriesSelection | null) => void;
   /** Values of a line or area chart as plain arrays, for a million rows and more. See `setArrays`. */
   arrays?: SeriesArrays;
   fontFamily?: string;

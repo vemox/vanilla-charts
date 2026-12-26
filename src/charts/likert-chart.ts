@@ -17,6 +17,7 @@ type Row = Record<string, any>;
 const SLOTS = [3, 4, -1, 6, 2];
 
 export class LikertChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Likert Scale Chart", "likertchart", {
@@ -52,10 +53,11 @@ export class LikertChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return item.pcts.map((p: number, i: number) => ({
+    const rows = item.pcts.map((p: number, i: number) => ({
       label: `${this.series[i] ?? `Answer ${i + 1}`}: ${this.fmt(item.values[i])} (${Math.round(p)}%)`,
       color: this.shade(i),
     }));
+    return this.unhidden(rows);
   }
 
   /** Percent to pixels. Rows share one scale, and the widest half still fits. */
@@ -111,7 +113,7 @@ export class LikertChart extends ChartBase<Row> {
       ctx.globalAlpha = this.focus(r);
       const pieces = d.pcts.map((pct: number, s: number) => ({
         size: Math.max(0, pct) * scale,
-        fillStyle: this.shade(s),
+        fillStyle: this.strength(s) > 0 ? this.pale(this.shade(s), s) : "",
       }));
       const radius = fitRadius(totalW, bh, this.barRadius);
       ctx.save();

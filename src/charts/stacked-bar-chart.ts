@@ -14,6 +14,8 @@ import {
 type Row = Record<string, any>;
 
 export class StackedBarChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
+  protected override refits = true;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -39,17 +41,14 @@ export class StackedBarChart extends ChartBase<Row> {
   /** Positive values stack up from zero, negative ones down. */
   private axis(): Scale {
     const sums = this.rows().flatMap((row) => {
-      const values: number[] = row.values ?? [];
+      const values: number[] = this.unhidden(row.values ?? []);
       return [sumOf(values.filter((v) => v > 0)), sumOf(values.filter((v) => v < 0))];
     });
     return this.valueScale(sums);
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values?.[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values);
   }
 
   override updateHover(): void {
@@ -81,13 +80,17 @@ export class StackedBarChart extends ChartBase<Row> {
     }
     const band = bandLayout(w, this.data.length, 0.72);
     const barW = band.size;
+    const colors = this.series.map((_, s) => this.pale(PALETTE[s % PALETTE.length].a, s));
     for (let i = 0; i < this.data.length; i++) {
       const bx = PAD.left + i * band.slot + (band.slot - barW) / 2;
 
       const pieces = [];
       const vals2 = data[i].values ?? [];
       for (let s = 0; s < vals2.length; s++) {
-        pieces.push({ size: (vals2[s] / span) * h * this.growth, fillStyle: PALETTE[s % PALETTE.length].a });
+        pieces.push({
+          size: (vals2[s] / span) * h * this.growth * this.presence(s),
+          fillStyle: colors[s] ?? PALETTE[s % PALETTE.length].a,
+        });
       }
       ctx.globalAlpha = this.focus(i);
       fillStackedColumn(ctx, bx, baseline, barW, pieces, this.barRadius);

@@ -15,10 +15,11 @@ import {
 type Row = Record<string, any>;
 
 export class BulletChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bullet Chart", "bullet", { streamable: false, showStats: false, ...options });
-    this.setLegend([
+    this.fixLegend([
       { label: "Measure", color: "var(--cc-series-1)" },
       { label: "Target", color: "var(--cc-fg)" },
     ]);
@@ -103,12 +104,19 @@ export class BulletChart extends ChartBase<Row> {
         mh,
         barCorners(mw, mh, this.barRadius * 0.75, "right"),
       );
-      ctx.fillStyle = PALETTE[0].a;
-      ctx.fill();
+      ctx.fillStyle = this.pale(PALETTE[0].a, 0);
+      if (this.strength(0) > 0) ctx.fill();
       ctx.globalAlpha = 1;
-      if (!Number.isFinite(d.target)) continue;
+      if (!Number.isFinite(d.target) || this.strength(1) === 0) continue;
       const tx = padLeft + clamp(d.target / d.max, 0, 1) * w;
-      this.rule(tx - 1, cy2 - bandH * 0.36, tx - 1, cy2 + bandH * 0.36, this.theme.fg, this.css.targetWidth);
+      this.rule(
+        tx - 1,
+        cy2 - bandH * 0.36,
+        tx - 1,
+        cy2 + bandH * 0.36,
+        this.pale(this.theme.fg, 1),
+        this.css.targetWidth,
+      );
     }
   }
 }

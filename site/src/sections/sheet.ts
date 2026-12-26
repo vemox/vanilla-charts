@@ -27,6 +27,22 @@ export function mountSheet(): (key: string) => void {
   const facts = h("p", { class: "sheet__facts" });
   const usage = codeBlock("", "ts");
   const shape = codeBlock("", "json", "Copy the rows");
+  const alone = h(
+    "button",
+    {
+      class: "btn",
+      type: "button",
+      "aria-pressed": "false",
+      onclick: () => {
+        const on = alone.getAttribute("aria-pressed") !== "true";
+        alone.setAttribute("aria-pressed", String(on));
+        chart?.setSeriesInteraction({ mode: on ? "isolate" : "highlight" });
+        if (on && !chart?.selected) chart?.select(0);
+      },
+    },
+    icon("eye"),
+    "Show one alone",
+  );
   let chart: ChartBase | null = null;
   let entry: RegistryEntry = CHART_REGISTRY[0];
 
@@ -40,6 +56,8 @@ export function mountSheet(): (key: string) => void {
     note.textContent = entry.summary ?? "";
     facts.textContent = `${entry.className} / ${entry.category}`;
     chart = mountChart(entry, plot, { zoom: true });
+    alone.setAttribute("aria-pressed", "false");
+    alone.hidden = !plot.querySelector("button.cc-legend-item, .cc-key");
     usage.set(
       `import { ${entry.className} } from "@vemox/vanilla-charts";\nimport "@vemox/vanilla-charts/style.css";\n\nconst chart = new ${entry.className}(element, { data: rows });`,
     );
@@ -86,6 +104,7 @@ export function mountSheet(): (key: string) => void {
         "New data",
       ),
       h("button", { class: "btn", type: "button", onclick: () => chart?.replay() }, icon("play"), "Replay"),
+      alone,
       facts,
     ),
     h(

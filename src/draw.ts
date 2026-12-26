@@ -643,7 +643,7 @@ function fillStack(
       const to = from + Math.abs(part.size);
       const size = snap(to) - snap(from);
       const gap = !last && size > hair() * 2 ? Math.min(size - hair(), thin(sizes.gap / 2)) : 0;
-      if (size > 0) {
+      if (size > 0 && part.fillStyle) {
         trace(sign * snap(from), sign * (snap(to) - gap), last, fitRadius(cross, size, radius));
         ctx.fillStyle = part.fillStyle;
         ctx.fill();

@@ -13,6 +13,7 @@ import {
 type Row = Record<string, any>;
 
 export class PercentStackedBarChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -41,10 +42,8 @@ export class PercentStackedBarChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values[i])} (${Math.round((item.values[i] / (item.total || 1)) * 100)}%)`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    const share = (value: number) => Math.round((value / (item.total || 1)) * 100);
+    return this.valueRows(item.values, (value) => `${this.fmt(value)} (${share(value)}%)`);
   }
 
   override updateHover(): void {
@@ -68,6 +67,7 @@ export class PercentStackedBarChart extends ChartBase<Row> {
     this.drawYLabels(PAD.left, PAD.top, h, 100, 5, "", "%");
     const slotBand = bandLayout(w, this.data.length, 0.72);
     const barW = slotBand.size;
+    const colors = this.series.map((_, s) => this.pale(PALETTE[s % PALETTE.length].a, s));
     for (let i = 0; i < this.data.length; i++) {
       const d = data[i];
 
@@ -77,8 +77,10 @@ export class PercentStackedBarChart extends ChartBase<Row> {
       const bx = PAD.left + i * slotBand.slot + (slotBand.slot - barW) / 2;
       const pieces = [];
       for (let s = 0; s < d.values.length; s++) {
-        const col = PALETTE[s % PALETTE.length];
-        pieces.push({ size: (Math.max(0, d.values[s]) / total) * h * this.growth, fillStyle: col.a });
+        pieces.push({
+          size: (Math.max(0, d.values[s]) / total) * h * this.growth * this.presence(s),
+          fillStyle: colors[s],
+        });
       }
       ctx.globalAlpha = this.focus(i);
       fillStackedColumn(ctx, bx, PAD.top + h, barW, pieces, this.barRadius);

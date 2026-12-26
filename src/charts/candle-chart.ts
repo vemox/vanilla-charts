@@ -3,12 +3,13 @@ import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, genOhlcBa
 type Row = Record<string, any>;
 
 export class CandleChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   last = 100;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Candlestick", "candle", { maxPts: 24, showStats: false, ...options });
-    this.setLegend([
+    this.fixLegend([
       { label: "Up", color: "var(--cc-good)" },
       { label: "Down", color: "var(--cc-bad)" },
     ]);
@@ -41,6 +42,11 @@ export class CandleChart extends ChartBase<Row> {
       { label: "High: " + this.price(item.h), color: this.theme.muted },
       { label: "Low: " + this.price(item.l), color: this.theme.muted },
     ];
+  }
+
+  protected override seriesOf(index: number): number {
+    const row = this.rows()[index];
+    return row && row.c >= row.o ? 0 : 1;
   }
 
   override updateHover(): void {
@@ -78,8 +84,9 @@ export class CandleChart extends ChartBase<Row> {
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const d = data[i2];
       const x = PAD.left + i2 * slot + slot / 2;
-      const up = d.c >= d.o;
-      const col = up ? this.theme.good : this.theme.bad;
+      const s = d.c >= d.o ? 0 : 1;
+      if (this.strength(s) === 0) continue;
+      const col = this.pale(s === 0 ? this.theme.good : this.theme.bad, s);
 
       ctx.globalAlpha = this.focus(i2);
       this.candle(x, slot * 0.6, yFor(d.h), yFor(d.l), yFor(d.o), yFor(d.c), col);

@@ -74,7 +74,7 @@ export function mountTheming(): void {
   );
   form.append(
     h("div", { class: "group" }, h("p", { class: "group__label", id: "preset-label" }, "Try a preset"), h("div", { class: "presets", role: "radiogroup", "aria-labelledby": "preset-label" }, ...presets)),
-    h("div", { class: "group" }, h("p", { class: "group__label" }, "In the studio you can change all 130 variables, make a palette for dark and light from one color, and copy the CSS."), studio),
+    h("div", { class: "group" }, h("p", { class: "group__label" }, "In the studio you can change all 135 variables, make a palette for dark and light from one color, and copy the CSS."), studio),
   );
   apply();
   new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

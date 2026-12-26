@@ -35,6 +35,7 @@ const MIN_CELL = 5;
 
 /** X columns rise, O columns fall. Time is discarded. */
 export class PointFigureChart extends ChartBase<PriceRow> {
+  protected override picks = "series" as const;
   protected override morphs = false;
   protected override entrance: Entrance = "reveal";
   boxSize: number | null;
@@ -47,7 +48,7 @@ export class PointFigureChart extends ChartBase<PriceRow> {
     const turn = options?.reversal;
     this.boxSize = size != null && size > 0 ? size : null;
     this.reversal = turn != null && turn >= 1 ? Math.floor(turn) : 3;
-    this.setLegend([
+    this.fixLegend([
       { label: "X rising", color: "var(--cc-good)" },
       { label: "O falling", color: "var(--cc-bad)" },
     ]);
@@ -88,6 +89,11 @@ export class PointFigureChart extends ChartBase<PriceRow> {
         color: this.theme.muted,
       },
     ];
+  }
+
+  protected override seriesOf(index: number): number {
+    const column = this.columns()[index];
+    return column && column.dir > 0 ? 0 : 1;
   }
 
   override updateHover(): void {
@@ -140,7 +146,9 @@ export class PointFigureChart extends ChartBase<PriceRow> {
       const col = cols[i];
       const cx = box.x(i) + box.cellW / 2;
       ctx.globalAlpha = this.focus(i);
-      ctx.strokeStyle = col.dir > 0 ? this.theme.good : this.theme.bad;
+      const s = col.dir > 0 ? 0 : 1;
+      if (this.strength(s) === 0) continue;
+      ctx.strokeStyle = this.pale(s === 0 ? this.theme.good : this.theme.bad, s);
       ctx.beginPath();
       for (let level = col.low; level <= col.high; level += dense) {
         const cy = box.y(level) + box.cellH / 2;

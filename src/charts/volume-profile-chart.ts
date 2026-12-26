@@ -35,6 +35,7 @@ interface Layout {
 
 /** Closing price on the left, volume per price level on the right, one y axis. */
 export class VolumeProfileChart extends ChartBase<VolumeRow> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";
   bins: number;
   valueArea: number;
@@ -46,7 +47,7 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
     const share = options?.valueArea;
     this.bins = bins != null && bins >= 1 ? Math.min(400, Math.floor(bins)) : 24;
     this.valueArea = share != null && share > 0 && share <= 1 ? share : 0.7;
-    this.setLegend([
+    this.fixLegend([
       { label: "Up volume", color: "var(--cc-good)" },
       { label: "Down volume", color: "var(--cc-bad)" },
       { label: "Point of control", color: "var(--cc-series-5)" },
@@ -143,6 +144,8 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
       ctx.stroke();
     }
 
+    const good = this.pale(this.theme.good, 0);
+    const bad = this.pale(this.theme.bad, 1);
     for (let i = 0; i < profile.bins.length; i++) {
       const bin = profile.bins[i];
       if (!(bin.total > 0)) continue;
@@ -153,15 +156,16 @@ export class VolumeProfileChart extends ChartBase<VolumeRow> {
       const inside = i >= profile.valueLow && i <= profile.valueHigh;
       const height = Math.max(1, y1 - y0 - (box.rowH >= 4 ? 1 : 0));
       ctx.globalAlpha = this.tint(i, inside ? 1 : 0.45, 1, inside ? 0.5 : 0.25);
-      ctx.fillStyle = this.theme.good;
-      fillBox(ctx, box.barX, y0, up, height);
-      ctx.fillStyle = this.theme.bad;
-      fillBox(ctx, box.barX + up, y0, size - up, height);
+      ctx.fillStyle = good;
+      if (this.strength(0) > 0) fillBox(ctx, box.barX, y0, up, height);
+      ctx.fillStyle = bad;
+      const start = box.barX + Math.round(up * this.presence(0));
+      if (this.strength(1) > 0) fillBox(ctx, start, y0, size - up, height);
     }
     ctx.globalAlpha = 1;
 
     const pocY = box.y(profile.poc) + box.rowH / 2;
-    this.reference(pad.left, pocY, box.barX, pocY, PALETTE[4].a);
+    if (this.strength(2) > 0) this.reference(pad.left, pocY, box.barX, pocY, this.pale(PALETTE[4].a, 2));
     ctx.fillStyle = this.theme.muted;
     ctx.font = this.font;
     ctx.textBaseline = "top";

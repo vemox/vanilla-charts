@@ -17,6 +17,7 @@ type Row = Record<string, any>;
 import type { HistogramOptions } from "./histogram-chart.ts";
 
 export class HistogramNormalChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: HistogramOptions) {
     super(container, "Histogram + Normal Fit", "histogramnormal", {
@@ -106,7 +107,7 @@ export class HistogramNormalChart extends ChartBase<Row> {
 
   override tooltipRows(): TooltipRow[] {
     const bar = this.bars()[this.hoverIdx];
-    return bar ? [{ label: `${this.fmt(bar.count)} rows`, color: PALETTE[0].a }] : [];
+    return bar && !this.hides(0) ? [{ label: `${this.fmt(bar.count)} rows`, color: PALETTE[0].a }] : [];
   }
 
   override updateHover(): void {
@@ -128,17 +129,16 @@ export class HistogramNormalChart extends ChartBase<Row> {
       h = this.h - PAD.top - PAD.bottom;
     const axis = this.valueScale(data.map((d: Row) => d.count));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
-    const col = PALETTE[0];
+    const barColor = this.pale(PALETTE[0].a, 0);
     for (let i = 0; i < data.length; i++) {
       const bh = axis.at(data[i].count) * h;
       const bin = binEdges(w, data.length, i);
       ctx.globalAlpha = this.focus(i);
-      ctx.fillStyle = col.a;
+      ctx.fillStyle = barColor;
       roundRect(ctx, PAD.left + bin.x, PAD.top + h - bh, bin.size, bh, barCorners(bin.size, bh, 2, "up"));
-      if (bh > 0) ctx.fill();
+      if (bh > 0 && this.strength(0) > 0) ctx.fill();
       ctx.globalAlpha = 1;
     }
-    const col2 = PALETTE[4];
     const normal = this.normal();
     const pts = normal
       ? Array.from({ length: 61 }, (_, i) => ({
@@ -150,9 +150,9 @@ export class HistogramNormalChart extends ChartBase<Row> {
     for (let p = 0; p < pts.length; p++) {
       p === 0 ? ctx.moveTo(pts[p].x, pts[p].y) : ctx.lineTo(pts[p].x, pts[p].y);
     }
-    ctx.strokeStyle = col2.a;
+    ctx.strokeStyle = this.pale(PALETTE[4].a, 1);
     ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    if (this.strength(1) > 0) ctx.stroke();
     this.drawEdges(PAD.left, PAD.top + h, w);
   }
 }
