@@ -91,11 +91,13 @@ export class ComparisonBarsMiniChart extends ChartBase<Row> {
       );
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.fillStyle = this.theme.muted;
-      ctx.font = this.textFont(500, 11);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillText(d.label, i * layout.slot + layout.slot / 2, this.h - 13);
     }
+    this.drawXLabels(
+      0,
+      this.h - 21,
+      this.w,
+      data.map((d: Row) => d.label),
+      "slot",
+    );
   }
 }

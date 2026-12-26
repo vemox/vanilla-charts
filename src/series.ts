@@ -31,25 +31,26 @@ export function heikinAshi(rows: readonly Ohlc[]): Ohlc[] {
   return out;
 }
 
+const MOST_BRICKS = 1_000_000;
+const MOST_BINS = 10_000;
+
 export function renkoBricks(prices: readonly number[], brick: number): RenkoBrick[] {
   if (!(brick > 0)) return [];
   let level = NaN;
   const out: RenkoBrick[] = [];
-  for (let i = 0; i < prices.length; i++) {
-    const price = prices[i];
+  const at = (step: number) => +(step * brick).toPrecision(12);
+  for (const price of prices) {
     if (!Number.isFinite(price)) continue;
     if (!Number.isFinite(level)) {
-      level = Math.round(price / brick) * brick;
+      level = Math.round(price / brick);
       continue;
     }
-    while (price >= level + brick) {
-      out.push({ dir: 1, low: level, high: level + brick });
-      level += brick;
-    }
-    while (price <= level - brick) {
-      out.push({ dir: -1, high: level, low: level - brick });
-      level -= brick;
-    }
+    const up = Math.floor(price / brick + 1e-9);
+    const down = Math.ceil(price / brick - 1e-9);
+    if (!Number.isSafeInteger(up) || out.length + Math.max(up - level, level - down) > MOST_BRICKS)
+      throw new RangeError(`A brick of ${brick} is too small for these prices`);
+    for (; level < up; level++) out.push({ dir: 1, low: at(level), high: at(level + 1) });
+    for (; level > down; level--) out.push({ dir: -1, high: at(level), low: at(level - 1) });
   }
   return out;
 }
@@ -315,7 +316,7 @@ export interface VolumeProfile {
  * control toward the heavier neighbor until it holds `share` of the volume.
  */
 export function volumeProfile(rows: readonly VolumeRow[], count = 24, share = 0.7): VolumeProfile | null {
-  const n = Math.floor(count);
+  const n = Math.min(MOST_BINS, Math.floor(count));
   if (!(n >= 1)) return null;
   const marks: { low: number; high: number; vol: number; up: boolean }[] = [];
   let lo = Infinity;

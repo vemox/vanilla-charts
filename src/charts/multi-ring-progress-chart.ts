@@ -69,7 +69,13 @@ export class MultiRingProgressChart extends ChartBase<Row> {
     }));
     const { cx, cy, radius, x } = this.roundWithList(list, 6);
     const outer = Math.max(16, radius);
-    return { cx, cy, x, list, rings: ringStack(outer * 0.34, outer, this.data.length, 3) };
+    return {
+      cx,
+      cy,
+      x,
+      list,
+      rings: ringStack(outer * 0.34, outer, Math.min(this.data.length, Math.ceil(outer / 4)), 3),
+    };
   }
 
   override render(): void {

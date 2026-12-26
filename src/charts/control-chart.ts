@@ -13,6 +13,7 @@ import {
   niceScale,
   pointAt,
   stdevOf,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -113,13 +114,7 @@ export class ControlChart extends ChartBase<Row> {
       const x = PAD.left + (i / (this.data.length - 1)) * w;
       pts.push({ x: x, y: yFor(data[i].y) });
     }
-    ctx.beginPath();
-    for (let k = 0; k < pts.length; k++) {
-      k === 0 ? ctx.moveTo(pts[k].x, pts[k].y) : ctx.lineTo(pts[k].x, pts[k].y);
-    }
-    ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    strokeLine(ctx, pts, col.a, this.lineWidth);
     for (let j = 0; j < pts.length; j++) {
       const out = data[j].y > high || data[j].y < low;
       if (pts.length > 60 && !out && this.lit(j) === 0) continue;

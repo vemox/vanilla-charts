@@ -5,9 +5,10 @@ import {
   PALETTE,
   type Point,
   type TooltipRow,
-  fillSmoothBand,
+  fillArea,
   maxOf,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -85,13 +86,11 @@ export class StreamGraphChart extends ChartBase<Row> {
         base[i] += val;
       }
       baselines = base;
-      fillSmoothBand(ctx, topPts, botPts);
-      ctx.fillStyle = col.a;
-      ctx.fill();
+      fillArea(ctx, topPts, botPts, col.a, "smooth");
       // The seam between two layers is a line of the card.
-      ctx.strokeStyle = this.theme.marker;
-      ctx.lineWidth = Math.max(0.01, this.css.gap / 2);
-      ctx.stroke();
+      const seam = Math.max(0.01, this.css.gap / 2);
+      strokeLine(ctx, topPts, this.theme.marker, seam, "smooth");
+      strokeLine(ctx, botPts, this.theme.marker, seam, "smooth");
     }
     const cursor = this.cursor();
     if (cursor) {

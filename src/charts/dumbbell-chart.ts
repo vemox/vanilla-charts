@@ -72,6 +72,7 @@ export class DumbbellChart extends ChartBase<Row> {
     );
     this.drawXGrid(padLeft, PAD.top, w, h, axis);
     this.drawXAxis(padLeft, PAD.top + h, w, axis);
+    const radius = Math.min(6, Math.max(1.5, rowH * 0.42));
     const colB = PALETTE[3],
       colA = PALETTE[2];
     for (let i3 = 0; i3 < this.data.length; i3++) {
@@ -82,8 +83,8 @@ export class DumbbellChart extends ChartBase<Row> {
       ctx.globalAlpha = this.focus(i3);
       this.rule(x1, cy2, x2, cy2, this.theme.muted);
       const y = crisp(cy2, 3);
-      this.dot(x1, y, 6, colB.a);
-      this.dot(x2, y, 6, colA.a);
+      this.dot(x1, y, radius, colB.a);
+      this.dot(x2, y, radius, colA.a);
       ctx.globalAlpha = 1;
     }
   }

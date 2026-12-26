@@ -154,8 +154,8 @@ export class CircularTreemapChart extends ChartBase<TreeRow> {
     });
     const { x, cy } = this.roundWithList(this.list(), 2);
     // A group is lit with any of its circles.
-    this.sideList(x, cy, this.list(), (group) =>
-      circles.reduce((sum, c, i) => (c.group === group ? sum + this.lit(i) : sum), 0),
-    );
+    const lit: number[] = [];
+    circles.forEach((c, i) => (lit[c.group] = (lit[c.group] ?? 0) + this.lit(i)));
+    this.sideList(x, cy, this.list(), (group) => lit[group] ?? 0);
   }
 }

@@ -68,9 +68,10 @@ export function fmtNum(v: number): string {
   if (!Number.isFinite(v)) return "–";
   const sign = v < 0 ? "-" : "";
   const a = Math.abs(v);
-  if (a >= 1_000_000_000) return sign + trimFixed(a / 1_000_000_000) + "B";
-  if (a >= 1_000_000) return sign + trimFixed(a / 1_000_000) + "M";
-  if (a >= 1000) return sign + trimFixed(a / 1000) + "k";
+  if (a >= 999_995_000_000) return sign + trimFixed(a / 1_000_000_000_000) + "T";
+  if (a >= 999_995_000) return sign + trimFixed(a / 1_000_000_000) + "B";
+  if (a >= 999_995) return sign + trimFixed(a / 1_000_000) + "M";
+  if (a >= 999.5) return sign + trimFixed(a / 1000) + "k";
   if (a >= 100) return sign + String(Math.round(a));
   if (a >= 10) return sign + trimFixed(Math.round(a * 10) / 10);
   return sign + trimFixed(Math.round(a * 100) / 100);
@@ -139,11 +140,15 @@ function readColor(c: string): Rgba | null {
   }
   const fn = /^(rgb|hsl)a?\(([^)]*)\)$/.exec(c);
   if (!fn) return null;
-  const parts = fn[2].split(",").map((v) => Number.parseFloat(v));
+  const words = fn[2].trim().split(/[\s,/]+/);
+  const parts = words.map((v) => Number.parseFloat(v));
   if (parts.length < 3 || parts.some((v) => !Number.isFinite(v))) return null;
-  const a = clamp(parts[3] ?? 1, 0, 1);
+  const a = parts.length > 3 ? clamp(words[3].endsWith("%") ? parts[3] / 100 : parts[3], 0, 1) : 1;
   if (fn[1] === "rgb") {
-    return { r: clamp(parts[0], 0, 255), g: clamp(parts[1], 0, 255), b: clamp(parts[2], 0, 255), a };
+    const [r, g, b] = parts.map((v, i) =>
+      words[i].endsWith("%") ? Math.round(clamp(v, 0, 100) * 2.55) : clamp(v, 0, 255),
+    );
+    return { r, g, b, a };
   }
   const hue = ((parts[0] % 360) + 360) % 360;
   const s = clamp(parts[1] / 100, 0, 1);
@@ -208,13 +213,19 @@ export function isCardToken(input: string): boolean {
   return /^var\(--cc-(?:fg|muted|faint|accent|good|bad|hairline|series-[1-8])\)$/.test(input.trim());
 }
 
+const NUMBER = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)";
+const NEXT = "(?:\\s*,\\s*|\\s+)";
+const ALPHA = `(?:\\s*[,/]\\s*${NUMBER}%?)?\\s*\\)$`;
+const RGB_FORM = new RegExp(`^rgba?\\(\\s*${NUMBER}%?${NEXT}${NUMBER}%?${NEXT}${NUMBER}%?${ALPHA}`);
+const HSL_FORM = new RegExp(`^hsla?\\(\\s*${NUMBER}(?:deg)?${NEXT}${NUMBER}%${NEXT}${NUMBER}%${ALPHA}`);
+
 export function isSafeColor(input: string): boolean {
   const c = input.trim();
   if (c.length === 0 || c.length > 80) return false;
   return (
     /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c) ||
-    /^rgba?\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(c) ||
-    /^hsla?\(\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(c) ||
+    RGB_FORM.test(c) ||
+    HSL_FORM.test(c) ||
     /^(?:transparent|currentColor)$/.test(c)
   );
 }

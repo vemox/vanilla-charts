@@ -72,7 +72,6 @@ export class ViolinPlotChart extends ChartBase<Row> {
   override render(): void {
     const data = this.rows();
     const PAD = this.pad;
-    const FONT = this.font;
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h);
@@ -104,11 +103,13 @@ export class ViolinPlotChart extends ChartBase<Row> {
       ctx.strokeStyle = col.a;
       ctx.lineWidth = this.lineWidth;
       ctx.stroke();
-      ctx.fillStyle = this.theme.muted;
-      ctx.font = FONT;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillText(this.cut(d.label, slot - 6), cx, PAD.top + h + 8);
     }
+    this.drawXLabels(
+      PAD.left,
+      PAD.top + h,
+      w,
+      data.map((d) => d.label),
+      "slot",
+    );
   }
 }

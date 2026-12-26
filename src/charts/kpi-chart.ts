@@ -6,9 +6,10 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
+  fillArea,
   meanOf,
   pointAt,
+  strokeLine,
   sumOf,
 } from "../core.ts";
 
@@ -105,19 +106,8 @@ export class KpiChart extends ChartBase<Row> {
       const y = top + h - axis.at(data[i2].y) * h;
       pts.push({ x: x, y: y });
     }
-    const grad = this.washDown(col.a, top, bottom, 0.3);
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.lineTo(pts[pts.length - 1].x, bottom);
-    ctx.lineTo(pts[0].x, bottom);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = col.a;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    fillArea(ctx, pts, bottom, this.washDown(col.a, top, bottom, 0.3), "smooth");
+    strokeLine(ctx, pts, col.a, this.lineWidth, "smooth");
     for (let p = 0; p < pts.length; p++) {
       if (pts.length <= 24 || this.lit(p) > 0) this.dot(pts[p].x, pts[p].y, this.swell(p), col.a);
     }

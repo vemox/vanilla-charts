@@ -172,7 +172,6 @@ export interface GraphNode {
 
 export type GraphEdge = [number, number];
 
-/** Constructor signature shared by every chart class. */
 /** Structural handle shared by every chart instance. */
 export interface ChartHandle {
   destroy(): void;
@@ -187,6 +186,7 @@ export interface ChartHandle {
   readonly clearable: boolean;
 }
 
+/** Constructor signature shared by every chart class. */
 export interface ChartConstructor {
   new (container: HTMLElement, options?: ChartOptions): ChartHandle;
 }
@@ -220,12 +220,11 @@ export type OverflowPolicy = "queue" | "drop-oldest" | "reject";
  * The default `maxPts` demo cap is not applied unless you opt into rolling
  * or pass `maxPoints`.
  *
- * `followLatest` is stored for callers. The renderer draws the retained
- * array (the rolling window already drops history). There is no separate
- * pan/unfollow viewport in this version.
+ * `followLatest` keeps a zoomed chart at the newest row when it already
+ * shows it. On by default.
  *
- * `transition.enabled` eases the y-domain on line and area charts. It does
- * not invent samples. Reduced motion disables it.
+ * `transition.enabled` eases the y-domain on line and area charts within
+ * `durationMs`. It does not invent samples. Reduced motion disables it.
  */
 export interface AppendOptions {
   mode?: AppendMode;

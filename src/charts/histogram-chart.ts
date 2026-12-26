@@ -45,9 +45,13 @@ export class HistogramChart extends ChartBase<Row> {
   }
 
   private raw(): Bin[] {
-    return binValues(
-      this.data.map((row) => row.value),
-      (this.options as HistogramOptions).bins,
+    const { bins } = this.options as HistogramOptions;
+    const rows = this.rows();
+    return this.derived(rows, `${bins}`, () =>
+      binValues(
+        rows.map((row) => row.value),
+        bins,
+      ),
     );
   }
 

@@ -17,6 +17,22 @@ test("npm and JSR agree on name and version", () => {
   assert.equal(jsr.version, pkg.version);
 });
 
+test("the changelog and the README belong to this version", () => {
+  const releases = [...read("CHANGELOG.md").matchAll(/^## (.+)$/gm)].map(([, heading]) => {
+    const parts = /^(\d+)\.(\d+)\.(\d+) \((\d{4}-\d{2}-\d{2})\)$/.exec(heading);
+    assert.ok(parts, `"## ${heading}" is not "## 1.2.3 (2026-12-31)"`);
+    return { version: heading.split(" ")[0], order: parts.slice(1, 4).map(Number), date: parts[4] };
+  });
+  assert.equal(releases[0].version, pkg.version, "CHANGELOG.md starts with another version");
+  releases.slice(1).forEach(({ order, date, version }, i) => {
+    const newer = releases[i];
+    const step = newer.order.map((part, k) => part - order[k]).find((part) => part !== 0) ?? 0;
+    assert.ok(step > 0 && newer.date >= date, `${newer.version} does not follow ${version}`);
+  });
+  for (const [, version] of read("README.md").matchAll(/vanilla-charts@([\d.]+\d)/g))
+    assert.equal(version, pkg.version, "README.md names another version");
+});
+
 test("the package has no runtime dependencies", () => {
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"])
     assert.equal(pkg[field], undefined);

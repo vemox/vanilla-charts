@@ -77,13 +77,13 @@ export class SlopeChart extends ChartBase<Row> {
       x2 = margin + w;
     // The end labels are the scale. Close ones are pushed apart, not stacked.
     const lead = this.theme.fontSize + 3;
-    const left = spread(
+    const left = labelsAt(
       data.map((d: Row) => PAD.top + h - axis.at(d.a) * h),
       lead,
       PAD.top,
       PAD.top + h,
     );
-    const right = spread(
+    const right = labelsAt(
       data.map((d: Row) => PAD.top + h - axis.at(d.b) * h),
       lead,
       PAD.top,
@@ -109,9 +109,10 @@ export class SlopeChart extends ChartBase<Row> {
       ctx.font = FONT;
       ctx.textBaseline = "middle";
       ctx.textAlign = "right";
-      ctx.fillText(this.cut(d.label, margin - 14), x1 - 10, left[i]);
+      const [leftY, rightY] = [left.get(i), right.get(i)];
+      if (leftY !== undefined) ctx.fillText(this.cut(d.label, margin - 14), x1 - 10, leftY);
       ctx.textAlign = "left";
-      ctx.fillText(this.cut(d.label, margin - 14), x2 + 10, right[i]);
+      if (rightY !== undefined) ctx.fillText(this.cut(d.label, margin - 14), x2 + 10, rightY);
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = this.theme.muted;
@@ -120,6 +121,22 @@ export class SlopeChart extends ChartBase<Row> {
     ctx.fillText(this.series[0], x1, PAD.top + h + 16);
     ctx.fillText(this.series[1], x2, PAD.top + h + 16);
   }
+}
+
+function labelsAt(ys: readonly number[], gap: number, lo: number, hi: number): Map<number, number> {
+  const order = ys
+    .map((_, i) => i)
+    .filter((i) => Number.isFinite(ys[i]))
+    .sort((a, b) => ys[a] - ys[b]);
+  const step = Math.max(1, Math.ceil(order.length / (Math.floor((hi - lo) / gap) + 1)));
+  const kept = order.filter((_, rank) => rank % step === 0);
+  const places = spread(
+    kept.map((i) => ys[i]),
+    gap,
+    lo,
+    hi,
+  );
+  return new Map(kept.map((i, k) => [i, places[k]]));
 }
 
 /** Move label centers apart to at least `gap`, inside `lo`–`hi`, keeping their order. */

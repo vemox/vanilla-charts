@@ -5,16 +5,25 @@
     height: calc(var(--spacing-bar) + 1px);
   }
   .bar__mark {
-    @apply flex min-h-11 items-center gap-2 font-semibold;
+    @apply flex min-h-11 items-center gap-2 font-semibold whitespace-nowrap;
   }
   .bar__version {
     @apply font-mono text-note font-normal text-soft;
   }
   .bar__nav {
-    @apply hidden md:flex;
+    @apply inset-x-0 bottom-auto m-0 w-full max-w-none bg-ground px-gutter py-2 text-ink;
+    @apply border-0 border-b border-line;
+    @apply lg:static lg:flex lg:w-auto lg:border-b-0 lg:p-0;
+    top: calc(var(--spacing-bar) + 1px);
+  }
+  .bar__nav:popover-open {
+    @apply grid grid-cols-2 lg:flex;
+  }
+  .bar__menu {
+    @apply lg:hidden;
   }
   .bar__link {
-    @apply flex min-h-11 items-center px-3 text-note text-soft;
+    @apply flex min-h-11 items-center text-note text-soft lg:px-3;
     @apply transition-colors duration-100 hover:text-mark aria-[current=page]:text-ink;
   }
   .bar__tools {
@@ -30,6 +39,18 @@
     @apply hidden lg:inline;
   }
   @media (width < 30rem) {
+    .bar {
+      @apply gap-x-3;
+    }
+    .bar__version {
+      @apply hidden;
+    }
+    .bar__tools {
+      @apply gap-1;
+    }
+    .bar .btn {
+      @apply px-0;
+    }
     .bar .btn__label {
       @apply sr-only;
     }

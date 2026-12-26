@@ -4,6 +4,7 @@
  * Values are read from the chart card so a container rule inherits in,
  * and so two charts on one page can carry different overrides.
  */
+import { rasterColor } from "./color.ts";
 import { isSafeColor, rgba } from "./math.ts";
 import { DEFAULT_TIMING, type Easing, type MotionTiming, NO_MOTION } from "./motion.ts";
 import { cardColor, resolveTheme } from "./theme.ts";
@@ -343,7 +344,9 @@ export function overlayTheme(base: Theme, raw: Record<string, string>): Resolved
       border: color("--charts-tooltip-border-color") ?? (primary ? rgba(primary, 0.35) : ""),
       radius: px(raw["--charts-tooltip-radius"] ?? "", 10, 0, 28) + "px",
       // On a custom surface the title follows the text there, see `Tooltip.show`.
-      title: color("--charts-tooltip-title-color") ?? (color("--charts-tooltip-background") ? "" : (primary ?? "")),
+      title:
+        color("--charts-tooltip-title-color") ??
+        (color("--charts-tooltip-background") ? "" : (primary ?? "")),
       vars: Object.fromEntries(
         TOOLTIP_VARS.map((name) => [
           name,
@@ -366,25 +369,6 @@ function probeColor(el: HTMLElement, specified: string): string | null {
   const computed = getComputedStyle(probe).color;
   probe.remove();
   return safeColor(computed) ?? rasterColor(computed);
-}
-
-let raster: CanvasRenderingContext2D | null = null;
-
-/** `oklch()`, `lab()`, and `color()` have no legacy form. Paint one pixel and read it. */
-function rasterColor(computed: string): string | null {
-  if (typeof CSS === "undefined" || !CSS.supports("color", computed)) return null;
-  if (!raster) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    raster = canvas.getContext("2d", { willReadFrequently: true });
-  }
-  if (!raster) return null;
-  raster.clearRect(0, 0, 1, 1);
-  raster.fillStyle = computed;
-  raster.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = raster.getImageData(0, 0, 1, 1).data;
-  return `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`;
 }
 
 /** Read `--charts-*` from an element. Inherited values are visible here. */

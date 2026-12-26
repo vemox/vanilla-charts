@@ -1,72 +1,10 @@
 /** Every chart draws the rows it is given, and nothing it was not given.  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FakeElement, runFrames, size } from "./dom.mjs";
+import { FakeElement, runFrames } from "./dom.mjs";
+import { checkLog, draw, mount, rowsOf, scaled, seed, texts } from "./draw.mjs";
 
-const { CHART_REGISTRY, Engine } = await import("../src/index.ts");
-const errors = [];
-Engine.onError = (error) => errors.push(error);
-
-/** Same random numbers for every chart, so two charts can be compared. */
-function seed(value) {
-  let state = value;
-  Math.random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-}
-
-function mount(entry, options) {
-  const chart = new entry.Ctor(new FakeElement("div"), options);
-  chart.visible = true;
-  chart.streamable = false;
-  return chart;
-}
-
-/** Draw until a simulation or easing has settled, then record one clean frame. */
-function draw(chart) {
-  for (let i = 0; i < 900 && (i < 2 || chart.simActive); i++) {
-    chart.render();
-    chart.tick(0);
-  }
-  chart.ctx.log.length = 0;
-  chart.render();
-  return chart.ctx.log.slice();
-}
-
-const texts = (log) => log.filter(([name]) => name === "fillText").map(([, text]) => String(text));
-const bad = /undefined|NaN|null|\[object|Infinity/;
-
-/** Marks far outside the canvas mean a scale that did not follow the data. */
-function checkLog(log, where, room = 60) {
-  assert.ok(log.length > 6, `${where}: drew nothing`);
-  for (const call of log) {
-    for (const value of call.slice(1)) {
-      if (typeof value === "number") assert.ok(Number.isFinite(value), `${where}: ${call.join(" ")}`);
-    }
-  }
-  for (const text of texts(log)) assert.ok(!bad.test(text), `${where}: text "${text}"`);
-  for (const [name, x, y] of log) {
-    if (!["moveTo", "lineTo", "arc", "fillRect"].includes(name)) continue;
-    assert.ok(x >= -room && x <= size.w + room, `${where}: ${name} x=${x}`);
-    assert.ok(y >= -room && y <= size.h + room, `${where}: ${name} y=${y}`);
-  }
-}
-
-/** Multiply every measured number. Counters, indexes, and ready-made shares stay as they are. */
-const KEEP = new Set(["period", "stage", "day", "week", "t", "count", "height", "ranks"]);
-function scaled(value, by, key) {
-  if (typeof value === "number") return KEEP.has(key) ? value : value * by;
-  if (Array.isArray(value)) return value.map((item) => (key === "ranks" ? item : scaled(item, by, key)));
-  if (value && typeof value === "object")
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scaled(v, by, k)]));
-  return value;
-}
-
-const rowsOf = (entry) => {
-  seed(entry.key.length * 101 + 7);
-  const chart = mount(entry, { sample: true });
-  const rows = JSON.parse(JSON.stringify(chart.data));
-  chart.destroy();
-  return rows;
-};
+const { CHART_REGISTRY } = await import("../src/index.ts");
 
 test("a chart without data says so and draws no marks", () => {
   for (const entry of CHART_REGISTRY) {
@@ -137,86 +75,6 @@ test("the rows stay as the caller passed them", () => {
     assert.deepEqual(rows, copy, entry.key);
     chart.destroy();
   }
-});
-
-test("missing fields do not throw or draw at NaN", () => {
-  errors.length = 0;
-  const failed = [];
-  for (const entry of CHART_REGISTRY) {
-    for (const rows of [
-      [{}],
-      [{}, {}, {}],
-      [{ label: "A", value: null }, { label: "B" }, { x: "C", y: null, values: [null, 2] }],
-    ]) {
-      const chart = mount(entry, { data: rows });
-      try {
-        for (const text of texts(draw(chart))) assert.ok(!bad.test(text), `text "${text}"`);
-        for (let x = 20; x < size.w; x += 60) chart.canvas.fire("pointermove", { clientX: x, clientY: 130 });
-      } catch (error) {
-        failed.push(
-          `${entry.key} with ${JSON.stringify(rows)}: ${error.stack.split("\n").slice(0, 2).join(" ")}`,
-        );
-      }
-      chart.destroy();
-    }
-  }
-  assert.deepEqual([...failed, ...errors.map(String)], []);
-});
-
-test("NaN and Infinity count as missing", () => {
-  const failed = [];
-  for (const entry of CHART_REGISTRY) {
-    const pictures = [null, NaN, Infinity, -Infinity].map((gap) => {
-      seed(entry.key.length * 101 + 7);
-      const chart = mount(entry, { sample: true });
-      const rows = JSON.parse(JSON.stringify(chart.data));
-      chart.destroy();
-      let at = 0;
-      const punch = (value) => {
-        if (typeof value === "number") return at++ % 5 === 2 ? gap : value;
-        if (Array.isArray(value)) return value.map(punch);
-        if (value && typeof value === "object")
-          return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, punch(item)]));
-        return value;
-      };
-      const other = mount(entry, { data: rows.map(punch) });
-      try {
-        return JSON.stringify(draw(other));
-      } catch (error) {
-        return String(error.stack).split("\n").slice(0, 3).join(" ");
-      } finally {
-        other.destroy();
-      }
-    });
-    if (new Set(pictures).size > 1 || !pictures[0].startsWith("[")) {
-      failed.push(
-        `${entry.key}: ${pictures.map((p) => p.slice(0, 160)).find((p) => !p.startsWith("[")) ?? ""}`,
-      );
-    }
-  }
-  assert.deepEqual(failed, []);
-});
-
-test("every chart answers a pointer with a readable tooltip", () => {
-  errors.length = 0;
-  const failed = [];
-  for (const entry of CHART_REGISTRY) {
-    const chart = mount(entry, { data: rowsOf(entry) });
-    draw(chart);
-    const seen = new Set();
-    for (let y = 4; y < size.h && seen.size < 6; y += 5) {
-      for (let x = 4; x < size.w && seen.size < 6; x += 7) {
-        chart.canvas.fire("pointermove", { clientX: x, clientY: y });
-        if (chart.hoverIdx >= 0) seen.add(document.body.textContent);
-      }
-    }
-    if (seen.size === 0) failed.push(`${entry.key}: no hover`);
-    for (const text of seen)
-      if (!text.trim() || bad.test(text)) failed.push(`${entry.key}: tooltip "${text}"`);
-    chart.canvas.fire("pointerleave");
-    chart.destroy();
-  }
-  assert.deepEqual([...failed, ...errors.map(String)], []);
 });
 
 test("sample charts take streamed rows", () => {

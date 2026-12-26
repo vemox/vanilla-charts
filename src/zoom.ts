@@ -279,6 +279,7 @@ export class Zoom {
 
   private move(e: PointerEvent): void {
     if (!this.pointers.has(e.pointerId)) return;
+    if (e.pointerType === "mouse" && e.buttons === 0) return this.up(e, false);
     this.pointers.set(e.pointerId, e.clientX);
     if (this.pinch && this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];

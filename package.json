@@ -1,6 +1,6 @@
 {
   "name": "@vemox/vanilla-charts",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "128 canvas charts for plain TypeScript and JavaScript. One render loop, CSS variables for theming, no runtime dependencies.",
   "keywords": [
     "charts",
@@ -59,7 +59,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "tsc --noEmit && node --test \"test/*.test.*\"",
+    "test": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/types.json && node --test --test-concurrency=4 \"test/*.test.*\"",
     "docs": "node scripts/charts-doc.mjs",
     "refresh": "npm run build && npm run docs",
     "site": "vite --config site/vite.config.ts",

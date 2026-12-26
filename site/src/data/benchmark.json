@@ -3,64 +3,64 @@
   "date": "25 December 2026",
   "results": {
     "Line, arrays-1000000": {
-      "first": 3.9,
-      "redraw": 0.3,
+      "first": 4.7,
+      "redraw": 0.8,
       "hover": 0.05
     },
     "Line, arrays-10000000": {
-      "first": 32,
-      "redraw": 0.4,
+      "first": 16,
+      "redraw": 0.3,
       "hover": 0.05
     },
     "Line, arrays-100000000": {
-      "first": 307,
-      "redraw": 0.5,
+      "first": 167,
+      "redraw": 1.1,
       "hover": 0.05
     },
     "Line-10000": {
       "first": 0.9,
-      "redraw": 0.6,
+      "redraw": 0.4,
       "hover": 0.05
     },
     "Line-100000": {
-      "first": 3.9,
-      "redraw": 1.9,
+      "first": 5.9,
+      "redraw": 0.4,
       "hover": 0.05
     },
     "Line-1000000": {
-      "first": 33,
-      "redraw": 0.3,
+      "first": 35,
+      "redraw": 0.5,
       "hover": 0.05
     },
     "Area-10000": {
-      "first": 0.9,
+      "first": 1.1,
       "redraw": 0.5,
       "hover": 0.05
     },
     "Area-100000": {
-      "first": 3.2,
-      "redraw": 0.6,
+      "first": 4,
+      "redraw": 0.8,
       "hover": 0.05
     },
     "Area-1000000": {
-      "first": 23,
-      "redraw": 0.4,
+      "first": 24,
+      "redraw": 0.5,
       "hover": 0.05
     },
     "Scatter-10000": {
       "first": 4,
-      "redraw": 3,
+      "redraw": 3.1,
       "hover": 0.05
     },
     "Scatter-100000": {
-      "first": 13,
-      "redraw": 4.3,
+      "first": 12,
+      "redraw": 4.4,
       "hover": 0.05
     },
     "Scatter-1000000": {
-      "first": 99,
+      "first": 96,
       "redraw": 5,
-      "hover": 0.9
+      "hover": 1
     }
   }
 }

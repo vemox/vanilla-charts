@@ -1,5 +1,4 @@
-import { AreaChart, LineChart, ScatterPlotChart, runDiagnostics, type ChartBase, type ChartDatum } from "@vemox/vanilla-charts";
-import { roomy } from "./hero.js";
+import { AreaChart, buildIndex, LineChart, mergeIndexes, ScatterPlotChart, runDiagnostics, type ChartBase, type ChartDatum } from "@vemox/vanilla-charts";
 import reference from "../data/benchmark.json";
 import { find, frame, h } from "../lib/dom.js";
 
@@ -43,8 +42,27 @@ const arrays: Bench["feed"] = (chart, size) => {
   return () => (chart as unknown as LineChart).setArrays({ y });
 };
 
+/** More than this would need too much memory on a phone. The rows are indexed in pieces of a million. */
+const PIECE = 1 << 20;
+
+const pieces: Bench["feed"] = (chart, size) => {
+  const y = new Float32Array(PIECE);
+  let seed = 7;
+  for (let i = 0; i < PIECE; i++) {
+    seed = (seed * 16807) % 2147483647;
+    y[i] = 50 + (i / PIECE) * 20 + (seed / 2147483647) * 12;
+  }
+  const count = Math.ceil(size / PIECE);
+  const rows = (piece: number) => y.subarray(0, Math.min(PIECE, size - piece * PIECE));
+  return () => {
+    const index = mergeIndexes(Array.from({ length: count }, (_, i) => buildIndex(rows(i))));
+    const read = (from: number, to: number) => y.slice(from % PIECE, (from % PIECE) + to - from);
+    (chart as unknown as LineChart).setArrays({ index, read });
+  };
+};
+
 const CHARTS: readonly Bench[] = [
-  { name: "Line, arrays", sizes: LONG, make: (host) => new LineChart(host) as unknown as ChartBase, feed: arrays },
+  { name: "Line, arrays", sizes: LONG, make: (host) => new LineChart(host) as unknown as ChartBase, feed: (chart, size) => (size > 10_000_000 ? pieces : arrays)(chart, size) },
   { name: "Line", sizes: SIZES, make: (host) => new LineChart(host) as unknown as ChartBase, feed: objects((i, r) => ({ x: i, values: [50 + Math.sin(i / 900) * 20 + r * 12] })) },
   { name: "Area", sizes: SIZES, make: (host) => new AreaChart(host) as unknown as ChartBase, feed: objects((i, r) => ({ x: i, y: 50 + Math.sin(i / 900) * 20 + r * 12 })) },
   { name: "Scatter", sizes: SIZES, make: (host) => new ScatterPlotChart(host) as unknown as ChartBase, feed: objects((i, r) => ({ x: (i * 7919) % 100, y: 50 + Math.sin(i) * 25 + r * 40, group: i % 3 })) },
@@ -70,8 +88,6 @@ export async function measure(report: (done: string) => void): Promise<Record<st
       chart.wrap.style.height = "270px";
       chart.resize();
       for (const size of [10_000, 10_000, ...sizes]) {
-        // 100M rows need 400 MB. Where that is too much, the cell stays empty.
-        if (size > 10_000_000 && !roomy()) continue;
         report(`${name}, ${size.toLocaleString("en-US")} rows`);
         await frame();
         await frame();
@@ -120,7 +136,7 @@ export function mountSpeed(): void {
         h("td", { "data-edge": edge && i === 0, "data-empty": !timing }, ms(timing?.[field])),
       );
     table.replaceChildren(
-      h("caption", {}, `Milliseconds. Reference: ${reference.machine}, ${reference.date}. “First draw” takes the rows, indexes them, and paints them. “Hover” finds the row under the pointer.`),
+      h("caption", {}, `Milliseconds. Reference: ${reference.machine}, ${reference.date}. “First draw” takes the rows, indexes them, and paints them. “Hover” finds the row under the pointer. The 100,000,000 rows are read and indexed in pieces of a million.`),
       h(
         "thead",
         {},

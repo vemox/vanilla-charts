@@ -70,6 +70,7 @@
   .cell {
     @apply grid min-w-0 border-r border-b border-line;
     grid-template-rows: auto 13rem auto;
+    align-content: start;
   }
   .cell__open {
     @apply flex min-h-11 items-center justify-between gap-3 px-4 pt-2 text-left font-medium;

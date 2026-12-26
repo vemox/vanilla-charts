@@ -13,6 +13,7 @@ import {
   niceScale,
   niceStep,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -104,21 +105,9 @@ export class DualAxisLineChart extends ChartBase<Row> {
       pts1.push({ x: x, y: PAD.top + h - left.at(data[i].values[0]) * h });
       pts2.push({ x: x, y: PAD.top + h - right.at(data[i].values[1]) * h });
     }
-    ctx.beginPath();
-    for (let p = 0; p < pts1.length; p++) {
-      p === 0 ? ctx.moveTo(pts1[p].x, pts1[p].y) : ctx.lineTo(pts1[p].x, pts1[p].y);
-    }
-    ctx.strokeStyle = col1.a;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
-    ctx.beginPath();
-    for (let p2 = 0; p2 < pts2.length; p2++) {
-      p2 === 0 ? ctx.moveTo(pts2[p2].x, pts2[p2].y) : ctx.lineTo(pts2[p2].x, pts2[p2].y);
-    }
-    ctx.strokeStyle = col2.a;
-    ctx.lineWidth = this.lineWidth;
+    strokeLine(ctx, pts1, col1.a, this.lineWidth);
     ctx.setLineDash(this.css.referenceDash);
-    ctx.stroke();
+    strokeLine(ctx, pts2, col2.a, this.lineWidth);
     ctx.setLineDash([]);
     for (let q = 0; q < this.data.length; q++) {
       const radius = this.swell(q);

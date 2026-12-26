@@ -116,11 +116,12 @@ export class TornadoChart extends ChartBase<Row> {
     const plotH = this.h - PAD.top - PAD.bottom;
     ctx.font = this.font;
     ctx.textBaseline = "middle";
+    const step = this.labelStep(plotH / laid.bars.length);
     for (let i = 0; i < laid.bars.length; i++) {
       const bar = laid.bars[i];
 
       const r = fitRadius(bar.h, Math.max(bar.left, bar.right), this.barRadius * 0.75);
-      ctx.globalAlpha = this.focus(i);
+      ctx.globalAlpha = this.focus(bar.index);
       if (bar.left > 0.5) {
         roundRect(ctx, bar.cx - bar.left, bar.y, bar.left, bar.h, { tl: r, bl: r, tr: 0, br: 0 });
         ctx.fillStyle = this.theme.bad;
@@ -132,6 +133,7 @@ export class TornadoChart extends ChartBase<Row> {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+      if (i % step !== 0) continue;
       ctx.fillStyle = this.theme.muted;
       ctx.textAlign = "right";
       ctx.fillText(this.cut(data[bar.index].label, laid.left - 14), laid.left - 10, bar.y + bar.h / 2 + 0.5);

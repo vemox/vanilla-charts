@@ -7,8 +7,10 @@ import {
   type TooltipRow,
   clamp,
   crisp,
+  fillArea,
   hair,
   stepAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -61,29 +63,9 @@ export class StepAreaChart extends ChartBase<Row> {
       const y = crisp(PAD.top + h - axis.at(data[i].y) * h, this.lineWidth);
       pts.push({ x: x, y: y });
     }
-    const grad = this.washDown(col.a, PAD.top, PAD.top + h, 0.28);
-    ctx.beginPath();
     const base = PAD.top + h - axis.inside(0) * h;
-    ctx.moveTo(pts[0].x, base);
-    ctx.lineTo(pts[0].x, pts[0].y);
-    for (let p = 1; p < pts.length; p++) {
-      ctx.lineTo(pts[p].x, pts[p - 1].y);
-      ctx.lineTo(pts[p].x, pts[p].y);
-    }
-    ctx.lineTo(pts[pts.length - 1].x, base);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let p2 = 1; p2 < pts.length; p2++) {
-      ctx.lineTo(pts[p2].x, pts[p2 - 1].y);
-      ctx.lineTo(pts[p2].x, pts[p2].y);
-    }
-    ctx.strokeStyle = col.a;
-    ctx.lineWidth = hair(this.lineWidth);
-    ctx.lineJoin = "miter";
-    ctx.stroke();
+    fillArea(ctx, pts, base, this.washDown(col.a, PAD.top, PAD.top + h, 0.28), "step");
+    strokeLine(ctx, pts, col.a, hair(this.lineWidth), "step");
     pts.forEach((point, i) => this.drawCursorDot(point.x, point.y, col.a, this.lit(i)));
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

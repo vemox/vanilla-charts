@@ -14,16 +14,20 @@
     <a class="skip" href="#settings">Skip to the settings</a>
     <header class="bar">
       <a class="bar__mark" href="./index.html">vanilla-charts <span class="bar__version" data-version></span></a>
-      <nav class="bar__nav" aria-label="Site">
+      <nav class="bar__nav" id="menu" aria-label="Site" popover data-menu>
         <a class="bar__link" href="./index.html#charts">Charts</a>
         <a class="bar__link" href="./studio.html" aria-current="page">Style studio</a>
         <a class="bar__link" href="./index.html#speed">Speed</a>
         <a class="bar__link" href="./index.html#use">Use</a>
         <a class="bar__link" href="./docs.html">Docs</a>
+        <a class="bar__link" href="./docs.html#changelog">Changelog</a>
       </nav>
       <div class="bar__tools">
         <button class="btn" data-shape="icon" type="button" data-theme-toggle aria-label="Use the light theme">
           <app-icon name="sun"></app-icon>
+        </button>
+        <button class="btn bar__menu" data-shape="icon" type="button" popovertarget="menu" aria-label="Menu">
+          <app-icon name="menu"></app-icon>
         </button>
       </div>
     </header>

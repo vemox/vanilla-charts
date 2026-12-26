@@ -6,9 +6,9 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
-  fillSmoothBand,
+  fillArea,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -74,7 +74,7 @@ export class RangeAreaChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const axis = this.valueScale(data.flatMap((d: Row) => [d.min, d.max]));
+    const axis = this.valueScale(data.flatMap((d: Row) => [d.min, d.max, d.avg]));
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const col = PALETTE[6];
     const topPts: Point[] = [],
@@ -86,14 +86,8 @@ export class RangeAreaChart extends ChartBase<Row> {
       botPts.push({ x: x, y: PAD.top + h - axis.at(data[i].min) * h });
       avgPts.push({ x: x, y: PAD.top + h - axis.at(data[i].avg) * h });
     }
-    fillSmoothBand(ctx, topPts, botPts);
-    ctx.fillStyle = this.wash(col.a, 0.22);
-    ctx.fill();
-    ctx.beginPath();
-    drawSmoothPath(ctx, avgPts);
-    ctx.strokeStyle = PALETTE[7].a;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    fillArea(ctx, topPts, botPts, this.wash(col.a, 0.22), "smooth");
+    strokeLine(ctx, avgPts, PALETTE[7].a, this.lineWidth, "smooth");
     const cursor = this.cursor();
     if (cursor) {
       const x = PAD.left + (cursor.at / (data.length - 1)) * w;

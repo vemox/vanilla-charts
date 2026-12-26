@@ -91,7 +91,7 @@ const lines = [
   "Every row may also have:",
   "",
   "- `label`: the name on the axis, in the tooltip, and in the legend. `category` and `name` work too. Without one, `x` is shown, then the row number.",
-  "- `color`: a hex, `rgb()`, or `hsl()` color for charts that draw one mark per row.",
+  "- `color`: any CSS color except `var()`, for charts that draw one mark per row.",
   "",
   "Rows are drawn in the order you pass them, evenly spaced along the axis. Scatter, bubble, and the other charts with two value axes place `x` by its number.",
   "",

@@ -64,6 +64,7 @@ export class PopulationPyramidChart extends ChartBase<Row> {
     const h = this.h - PAD.top - PAD.bottom;
     const band = bandLayout(h, this.data.length, 0.74);
     const maxV = maxOf(data.map((d: Row) => Math.max(d.left, d.right))) || 1;
+    const step = this.labelStep(band.slot);
     const colM = PALETTE[6],
       colF = PALETTE[5];
     ctx.textAlign = "center";
@@ -74,7 +75,7 @@ export class PopulationPyramidChart extends ChartBase<Row> {
       const cy = PAD.top + band.slot * i + band.slot / 2;
 
       ctx.fillStyle = this.theme.muted;
-      ctx.fillText(data[i].label, cx, cy);
+      if (i % step === 0) ctx.fillText(data[i].label, cx, cy);
       const mw = (data[i].left / maxV) * (w - 30) * this.growth,
         fw = (data[i].right / maxV) * (w - 30) * this.growth;
       const bh = band.size;

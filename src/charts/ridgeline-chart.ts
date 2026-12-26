@@ -102,6 +102,7 @@ export class RidgelineChart extends ChartBase<Row> {
     const h = this.h - 44;
     const rowH = h / (this.data.length + 0.5);
     const overlap = rowH * 1.5;
+    const step = this.labelStep(rowH);
     if (data[0].values) {
       const { lo, hi } = this.range(data);
       this.drawRoundX(left, 14 + h, w, lo, hi);
@@ -133,6 +134,7 @@ export class RidgelineChart extends ChartBase<Row> {
       drawSmoothPath(ctx, pts);
       ctx.stroke();
       this.rule(left, baseY, left + w, baseY, this.theme.gridStrong);
+      if (i % step !== 0) continue;
       ctx.fillStyle = this.theme.muted;
       ctx.font = FONT;
       ctx.textAlign = "right";

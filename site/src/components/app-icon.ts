@@ -11,6 +11,7 @@ const PATHS: Record<string, string> = {
   motion: "M1.5 8h2.5l2-5 4 10 2-5h2.5",
   pause: "M5 2.5v11M11 2.5v11",
   shuffle: "M1.5 4.5H4l6 7h4M1.5 11.5H4L5.6 9.6M8.4 6.4 10 4.5h4M12 2.5l2 2-2 2M12 9.5l2 2-2 2",
+  menu: "M2 4.5h12M2 8h12M2 11.5h12",
   copy: "M5.5 5.5h8v8h-8ZM10.5 5.5v-3h-8v8h3",
   check: "M2.5 8.5 6 12l7.5-8",
   close: "M3.5 3.5l9 9M12.5 3.5l-9 9",

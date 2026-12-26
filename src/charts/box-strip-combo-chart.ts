@@ -42,12 +42,14 @@ export class BoxStripComboChart extends ChartBase<Row> {
     return this.names("category");
   }
 
-  private stats(cat: number): Quartiles | null {
-    return quartiles(
-      this.rows()
-        .filter((d) => d.cat === cat)
-        .map((d) => d.value),
-    );
+  /** The five numbers of each category. */
+  private stats(): { five: Quartiles | null }[] {
+    const rows = this.rows();
+    return this.derived(rows, "", () => {
+      const lists: unknown[][] = this.cats.map(() => []);
+      for (const { cat, value } of rows) lists[cat]?.push(value);
+      return lists.map((list) => ({ five: quartiles(list) }));
+    });
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
@@ -93,8 +95,9 @@ export class BoxStripComboChart extends ChartBase<Row> {
     const n = cats.length;
     const slot = w / n;
     const yFor = (v: number) => PAD.top + h - axis.at(v) * h;
+    const stats = this.stats();
     for (let c = 0; c < n; c++) {
-      const s = this.stats(c);
+      const s = stats[c].five;
       if (!s) continue;
       const col = PALETTE[c % PALETTE.length];
       const cx = PAD.left + c * slot + slot * 0.32;

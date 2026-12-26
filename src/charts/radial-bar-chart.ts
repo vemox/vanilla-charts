@@ -59,7 +59,12 @@ export class RadialBarChart extends ChartBase<Row> {
   private ringGeom() {
     const G = this.roundWithList(this.list());
     const inner = G.radius * 0.3;
-    return { cx: G.cx, lx: G.x, cy: G.cy, rings: ringStack(inner, G.radius, this.data.length, 4) };
+    return {
+      cx: G.cx,
+      lx: G.x,
+      cy: G.cy,
+      rings: ringStack(inner, G.radius, Math.min(this.data.length, Math.ceil(G.radius / 3)), 4),
+    };
   }
 
   override render(): void {

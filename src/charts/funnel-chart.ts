@@ -34,13 +34,10 @@ export class FunnelChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    const data = this.rows();
-    return [
-      {
-        label: `${this.fmt(item.value)} — ${Math.round((item.value / data[0].value) * 100)}%`,
-        color: this.tone(item).a,
-      },
-    ];
+    const first = this.rows()[0].value;
+    const share =
+      first > 0 && Number.isFinite(item.value) ? ` (${Math.round((item.value / first) * 100)}%)` : "";
+    return [{ label: this.fmt(item.value) + share, color: this.tone(item).a }];
   }
 
   /** Names on the left, value and share on the right, bars centered between them. */
@@ -76,6 +73,7 @@ export class FunnelChart extends ChartBase<Row> {
     ctx.clearRect(0, 0, this.w, this.h);
     const { left, cx, size, bars } = this.layout();
     const first = rows[0].value || 1;
+    const step = this.labelStep(rows.length > 1 ? bars[1].y - bars[0].y : size);
     ctx.textBaseline = "middle";
     rows.forEach((d, i) => {
       const bar = bars[i];
@@ -97,6 +95,7 @@ export class FunnelChart extends ChartBase<Row> {
       roundRect(ctx, cx - bar.half, bar.y, bar.half * 2, size, 3);
       ctx.fillStyle = color;
       ctx.fill();
+      if (i % step !== 0) return;
       ctx.font = this.font;
       ctx.textAlign = "right";
       ctx.fillStyle = this.theme.muted;

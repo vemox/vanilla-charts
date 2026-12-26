@@ -135,13 +135,14 @@ export class PointFigureChart extends ChartBase<PriceRow> {
     const ry = Math.max(1, box.cellH / 2 - Math.max(1, box.cellH * 0.12));
     ctx.lineWidth = Math.min(this.lineWidth, Math.max(1, Math.min(rx, ry) * 0.6));
     ctx.lineCap = "round";
+    const dense = Math.max(1, Math.floor(1 / box.cellH));
     for (let i = box.first; i < cols.length; i++) {
       const col = cols[i];
       const cx = box.x(i) + box.cellW / 2;
       ctx.globalAlpha = this.focus(i);
       ctx.strokeStyle = col.dir > 0 ? this.theme.good : this.theme.bad;
       ctx.beginPath();
-      for (let level = col.low; level <= col.high; level++) {
+      for (let level = col.low; level <= col.high; level += dense) {
         const cy = box.y(level) + box.cellH / 2;
         if (col.dir > 0) {
           ctx.moveTo(cx - rx, cy - ry);

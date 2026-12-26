@@ -35,14 +35,13 @@ export class DensityPlotChart extends ChartBase<Row> {
     const rows = this.data as Row[];
     if (typeof rows[0]?.y === "number") return rows.map((row, i) => ({ x: Number(row.x ?? i), y: row.y }));
     const domain = this.options.xDomain;
-    const shape = densityOf(
-      rows.map((row) => row.value),
-      80,
-      domain?.[0],
-      domain?.[1],
-    );
-    if (!shape) return [];
-    return shape.curve.map((y, i) => ({ x: shape.lo + (i / 79) * (shape.hi - shape.lo), y }));
+    const all = this.rows();
+    return this.derived(all, `${domain}`, () => {
+      const values = all.map((row) => row.value);
+      const shape = densityOf(values, 80, domain?.[0], domain?.[1]);
+      if (!shape) return [];
+      return shape.curve.map((y, i) => ({ x: shape.lo + (i / 79) * (shape.hi - shape.lo), y }));
+    });
   }
 
   override hoverCount(): number {

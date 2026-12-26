@@ -5,7 +5,9 @@ import {
   PALETTE,
   type Point,
   type TooltipRow,
+  fillArea,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -84,20 +86,8 @@ export class StackedAreaChart extends ChartBase<Row> {
         botPts.push({ x: x, y: yBot });
         cum[i] = base + val;
       }
-      ctx.beginPath();
-      ctx.moveTo(topPts[0].x, topPts[0].y);
-      for (let p = 1; p < topPts.length; p++) ctx.lineTo(topPts[p].x, topPts[p].y);
-      for (let q = botPts.length - 1; q >= 0; q--) ctx.lineTo(botPts[q].x, botPts[q].y);
-      ctx.closePath();
-      ctx.fillStyle = this.wash(col.a, 0.55);
-      ctx.fill();
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth;
-      ctx.beginPath();
-      for (let p2 = 0; p2 < topPts.length; p2++) {
-        p2 === 0 ? ctx.moveTo(topPts[p2].x, topPts[p2].y) : ctx.lineTo(topPts[p2].x, topPts[p2].y);
-      }
-      ctx.stroke();
+      fillArea(ctx, topPts, botPts, this.wash(col.a, 0.55));
+      strokeLine(ctx, topPts, col.a, this.lineWidth);
     }
     const cursor = this.cursor();
     if (cursor) {

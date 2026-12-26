@@ -10,6 +10,7 @@ import {
   crisp,
   hair,
   stepAt,
+  strokeLine,
 } from "../core.ts";
 import {} from "../lod.ts";
 
@@ -67,16 +68,7 @@ export class StepLineChart extends ChartBase<Row> {
       const y = crisp(PAD.top + h - axis.at(data[i].y) * h, this.lineWidth);
       pts.push({ x: x, y: y });
     }
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let p = 1; p < pts.length; p++) {
-      ctx.lineTo(pts[p].x, pts[p - 1].y);
-      ctx.lineTo(pts[p].x, pts[p].y);
-    }
-    ctx.strokeStyle = col.a;
-    ctx.lineWidth = hair(this.lineWidth);
-    ctx.lineJoin = "miter";
-    ctx.stroke();
+    strokeLine(ctx, pts, col.a, hair(this.lineWidth), "step");
     pts.forEach((point, i) => {
       if (pts.length > 60 && this.lit(i) === 0) return;
       if (Number.isFinite(point.y)) this.dot(point.x, point.y, this.swell(i), col.a);

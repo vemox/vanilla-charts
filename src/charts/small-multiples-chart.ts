@@ -5,11 +5,11 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
   hair,
   maxOf,
   minOf,
   roundRect,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -92,11 +92,7 @@ export class SmallMultiplesChart extends ChartBase<Row> {
         const y = cy0 + ch - pad - ((d.values[k] - minY) / (maxY - minY || 1)) * (ch - pad * 2 - 20);
         pts.push({ x: x, y: y });
       }
-      ctx.beginPath();
-      drawSmoothPath(ctx, pts);
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth;
-      ctx.stroke();
+      strokeLine(ctx, pts, col.a, this.lineWidth, "smooth");
       ctx.fillStyle = this.theme.muted;
       ctx.font = this.textFont(600, 11);
       ctx.textAlign = "left";

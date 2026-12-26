@@ -5,10 +5,11 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
+  fillArea,
   maxOf,
   minOf,
   pointAt,
+  strokeLine,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -81,19 +82,8 @@ export class SparklineChart extends ChartBase<Row> {
       const y = 2 + h - 4 - ((data[i].y - minY) / (maxY - minY || 1)) * (h - 46);
       pts.push({ x: x, y: y });
     }
-    const grad = this.washDown(tone, 0, h, 0.24);
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.lineTo(pts[pts.length - 1].x, h + 2);
-    ctx.lineTo(pts[0].x, h + 2);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.beginPath();
-    drawSmoothPath(ctx, pts);
-    ctx.strokeStyle = tone;
-    ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
+    fillArea(ctx, pts, h + 2, this.washDown(tone, 0, h, 0.24), "smooth");
+    strokeLine(ctx, pts, tone, this.lineWidth, "smooth");
     ctx.fillStyle = this.theme.fg;
     ctx.font = this.textFont(700, 20);
     ctx.textAlign = "left";

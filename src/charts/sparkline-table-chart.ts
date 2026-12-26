@@ -5,11 +5,12 @@ import {
   type Point,
   type TooltipRow,
   clamp,
-  drawSmoothPath,
   fillBox,
   maxOf,
   minOf,
   rgba,
+  strokeLine,
+  slotAt,
 } from "../core.ts";
 
 type Row = Record<string, any>;
@@ -55,8 +56,8 @@ export class SparklineTableChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    const rowH = this.h / this.data.length;
-    this.hoverIdx = clamp(Math.floor(this.my / rowH), 0, this.data.length - 1);
+    const { shown, size } = this.fitRows(18);
+    this.hoverIdx = slotAt(this.my, 0, shown * size, shown);
   }
 
   override render(): void {
@@ -68,8 +69,9 @@ export class SparklineTableChart extends ChartBase<Row> {
       this.drawEmpty();
       return;
     }
-    const rowH = this.h / this.data.length;
-    for (let i = 0; i < this.data.length; i++) {
+    const { shown, size: rowH } = this.fitRows(18);
+    this.drawMore(data.length - shown, 8);
+    for (let i = 0; i < shown; i++) {
       const d = data[i];
       const col = this.tone(d);
       const y = rowH * i;
@@ -93,11 +95,7 @@ export class SparklineTableChart extends ChartBase<Row> {
         const yy = y + rowH * 0.76 - ((d.values[k] - minY) / (maxY - minY || 1)) * (rowH * 0.52);
         pts.push({ x: x, y: yy });
       }
-      ctx.beginPath();
-      drawSmoothPath(ctx, pts);
-      ctx.strokeStyle = col.a;
-      ctx.lineWidth = this.lineWidth;
-      ctx.stroke();
+      strokeLine(ctx, pts, col.a, this.lineWidth, "smooth");
       if (pts.length > 0) this.dot(pts[pts.length - 1].x, pts[pts.length - 1].y, this.pointRadius, col.a);
       ctx.fillStyle = this.theme.fg;
       ctx.font = this.textFont(600, 13);

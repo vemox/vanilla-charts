@@ -34,10 +34,11 @@ export class ParetoChart extends ChartBase<Row> {
 
   /** Largest first, with the running share of the total. */
   protected override rows(): Row[] {
-    const sorted = [...super.rows()].sort((a, b) => b.value - a.value);
-    const total = sumOf(sorted.map((row) => row.value)) || 1;
+    const size = (row: Row) => Number(row.value) || 0;
+    const sorted = [...super.rows()].sort((a, b) => size(b) - size(a));
+    const total = sumOf(sorted.map(size)) || 1;
     let sum = 0;
-    return sorted.map((row) => ({ ...row, cumPct: ((sum += row.value) / total) * 100 }));
+    return sorted.map((row) => ({ ...row, cumPct: ((sum += size(row)) / total) * 100 }));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {

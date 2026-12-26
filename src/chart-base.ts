@@ -11,6 +11,7 @@ import {
   type SeriesStop,
   type TooltipTokens,
 } from "./css-theme.ts";
+import { colorOf } from "./color.ts";
 import {
   candleBox,
   clipRect,
@@ -51,7 +52,6 @@ import {
   fmtValue,
   isCardToken,
   isChartDatum,
-  isSafeColor,
   luminance,
   maxOf,
   minOf,
@@ -78,6 +78,8 @@ import type {
 
 /** Row height of the list beside a round chart. */
 const LIST_LINE = 22;
+const LIST_LEAST = 15;
+const MORE_LINE = 18;
 export const PAD: Padding = { top: 16, right: 16, bottom: 30, left: 44 };
 
 export const FONT = '11px "IBM Plex Sans", "Instrument Sans", Inter, -apple-system, sans-serif';
@@ -109,6 +111,8 @@ export type Shaped = Record<string, any>;
 
 /** Above this many rows an in-place edit needs `bumpData()`. Below it, every draw rereads the rows. */
 const REREAD = 5000;
+/** The same for the numbers in lists of values that rows hold. */
+const REREAD_VALUES = 20_000;
 
 /** Longest dataset that moves row by row to the next one. */
 const MORPH = 2000;
@@ -235,7 +239,7 @@ export class ChartBase<T extends object = ChartDatum> {
   protected _onError: ChartOptions["onError"];
   private _pending: T[] = [];
   private _shaped: { gen: number; length: number; rows: Shaped[] } | null = null;
-  private _derived: { from: Shaped[]; key: string; rows: Shaped[] } | null = null;
+  private _derived: { from: readonly Shaped[]; key: string; rows: readonly object[] } | null = null;
   private _axes = new Map<string, Map<string, number>>();
   private _scales = new Map<string, { gen: number; length: number; scale: Scale }>();
   private _fade = new HoverFade();
@@ -269,6 +273,7 @@ export class ChartBase<T extends object = ChartDatum> {
   private _slots: readonly number[] | null = null;
   private _legendSig = "";
   private _shown: Scale | null = null;
+  private _easedAt = 0;
   /** Widest value label of the current draw, and the margin to return to. Null when the caller fixed it. */
   private _axisWidth = 0;
   /** Top of the list below a round chart. Null when the list stands beside it. */
@@ -329,7 +334,7 @@ export class ChartBase<T extends object = ChartDatum> {
     const draw = this.render.bind(this);
     this.render = () => {
       this.applyStyles();
-      if (this.data.length <= REREAD) this.reread();
+      if (this.small()) this.reread();
       const depth = pushStyleHost(this);
       this.useSizes();
       if (!this._stepped) this.settle();
@@ -547,6 +552,11 @@ export class ChartBase<T extends object = ChartDatum> {
     if (strip.width === width && strip.height === height) return;
     strip.width = width;
     strip.height = height;
+  }
+
+  /** Paint the overview strip again with the next frame. */
+  protected redrawStrip(): void {
+    this._stripKey = "";
   }
 
   private paintStrip(): void {
@@ -927,20 +937,24 @@ export class ChartBase<T extends object = ChartDatum> {
   protected sideList(
     x: number,
     cy: number,
-    rows: readonly { name: string; value: string; color: string }[],
+    all: readonly { name: string; value: string; color: string }[],
     litOf: (index: number) => number = (index) => this.lit(index),
   ): void {
     const ctx = this.ctx;
     const font = this.textFont(400, 11.5);
     const strong = this.textFont(600, 11.5);
-    const line = Math.min(LIST_LINE, (this.h - 8) / Math.max(1, rows.length));
+    const hidden = all.length - this.listed(all.length);
+    const rows = hidden > 0 ? all.slice(0, all.length - hidden) : all;
+    const lines = rows.length + (hidden > 0 ? 1 : 0);
+    const line = Math.min(LIST_LINE, (this.h - 8) / Math.max(1, lines));
     const width = maxOf(rows.map((row) => measureText(ctx, strong, row.value)));
     const right = Math.min(this.w - 4, x + this.listWidth(rows, this._listTop === null ? undefined : 1));
-    const middle = this._listTop === null ? cy : this._listTop + (rows.length * line) / 2;
+    const middle = this._listTop === null ? cy : this._listTop + (lines * line) / 2;
+    const yOf = (i: number) => middle + (i - (lines - 1) / 2) * line;
     ctx.save();
     ctx.textBaseline = "middle";
     rows.forEach((row, i) => {
-      const y = middle + (i - (rows.length - 1) / 2) * line;
+      const y = yOf(i);
       ctx.globalAlpha = 1 - (1 - this.css.hoverOpacity) * this._fade.dim * (1 - Math.min(1, litOf(i)));
       roundRect(ctx, x, y - 4, 8, 8, 2);
       ctx.fillStyle = row.color;
@@ -955,10 +969,45 @@ export class ChartBase<T extends object = ChartDatum> {
       ctx.fillText(row.value, right, y + 0.5);
     });
     ctx.restore();
+    if (hidden > 0) this.drawMore(hidden, x + 16, yOf(rows.length) + 0.5);
+  }
+
+  private listed(count: number): number {
+    const room = this.h - 8;
+    if (count * LIST_LEAST <= room) return count;
+    return Math.max(1, Math.floor(room / (LIST_LEAST + 1)) - 1);
+  }
+
+  protected fitRows(
+    least: number,
+    count: number = this.data.length,
+    room: number = this.h,
+  ): { shown: number; size: number } {
+    if (count * least <= room) return { shown: count, size: room / Math.max(1, count) };
+    const shown = Math.max(1, Math.min(count, Math.floor((room - MORE_LINE) / least)));
+    return { shown, size: Math.max(1, room - MORE_LINE) / shown };
+  }
+
+  protected drawMore(hidden: number, x: number, y: number = this.h - MORE_LINE / 2): void {
+    if (!(hidden > 0)) return;
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = this.theme.muted;
+    ctx.font = this.font;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`+${hidden} more`, x, y);
+    ctx.restore();
+  }
+
+  protected labelStep(pitch: number): number {
+    return Math.max(1, Math.ceil((this.theme.fontSize + 2) / Math.max(pitch, 0.01)));
   }
 
   /** Width that `sideList` needs, at most 45% of the card. */
-  protected listWidth(rows: readonly { name: string; value: string }[], share = 0.45): number {
+  protected listWidth(all: readonly { name: string; value: string }[], share = 0.45): number {
+    const rows = all.slice(0, this.listed(all.length));
     const name = maxOf(rows.map((row) => measureText(this.ctx, this.textFont(400, 11.5), row.name)));
     const value = maxOf(rows.map((row) => measureText(this.ctx, this.textFont(600, 11.5), row.value)));
     return Math.min(Math.ceil(name + value) + 16 + 20, this.w * share);
@@ -1064,6 +1113,7 @@ export class ChartBase<T extends object = ChartDatum> {
   sample(): void {
     this.assertAlive();
     const before = this.beginChange();
+    this.streamable = this.options.streamable !== false;
     this.data = [];
     this.sampleNames = [];
     this.initData();
@@ -1110,9 +1160,9 @@ export class ChartBase<T extends object = ChartDatum> {
   }
 
   /** Keep the result of costly work on `rows()` until the rows change. `key` names what else it depends on. */
-  protected derived(from: Shaped[], key: string, make: () => Shaped[]): Shaped[] {
+  protected derived<T extends object>(from: readonly Shaped[], key: string, make: () => T[]): T[] {
     const kept = this._derived;
-    if (kept?.from === from && kept.key === key) return kept.rows;
+    if (kept?.from === from && kept.key === key) return kept.rows as T[];
     const rows = make();
     this._derived = { from, key, rows };
     return rows;
@@ -1127,6 +1177,14 @@ export class ChartBase<T extends object = ChartDatum> {
     return true;
   }
 
+  /** Few enough values to read all of them again for every draw. */
+  private small(): boolean {
+    if (this.data.length > REREAD) return false;
+    let values = 0;
+    for (const row of this.data as Shaped[]) values += Array.isArray(row?.values) ? row.values.length : 1;
+    return values <= REREAD_VALUES;
+  }
+
   /** Forget prepared rows and scales, so an edit in place shows on this draw. */
   protected reread(): void {
     this._shaped = null;
@@ -1136,8 +1194,8 @@ export class ChartBase<T extends object = ChartDatum> {
 
   /** Color of a mark: the row's own `color`, else the series color for its slot. */
   tone(row: Shaped | null | undefined): SeriesStop {
-    const own = row?.color;
-    if (typeof own === "string" && isSafeColor(own)) return { a: own, b: own };
+    const own = colorOf(row?.color);
+    if (own) return { a: own, b: own };
     const slot = Number(row?.idx) || 0;
     return PALETTE[((slot % PALETTE_RAW.length) + PALETTE_RAW.length) % PALETTE_RAW.length];
   }
@@ -1186,8 +1244,13 @@ export class ChartBase<T extends object = ChartDatum> {
   /** Cut text that is wider than `width` and end it with an ellipsis. */
   protected cut(text: string, width: number, font: string = this.font): string {
     if (measureText(this.ctx, font, text) <= width) return text;
-    let end = text.length;
-    while (end > 1 && measureText(this.ctx, font, text.slice(0, end) + "…") > width) end--;
+    let end = 1;
+    // The longest beginning that fits.
+    for (let over = text.length; over - end > 1;) {
+      const half = (end + over) >> 1;
+      if (measureText(this.ctx, font, text.slice(0, half) + "…") > width) over = half;
+      else end = half;
+    }
     return text.slice(0, end).trimEnd() + "…";
   }
 
@@ -1211,15 +1274,19 @@ export class ChartBase<T extends object = ChartDatum> {
     return String(+value.toFixed(size >= 100 ? 2 : size >= 1 ? 4 : 6));
   }
 
-  /** Move the drawn axis a third of the way to `target` while `easeDomain` is on. */
+  /** Move the drawn axis toward `target` within `easeMs` while `easeDomain` is on. */
   protected eased(target: Scale): Scale {
     const shown = this._shown;
     if (!this.easeDomain || !shown) {
       this.simActive = false;
       return (this._shown = target);
     }
-    const lo = shown.lo + (target.lo - shown.lo) * 0.35;
-    const hi = shown.hi + (target.hi - shown.hi) * 0.35;
+    const now = performance.now();
+    const passed = this.simActive ? Math.min(100, now - this._easedAt) : 16;
+    this._easedAt = now;
+    const pull = 1 - Math.exp((-passed * 6) / this.easeMs);
+    const lo = shown.lo + (target.lo - shown.lo) * pull;
+    const hi = shown.hi + (target.hi - shown.hi) * pull;
     const near = (target.hi - target.lo) * 0.005;
     this.simActive = Math.abs(target.lo - lo) > near || Math.abs(target.hi - hi) > near;
     return (this._shown = this.simActive ? fixedScale(lo, hi, target.steps) : target);
@@ -1417,7 +1484,9 @@ export class ChartBase<T extends object = ChartDatum> {
     ctx.font = this.font;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
+    const step = this.labelStep(h / Math.max(1, labels.length));
     labels.forEach((text, i) => {
+      if (i % step !== 0) return;
       ctx.fillText(this.cut(text, x - 14), x - 10, y0 + ((i + 0.5) / labels.length) * h + 0.5);
     });
     ctx.restore();
@@ -1539,8 +1608,8 @@ export class ChartBase<T extends object = ChartDatum> {
   /** Rebuild the legend when the names, their number, or a row color changed. */
   protected syncLegend(): void {
     const items = this.legendNames().map((label, i): LegendItem => {
-      const own = this.legendFromRows ? this.rows()[i]?.color : undefined;
-      const color = typeof own === "string" && isSafeColor(own) ? own : seriesToken(this._slots?.[i] ?? i);
+      const own = this.legendFromRows ? colorOf(this.rows()[i]?.color) : null;
+      const color = own ?? seriesToken(this._slots?.[i] ?? i);
       return { label, color };
     });
     const sig = JSON.stringify(items);
@@ -1573,6 +1642,7 @@ export class ChartBase<T extends object = ChartDatum> {
         throw new TypeError(`setData row ${i} must be an object`);
       }
     }
+    this.streamable = false;
     const before = data === this.data ? null : this.beginChange();
     // `appendData` pushes into the array, which a frozen one would refuse.
     this.data = (opts?.copy || Object.isFrozen(data) ? data.slice() : data) as T[];
@@ -1793,12 +1863,13 @@ export class ChartBase<T extends object = ChartDatum> {
   }
 
   clear(): void {
-    if (!this.alive || !this.clearable) return;
+    if (!this.alive) return;
     this.data = [];
     this._pending = [];
     this.dropHover();
     this.dataGen++;
     this.refitZoom(false);
+    this.syncLegend();
     this.updateStats();
     this.update();
   }
@@ -2354,7 +2425,8 @@ export class ChartBase<T extends object = ChartDatum> {
     row.className = "cc-legend-item";
     const dot = document.createElement("span");
     dot.className = "cc-legend-dot";
-    if (color && (isSafeColor(color) || isCardToken(color))) dot.style.background = color;
+    const fill = color && (isCardToken(color) ? color : colorOf(color));
+    if (fill) dot.style.background = fill;
     const text = document.createElement("span");
     text.textContent = label.trim();
     row.append(dot, text);

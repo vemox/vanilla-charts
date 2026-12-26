@@ -70,7 +70,12 @@ export class LikertChart extends ChartBase<Row> {
   }
 
   override updateHover(): void {
-    this.hoverIdx = slotAt(this.my, 16, this.h - 32, this.data.length);
+    const { shown, size } = this.list();
+    this.hoverIdx = slotAt(this.my, 16, shown * size, shown);
+  }
+
+  private list(): { shown: number; size: number } {
+    return this.fitRows(26, this.data.length, this.h - 32);
   }
 
   /** Disagree to agree. The middle answer is gray: it has no direction. */
@@ -92,10 +97,11 @@ export class LikertChart extends ChartBase<Row> {
     const padSide = 14;
     const topPad = 16;
     const w = this.w - padSide * 2;
-    const rowH = (this.h - topPad - 16) / this.data.length;
+    const { shown, size: rowH } = this.list();
+    this.drawMore(data.length - shown, padSide, topPad + shown * rowH + 9);
     const cx = padSide + w / 2;
     const scale = this.halfScale(w / 2);
-    for (let r = 0; r < this.data.length; r++) {
+    for (let r = 0; r < shown; r++) {
       const d = data[r];
       const bh = Math.min(rowH * 0.46, 22);
       const y = topPad + r * rowH + (rowH - bh) * 0.55;

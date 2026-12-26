@@ -1,3 +1,4 @@
+import { colorOf } from "./color.ts";
 import { isSafeColor, mixColor, parseColor } from "./math.ts";
 import type { SeriesStop } from "./css-theme.ts";
 import type { Theme, ThemeName } from "./types.ts";
@@ -45,10 +46,18 @@ export function resolveTheme(input?: ThemeName | Partial<Theme> | null): Theme {
   if (!input) return { ...DARK_THEME };
   if (typeof input === "string") return { ...(THEMES[input] ?? DARK_THEME) };
   const base = input.name === "light" ? LIGHT_THEME : DARK_THEME;
-  const given = Object.fromEntries(Object.entries(input).filter(([, value]) => value != null));
+  const given = Object.fromEntries(
+    Object.entries(input)
+      .filter(([, value]) => value != null)
+      .map(([key, value]) => [key, key === "fontFamily" ? value : plainColor(value)]),
+  );
   const theme = { ...base, ...given, name: base.name };
   if (given.marker == null && given.bg != null) theme.marker = cardColor(theme.bg, base.marker);
   return theme;
+}
+
+function plainColor(value: unknown): unknown {
+  return Array.isArray(value) ? value.map(plainColor) : (colorOf(value) ?? value);
 }
 
 /** Color of gaps and rings on a card with background `bg`. A translucent one lies over the stock card. */
