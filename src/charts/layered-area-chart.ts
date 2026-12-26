@@ -14,6 +14,8 @@ import {
 type Row = Record<string, any>;
 
 export class LayeredAreaChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
+  protected override refits = true;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -35,14 +37,11 @@ export class LayeredAreaChart extends ChartBase<Row> {
   }
 
   private axis(): Scale {
-    return this.valueScale(this.rows().flatMap((row) => row.values ?? []));
+    return this.valueScale(this.rows().flatMap((row) => this.unhidden(row.values ?? [])));
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values?.[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values);
   }
 
   override updateHover(): void {
@@ -67,7 +66,7 @@ export class LayeredAreaChart extends ChartBase<Row> {
     const base = PAD.top + h - axis.inside(0) * h;
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     // The first series is usually the largest, so it goes to the back.
-    for (let s = 0; s < count; s++) {
+    this.inOrder(count, (s) => {
       const col = PALETTE[s % PALETTE.length];
       const pts: Point[] = [];
       for (let i = 0; i < this.data.length; i++) {
@@ -75,16 +74,16 @@ export class LayeredAreaChart extends ChartBase<Row> {
         const y = PAD.top + h - axis.at(data[i].values?.[s] ?? 0) * h;
         pts.push({ x: x, y: y });
       }
-      fillArea(ctx, pts, base, this.washDown(col.a, PAD.top, PAD.top + h, 0.32));
-      strokeLine(ctx, pts, col.a, this.lineWidth);
-    }
+      fillArea(ctx, pts, base, this.washDown(col.a, PAD.top, PAD.top + h, 0.32 * this.strength(s)));
+      strokeLine(ctx, pts, this.pale(col.a, s), this.lineWidth);
+    });
     const cursor = this.cursor();
     if (cursor) {
       const x = PAD.left + (cursor.at / (data.length - 1)) * w;
       this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
       for (let s = 0; s < count; s++) {
         const y = this.between(cursor.at, (i) => PAD.top + h - axis.at(data[i].values?.[s] ?? 0) * h);
-        this.drawCursorDot(x, y, PALETTE[s % PALETTE.length].a, cursor.alpha);
+        this.drawCursorDot(x, y, PALETTE[s % PALETTE.length].a, cursor.alpha * this.strength(s));
       }
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);

@@ -52,6 +52,8 @@ export interface ChartMetrics {
   hoverOpacity: number;
   /** Strength of translucent fills. 1 is the design, 0 leaves only the lines. */
   fillOpacity: number;
+  /** Opacity of the other series while one is selected in the legend. */
+  dimOpacity: number;
   barMaxWidth: number;
   /** Share of its slot that a bar fills. 0 keeps the one of the chart. */
   barRatio: number;
@@ -86,6 +88,7 @@ const NUMBERS = {
   hoverRadius: ["--charts-hover-radius", 4.5, 0, 24],
   hoverOpacity: ["--charts-hover-opacity", 0.4, 0, 1],
   fillOpacity: ["--charts-fill-opacity", 1, 0, 4],
+  dimOpacity: ["--charts-dim-opacity", 0.18, 0, 1],
   barMaxWidth: ["--charts-bar-max-width", 56, 1, 2000],
   barRatio: ["--charts-bar-ratio", 0, 0, 1],
   candleMaxWidth: ["--charts-candle-max-width", 24, 1, 400],

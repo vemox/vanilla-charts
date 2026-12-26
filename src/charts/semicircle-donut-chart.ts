@@ -12,6 +12,7 @@ import {
 type Row = Record<string, any>;
 
 export class SemicircleDonutChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Semicircle Donut", "semidonut", {
@@ -87,6 +88,7 @@ export class SemicircleDonutChart extends ChartBase<Row> {
       return;
     }
     for (const span of spans) {
+      if (this.focus(span.index) === 0) continue;
       ctx.globalAlpha = this.focus(span.index);
       fillWedge(ctx, cx, cy, rInner, rOuter, span.a0, span.a1, this.tone(data[span.index]).a, this.css.gap);
     }

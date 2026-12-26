@@ -16,6 +16,7 @@ import {
 type Row = Record<string, any>;
 
 export class SparkComboChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Spark Combo", "sparkcombo", {
@@ -54,10 +55,10 @@ export class SparkComboChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [
+    return this.unhidden([
       { label: `${this.series[0]} ${this.fmt(item.bar)}`, color: PALETTE[6].a },
       { label: `${this.series[1]} ${this.fmt(item.line)}`, color: PALETTE[4].a },
-    ];
+    ]);
   }
 
   override updateHover(): void {
@@ -81,10 +82,10 @@ export class SparkComboChart extends ChartBase<Row> {
     for (let i = 0; i < this.data.length; i++) {
       const bh = (data[i].bar / maxBar) * h * 0.6;
       ctx.globalAlpha = this.focus(i);
-      ctx.fillStyle = this.wash(PALETTE[6].a, 0.6);
+      ctx.fillStyle = this.wash(PALETTE[6].a, 0.6 * this.strength(0));
       const left = i * slot + (slot - barW) / 2;
       roundRect(ctx, left, h - bh, barW, bh, barCorners(barW, bh, 2, "up"));
-      if (bh > 0) ctx.fill();
+      if (bh > 0 && this.strength(0) > 0) ctx.fill();
     }
     ctx.globalAlpha = 1;
     const vals = data.map((d: Row) => d.line);
@@ -96,7 +97,10 @@ export class SparkComboChart extends ChartBase<Row> {
       const y = 4 + h * 0.5 - ((data[j].line - minL) / (maxL - minL || 1)) * (h * 0.45);
       pts.push({ x: x, y: y });
     }
-    strokeLine(ctx, pts, PALETTE[4].a, this.lineWidth, "smooth");
-    pts.forEach((point, i) => this.drawCursorDot(point.x, point.y, PALETTE[4].a, this.lit(i)));
+    if (this.strength(1) === 0) return;
+    strokeLine(ctx, pts, this.pale(PALETTE[4].a, 1), this.lineWidth, "smooth");
+    pts.forEach((point, i) =>
+      this.drawCursorDot(point.x, point.y, PALETTE[4].a, this.lit(i) * this.strength(1)),
+    );
   }
 }

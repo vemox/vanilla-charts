@@ -53,7 +53,7 @@ describe("the CSS reference", () => {
     assert.deepEqual([...told].filter((name) => !offered.has(name)), []);
     assert.equal(offered.size, SETTINGS.length);
     // The page and the docs name the number.
-    assert.equal(SETTINGS.length, 130);
+    assert.equal(SETTINGS.length, 135);
   });
   it("lists no variable that nothing reads", () => {
     assert.deepEqual(

@@ -164,7 +164,96 @@
   height: var(--charts-legend-dot-size, 8px);
   border-radius: var(--charts-legend-dot-radius, 2px);
   flex-shrink: 0;
-  background: var(--cc-accent);
+  background: var(--cc-dot, var(--cc-accent));
+}
+
+.cc-sr:empty {
+  display: none;
+}
+
+button.cc-legend-item,
+.cc-key {
+  position: relative;
+  appearance: none;
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--charts-legend-radius, 5px);
+  cursor: pointer;
+}
+
+button.cc-legend-item {
+  margin: -4px -7px;
+  padding: 3px 6px;
+}
+
+button.cc-legend-item[data-state="selected"],
+.cc-key[data-state="selected"] {
+  border-color: var(--charts-legend-active-border, var(--cc-hairline));
+}
+
+button.cc-legend-item[data-state="selected"],
+button.cc-legend-item:hover {
+  color: var(--charts-legend-active-color, var(--cc-fg));
+}
+
+.cc-key:hover {
+  border-color: var(--charts-legend-active-border, var(--cc-hairline));
+}
+
+button.cc-legend-item:focus-visible,
+.cc-key:focus-visible {
+  outline: var(--charts-focus-width, 2px) solid var(--charts-focus-color, var(--cc-accent));
+  outline-offset: 0;
+}
+
+.cc-legend-item[data-state="faded"] .cc-legend-dot {
+  opacity: var(--charts-legend-dim-opacity, 0.35);
+}
+
+.cc-legend-item[data-state="hidden"] .cc-legend-dot {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--cc-dot, var(--cc-accent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cc-chart:not([data-still]) .cc-legend-dot {
+    transition: opacity var(--charts-hover-duration, 140ms) ease;
+  }
+}
+
+@media (pointer: coarse) {
+  button.cc-legend-item {
+    margin-block: 0;
+  }
+
+  button.cc-legend-item::before {
+    content: "";
+    position: absolute;
+    inset: -8px -5px;
+  }
+}
+
+.cc-keys {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cc-key {
+  position: absolute;
+  padding: 0;
+  color: transparent;
+  font-size: 1px;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.cc-key .cc-legend-dot {
+  display: none;
 }
 
 .cc-stats {

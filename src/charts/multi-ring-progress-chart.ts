@@ -12,6 +12,7 @@ import {
 type Row = Record<string, any>;
 
 export class MultiRingProgressChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Multi-Ring Progress", "multiring", {
@@ -93,6 +94,7 @@ export class MultiRingProgressChart extends ChartBase<Row> {
       const col = this.tone(d);
       const ring = geom.rings[i];
       const frac = clamp(d.value / this.full, 0, 1);
+      if (this.focus(i) === 0) continue;
       ctx.globalAlpha = this.focus(i);
       strokeRing(ctx, geom.cx, geom.cy, ring.mid, frac, ring.width, col.a, this.track);
       ctx.globalAlpha = 1;

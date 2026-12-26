@@ -178,6 +178,10 @@ px("legend-dot-size", "Swatch", "", 8, 24, { min: 2 });
 px("legend-dot-radius", "Swatch corners", "", 2, 12);
 box("legend-gap", "Gap", "", "6px 16px", ["Rows", "Columns"]);
 box("legend-padding", "Padding", "", "0 14px 14px", SIDES);
+color("legend-active-color", "Selected name", "Also under the pointer. Follows Text");
+color("legend-active-border", "Frame", "Around the selected name. Follows Axis");
+px("legend-radius", "Frame corners", "", 5, 16);
+number("legend-dim-opacity", "Other swatches", "Opacity while one name is selected", { usual: 0.35, min: 0, max: 1, step: 0.05, unit: "" });
 number("stats-size", "Number size", "", { usual: 0.95, min: 0.6, max: 2.4, step: 0.05, unit: "rem", part: "Statistics" });
 color("stats-color", "Number color", "Follows Accent");
 box("stats-padding", "Padding", "", "10px 8px 12px", SIDES);
@@ -186,6 +190,7 @@ color("status-background", "Chip background", "", { extra: true });
 
 group = "hover";
 number("hover-opacity", "Other marks", "Opacity while one is hovered. 1 leaves them alone", { usual: 0.4, min: 0, max: 1, step: 0.05, unit: "", part: "Marks" });
+number("dim-opacity", "Other series", "Opacity while one is selected in the legend", { usual: 0.18, min: 0, max: 1, step: 0.02, unit: "" });
 number("hover-radius", "Dot under the pointer", "", { usual: 4.5, min: 0, max: 16, step: 0.5, unit: "px" });
 color("highlight-color", "Wash", "Over a hovered row, wedge, or segment");
 px("cursor-width", "Width", "Line under the pointer. 0 hides it", 1, 8, { part: "Cursor line" });

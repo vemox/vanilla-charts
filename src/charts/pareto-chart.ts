@@ -15,6 +15,7 @@ import {
 type Row = Record<string, any>;
 
 export class ParetoChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Pareto Chart", "paretochart", { streamable: false, showStats: false, ...options });
@@ -42,10 +43,10 @@ export class ParetoChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [
+    return this.unhidden([
       { label: this.fmt(item.value), color: PALETTE[0].a },
       { label: Math.round(item.cumPct) + "% so far", color: PALETTE[4].a },
-    ];
+    ]);
   }
 
   override updateHover(): void {
@@ -69,20 +70,20 @@ export class ParetoChart extends ChartBase<Row> {
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const band = bandLayout(w, this.data.length, 0.7);
     const barW = band.size;
-    const col = PALETTE[0];
+    const barColor = this.pale(PALETTE[0].a, 0);
     for (let i = 0; i < this.data.length; i++) {
       const bh = axis.at(data[i].value) * h;
       const bx = PAD.left + i * band.slot + (band.slot - barW) / 2,
         by = PAD.top + h - bh;
-      if (!Number.isFinite(bh)) continue;
+      if (!Number.isFinite(bh) || this.strength(0) === 0) continue;
 
       ctx.globalAlpha = this.focus(i);
       roundRect(ctx, bx, by, barW, bh, barCorners(barW, bh, this.barRadius, "up"));
-      ctx.fillStyle = col.a;
+      ctx.fillStyle = barColor;
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    const col2 = PALETTE[4];
+    const lineColor = this.pale(PALETTE[4].a, 1);
     const pts: Point[] = [];
     for (let j = 0; j < this.data.length; j++) {
       const x = PAD.left + j * band.slot + band.slot / 2;
@@ -93,12 +94,14 @@ export class ParetoChart extends ChartBase<Row> {
     for (let k = 0; k < pts.length; k++) {
       k === 0 ? ctx.moveTo(pts[k].x, pts[k].y) : ctx.lineTo(pts[k].x, pts[k].y);
     }
-    ctx.strokeStyle = col2.a;
+    ctx.strokeStyle = lineColor;
     ctx.lineWidth = this.lineWidth;
-    ctx.stroke();
-    pts.forEach((point, i) => {
-      this.dot(point.x, point.y, this.swell(i), col2.a);
-    });
+    if (this.strength(1) > 0) {
+      ctx.stroke();
+      pts.forEach((point, i) => {
+        this.dot(point.x, point.y, this.swell(i), lineColor);
+      });
+    }
     const y80 = PAD.top + h - (80 / 100) * h;
     this.reference(PAD.left, y80, PAD.left + w, y80, this.theme.muted);
     // The line has its own scale: the running share, on the right.

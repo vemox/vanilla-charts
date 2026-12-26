@@ -133,5 +133,6 @@ export type { SharedTooltip, TooltipStyle } from "./tooltip.ts";
 export { buildIndex, mergeIndexes } from "./arrays.ts";
 export type { IndexLevel, NumberArray, RowReader, SeriesArrays, SeriesIndex } from "./arrays.ts";
 export type { Source } from "./envelope.ts";
+export type { SelectMode, SeriesInteractionOptions, SeriesSelection } from "./selection.ts";
 export type { ZoomOptions, ZoomView } from "./zoom.ts";
 export { columns, ColumnPen, fillArea, type Join, strokeLine } from "./pixels.ts";

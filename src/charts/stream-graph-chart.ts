@@ -14,6 +14,7 @@ import {
 type Row = Record<string, any>;
 
 export class StreamGraphChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -41,10 +42,7 @@ export class StreamGraphChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values?.[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values);
   }
 
   override updateHover(): void {
@@ -64,21 +62,21 @@ export class StreamGraphChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom - 6;
-    const sums = data.map((d: Row) => d.values.reduce((a: any, b: any) => a + b, 0));
+    const sums = data.map((d: Row) =>
+      d.values.reduce((sum: number, v: number, s: number) => sum + v * this.presence(s), 0),
+    );
     const maxSum = maxOf(sums) || 1;
-    let baselines = data.map((d: Row) => {
-      const s = d.values.reduce((a: any, b: any) => a + b, 0);
-      return -s / 2;
-    });
+    let baselines = sums.map((sum) => -sum / 2);
     const count = this.series.length;
     for (let s2 = 0; s2 < count; s2++) {
+      if (this.strength(s2) === 0) continue;
       const col = PALETTE[s2 % PALETTE.length];
       const topPts: Point[] = [],
         botPts: Point[] = [];
       const base = baselines.slice();
       for (let i = 0; i < this.data.length; i++) {
         const x = PAD.left + (i / (this.data.length - 1)) * w;
-        const val = data[i].values[s2];
+        const val = data[i].values[s2] * this.presence(s2);
         const yBot = PAD.top + h / 2 - (base[i] / maxSum) * h;
         const yTop = PAD.top + h / 2 - ((base[i] + val) / maxSum) * h;
         topPts.push({ x: x, y: yTop });
@@ -86,7 +84,7 @@ export class StreamGraphChart extends ChartBase<Row> {
         base[i] += val;
       }
       baselines = base;
-      fillArea(ctx, topPts, botPts, col.a, "smooth");
+      fillArea(ctx, topPts, botPts, this.pale(col.a, s2), "smooth");
       // The seam between two layers is a line of the card.
       const seam = Math.max(0.01, this.css.gap / 2);
       strokeLine(ctx, topPts, this.theme.marker, seam, "smooth");

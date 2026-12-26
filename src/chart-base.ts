@@ -45,6 +45,7 @@ import {
 import { drawOverview, type Source, sourceOf } from "./envelope.ts";
 import { retainRows } from "./lod.ts";
 import { Zoom, type ZoomHost, type ZoomView } from "./zoom.ts";
+import { Selection, type SeriesSelection } from "./selection.ts";
 import { niceStep } from "./series.ts";
 import {
   fmtNum,
@@ -214,6 +215,12 @@ export class ChartBase<T extends object = ChartDatum> {
   protected zoom: Zoom | null = null;
   /** False for layouts that can flip between two sets of rows, such as a treemap. */
   protected morphs = true;
+  /**
+   * What a legend entry stands for. `rows`: a row of data, which `focus` then fades by itself.
+   * `series`: everything else, drawn with `pale` or `strength`. `none`: the legend only names colors.
+   */
+  protected picks: "none" | "series" | "rows" = "none";
+  protected refits = false;
   /** "slot" centers labels under bars; "point" pins them to line samples. */
   labelMode: "point" | "slot" = "point";
   /** Field that `xScale` reads. */
@@ -272,6 +279,11 @@ export class ChartBase<T extends object = ChartDatum> {
   private _names: readonly string[] | "values" = [];
   private _slots: readonly number[] | null = null;
   private _legendSig = "";
+  private _fixedLegend: readonly LegendItem[] | null = null;
+  private _selection = new Selection();
+  private _entries: HTMLElement[] = [];
+  private _origin = { x: 0, y: 0 };
+  private _keys: { box: HTMLElement; list: HTMLElement[]; sig: string; used: boolean } | null = null;
   private _shown: Scale | null = null;
   private _easedAt = 0;
   /** Widest value label of the current draw, and the margin to return to. Null when the caller fixed it. */
@@ -327,6 +339,7 @@ export class ChartBase<T extends object = ChartDatum> {
     this._leftPad = options.padding?.left == null ? this.pad.left : null;
     this._onError = options.onError;
     this._motion = options.animation;
+    this._selection.configure(options.seriesInteraction);
     this.buildDOM(container);
     this.resize();
     this.bindEvents();
@@ -361,6 +374,7 @@ export class ChartBase<T extends object = ChartDatum> {
   private compose(draw: () => void): void {
     if (this.rowCount === 0) {
       this.ctx?.clearRect(0, 0, this.w, this.h);
+      this.dropKeys();
       this.drawEmpty();
       return;
     }
@@ -413,10 +427,12 @@ export class ChartBase<T extends object = ChartDatum> {
       }
     };
     this._axisWidth = 0;
+    if (this._keys) this._keys.used = false;
     if (this.canvas) this.canvas.style.opacity = kind === "fade" && share < 1 ? String(share) : "";
     once();
     // Long value labels get a wider margin. The second pass draws with it.
     if (ctx && this.fitAxis()) once();
+    if (this._keys && !this._keys.used) this.dropKeys();
   }
 
   private frame(data: T[], offset: number): Frame<T> {
@@ -608,6 +624,7 @@ export class ChartBase<T extends object = ChartDatum> {
   /** Jump to the end of every movement. */
   settle(): void {
     this._fade.settle(this.hoverIdx);
+    this._selection.settle();
     this._entered = NaN;
     this._enter = 1;
     this._change = null;
@@ -629,6 +646,8 @@ export class ChartBase<T extends object = ChartDatum> {
       // Another mark is under the resting pointer now.
       if (this._at) this._rehover = true;
     }
+    if (this._selection.step(dt, this._selection.mode === "isolate" ? timing.update : timing.hover))
+      busy = true;
     let moved = busy;
     if (!Number.isNaN(this._entered ?? 0) && this.rowCount > 0) {
       moved = true;
@@ -725,10 +744,66 @@ export class ChartBase<T extends object = ChartDatum> {
 
   /** Opacity of mark `index`: the others step back while one is hovered. */
   protected focus(index: number, rest = 0.4): number {
+    if (this.picks === "rows" && this._selection.index >= 0) return this.strength(this.seriesOf(index));
     const { dim } = this._fade;
-    if (dim === 0) return 1;
+    if (dim === 0) return this.picks === "rows" ? this.strength(this.seriesOf(index)) : 1;
     const low = 1 - (1 - rest) * ((1 - this.css.hoverOpacity) / 0.6);
     return 1 - (1 - Math.max(0, low)) * dim * (1 - this.lit(index));
+  }
+
+  protected seriesOf(index: number): number {
+    return this.picks === "rows" ? index + this._offset : -1;
+  }
+
+  /** How strongly series `s` is drawn: 1 normally, less while another one is selected, 0 when it is hidden. */
+  protected strength(s: number): number {
+    return this._selection.of(s);
+  }
+
+  protected presence(s: number): number {
+    return this._selection.mode === "isolate" ? this._selection.of(s) : 1;
+  }
+
+  protected hides(s: number): boolean {
+    return this._selection.hides(s);
+  }
+
+  /** `color` as strong as series `s` is now. On an opaque card it stays opaque, so nothing shines through. */
+  protected pale(color: string, s: number, share: number = this.strength(s)): string {
+    if (share >= 1) return color;
+    if (parseColor(this.theme.bg).a < 1) return rgba(color, share);
+    return mixColor(this.theme.marker, color, share);
+  }
+
+  protected paleText(color: string, s: number): string {
+    return this.pale(color, s, Math.sqrt(this.strength(s)));
+  }
+
+  /** Draw marks 0 to `count`: hidden ones not at all, those of the selected series last, on top of the others. */
+  protected inOrder(
+    count: number,
+    draw: (index: number) => void,
+    seriesOf: (index: number) => number = (index) => index,
+  ): void {
+    const { index: top } = this._selection;
+    for (let i = 0; i < count; i++) {
+      const s = seriesOf(i);
+      if ((top < 0 || s !== top) && this.strength(s) > 0) draw(i);
+    }
+    if (top >= 0) for (let i = 0; i < count; i++) if (seriesOf(i) === top) draw(i);
+  }
+
+  protected groupedBar(
+    s: number,
+    count: number,
+    group: { slot: number; bar: number; innerGap: number; pad: number },
+    alone: { bar: number; pad: number },
+  ): { x: number; w: number } {
+    const x = group.pad + s * (group.bar + group.innerGap);
+    const { mode, last } = this._selection;
+    if (mode !== "isolate" || s !== last || count < 2) return { x, w: group.bar };
+    const gone = 1 - this.strength(s === 0 ? 1 : 0);
+    return { x: x + (alone.pad - x) * gone, w: group.bar + (alone.bar - group.bar) * gone };
   }
 
   /** How far mark `index` is lit by the pointer, 0–1. */
@@ -809,6 +884,7 @@ export class ChartBase<T extends object = ChartDatum> {
     if (this.hoverIdx < 0) return;
     let near = Infinity;
     for (let s = 0; s < count; s++) {
+      if (count > 1 && this.hides(s)) continue;
       const y = yAt(s);
       const gap = Math.abs(this.my - y);
       if (!(gap < near)) continue;
@@ -951,24 +1027,35 @@ export class ChartBase<T extends object = ChartDatum> {
     const right = Math.min(this.w - 4, x + this.listWidth(rows, this._listTop === null ? undefined : 1));
     const middle = this._listTop === null ? cy : this._listTop + (lines * line) / 2;
     const yOf = (i: number) => middle + (i - (lines - 1) / 2) * line;
+    const top = this._selection.index;
     ctx.save();
     ctx.textBaseline = "middle";
     rows.forEach((row, i) => {
       const y = yOf(i);
-      ctx.globalAlpha = 1 - (1 - this.css.hoverOpacity) * this._fade.dim * (1 - Math.min(1, litOf(i)));
-      roundRect(ctx, x, y - 4, 8, 8, 2);
-      ctx.fillStyle = row.color;
-      ctx.fill();
+      const other = top >= 0 && i !== top;
+      ctx.globalAlpha =
+        top >= 0 ? 1 : 1 - (1 - this.css.hoverOpacity) * this._fade.dim * (1 - Math.min(1, litOf(i)));
+      const inset = this.hides(i) ? hair() / 2 : 0;
+      roundRect(ctx, x + inset, y - 4 + inset, 8 - inset * 2, 8 - inset * 2, 2);
+      if (inset > 0) {
+        ctx.lineWidth = hair();
+        ctx.strokeStyle = row.color;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = this.pale(row.color, i);
+        ctx.fill();
+      }
       ctx.font = font;
       ctx.textAlign = "left";
-      ctx.fillStyle = this.theme.muted;
+      ctx.fillStyle = i === top ? this.theme.fg : this.theme.muted;
       ctx.fillText(this.cut(row.name, right - width - 14 - x - 16, font), x + 16, y + 0.5);
       ctx.font = strong;
       ctx.textAlign = "right";
-      ctx.fillStyle = this.theme.fg;
+      ctx.fillStyle = other ? this.theme.muted : this.theme.fg;
       ctx.fillText(row.value, right, y + 0.5);
     });
     ctx.restore();
+    this.placeKeys(rows, all.length, x, right, line, yOf(0));
     if (hidden > 0) this.drawMore(hidden, x + 16, yOf(rows.length) + 0.5);
   }
 
@@ -1605,17 +1692,35 @@ export class ChartBase<T extends object = ChartDatum> {
   /** One legend entry per row, for charts where a row is a series. */
   protected legendFromRows = false;
 
-  /** Rebuild the legend when the names, their number, or a row color changed. */
+  /** Legend entries that do not depend on the data, such as up and down. */
+  protected fixLegend(items: readonly LegendItem[]): void {
+    this._fixedLegend = items;
+  }
+
+  protected pickNames(): string[] {
+    if (this.picks === "none") return [];
+    if (this.picks === "rows") return this.rows().map((row) => String(row.label));
+    return this._fixedLegend?.map((item) => item.label) ?? this.legendNames();
+  }
+
   protected syncLegend(): void {
-    const items = this.legendNames().map((label, i): LegendItem => {
-      const own = this.legendFromRows ? colorOf(this.rows()[i]?.color) : null;
-      const color = own ?? seriesToken(this._slots?.[i] ?? i);
-      return { label, color };
-    });
-    const sig = JSON.stringify(items);
-    if (sig === this._legendSig) return;
-    this._legendSig = sig;
-    this.setLegend(items);
+    const lost = this.picks !== "none" && this._selection.follow(this.pickNames());
+    const items =
+      this._fixedLegend ??
+      this.legendNames().map((label, i): LegendItem => {
+        const own = this.legendFromRows ? colorOf(this.rows()[i]?.color) : null;
+        const color = own ?? seriesToken(this._slots?.[i] ?? i);
+        return { label, color };
+      });
+    const live = this.picks !== "none" && this._selection.enabled && items.length > 1;
+    const sig = `${live}${JSON.stringify(items)}`;
+    if (sig !== this._legendSig) {
+      this._legendSig = sig;
+      if (live) this.fillLegend(items);
+      else this.setLegend(items);
+    }
+    this.markEntries();
+    if (lost) this.options.onSelect?.(null);
   }
 
   /** One unnamed series needs no legend. */
@@ -1785,6 +1890,7 @@ export class ChartBase<T extends object = ChartDatum> {
     const bw = Math.max(1, Math.round(fits ? exact.width : w * dpr));
     const bh = Math.max(1, Math.round(fits ? exact.height : h * dpr));
     const key = `${bw}x${bh}@${dpr}`;
+    this._origin = { x: this.canvas.offsetLeft, y: this.canvas.offsetTop };
     const ctx = this.ctx ?? this.canvas.getContext("2d");
     if (!ctx) return;
     this.ctx = ctx;
@@ -1862,6 +1968,22 @@ export class ChartBase<T extends object = ChartDatum> {
     return [{ label: this.fmt(row.value ?? row.y) }];
   }
 
+  protected valueRows(
+    values: readonly unknown[] | undefined,
+    text: (value: any, s: number) => string = (value) => this.fmt(value),
+  ): TooltipRow[] {
+    return this.unhidden(
+      this.series.map((name, s) => ({
+        label: `${name}: ${text(values?.[s], s)}`,
+        color: PALETTE[s % PALETTE.length].a,
+      })),
+    );
+  }
+
+  protected unhidden<I>(items: readonly I[]): I[] {
+    return items.filter((_, s) => !this.hides(s));
+  }
+
   clear(): void {
     if (!this.alive) return;
     this.data = [];
@@ -1898,8 +2020,166 @@ export class ChartBase<T extends object = ChartDatum> {
     this.status.classList.toggle("cc-live", !!live);
   }
 
+  /** The selected legend entry, or null while all series are shown. */
+  get selected(): SeriesSelection | null {
+    return this._selection.current;
+  }
+
+  /**
+   * Select a series, a row, or a group by the name or the place of its legend entry. `null`
+   * shows all of them again. The selection stays through new data, themes, and sizes until it
+   * is changed or its entry is gone.
+   */
+  select(entry: string | number | null): void {
+    if (!this.alive || this.picks === "none") return;
+    const names = this.pickNames();
+    this._selection.follow(names);
+    this.choose(typeof entry === "string" ? names.indexOf(entry) : (entry ?? -1));
+  }
+
+  /** Change how the legend reacts. The same values as `options.seriesInteraction`. */
+  setSeriesInteraction(options: ChartOptions["seriesInteraction"]): void {
+    if (!this.alive) return;
+    this.options.seriesInteraction = options;
+    const { mode } = this._selection;
+    const before = this.refits && this._selection.index >= 0 ? this.beginChange() : null;
+    this._selection.change(() => {
+      this._selection.configure(options);
+      this.setDim();
+    });
+    if (before && this._selection.mode !== mode) this.startChange(before);
+    if (!this._selection.enabled) {
+      this.choose(-1);
+      this.dropKeys();
+    }
+    this.syncLegend();
+    this.redrawStrip();
+    this.update();
+  }
+
+  private setDim(): void {
+    const { seriesInteraction: given } = this.options;
+    const own = typeof given === "object" ? given.dimOpacity : undefined;
+    this._selection.dim = typeof own === "number" && own >= 0 ? Math.min(1, own) : this.css.dimOpacity;
+  }
+
+  private choose(index: number): void {
+    if (index === this._selection.index) return;
+    const before = this.refits && this._selection.mode === "isolate" ? this.beginChange() : null;
+    this._selection.choose(index);
+    if (before) this.startChange(before);
+    if (this.hoverIdx >= 0) this.leave();
+    this.markEntries();
+    this.redrawStrip();
+    this.update();
+  }
+
+  private press(index: number): void {
+    const { index: now, toggleOff, mode } = this._selection;
+    if (index < 0 || (index === now && !toggleOff)) return;
+    this.choose(index === now ? -1 : index);
+    const { current } = this._selection;
+    if (this._live) {
+      this._live.textContent = current
+        ? `${current.label} selected, others ${mode === "isolate" ? "hidden" : "faded"}`
+        : "All shown";
+    }
+    this.options.onSelect?.(current);
+  }
+
+  private markEntries(): void {
+    const { index, mode } = this._selection;
+    const mark = (entry: HTMLElement, i: number) => {
+      const other = mode === "isolate" ? "hidden" : "faded";
+      const state = index < 0 ? "" : i === index ? "selected" : other;
+      if (entry.dataset.state === state) return;
+      entry.dataset.state = state;
+      entry.setAttribute("aria-pressed", String(state === "selected"));
+      const note = entry.children[entry.children.length - 1];
+      note.textContent = state === other ? `, ${other}` : "";
+    };
+    this._entries.forEach(mark);
+    this._keys?.list.forEach(mark);
+  }
+
+  private fillLegend(items: readonly LegendItem[]): void {
+    const { legend } = this;
+    if (!legend) return;
+    if (this._entries.length === 0) legend.replaceChildren();
+    legend.setAttribute("role", "group");
+    legend.setAttribute("aria-label", `Legend of ${this.title}`);
+    while (this._entries.length > items.length) this._entries.pop()?.remove();
+    items.forEach(({ label, color }, i) => {
+      let entry = this._entries[i];
+      if (!entry) {
+        entry = this.entryNode("cc-legend-item");
+        this._entries.push(entry);
+        legend.appendChild(entry);
+      }
+      paintEntry(entry, label, color);
+    });
+  }
+
+  private entryNode(name: string): HTMLElement {
+    const entry = document.createElement("button");
+    entry.className = name;
+    entry.setAttribute("type", "button");
+    const dot = document.createElement("span");
+    dot.className = "cc-legend-dot";
+    const note = document.createElement("span");
+    note.className = "cc-sr";
+    entry.append(dot, document.createElement("span"), note);
+    return entry;
+  }
+
+  private placeKeys(
+    rows: readonly { name: string; value: string }[],
+    count: number,
+    x: number,
+    right: number,
+    line: number,
+    first: number,
+  ): void {
+    if (this.picks === "none" || !this._selection.enabled || count < 2) return;
+    if (!this._keys) {
+      const box = document.createElement("div");
+      box.className = "cc-keys";
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", `Legend of ${this.title}`);
+      this.wrap.appendChild(box);
+      this._keys = { box, list: [], sig: "", used: true };
+    }
+    const keys = this._keys;
+    keys.used = true;
+    const { x: left, y: top } = this._origin;
+    const sig = `${left}:${top}:${x}:${right}:${line}:${first}:${rows.map((row) => `${row.name}\t${row.value}`).join("\n")}`;
+    if (sig === keys.sig) return;
+    keys.sig = sig;
+    while (keys.list.length > rows.length) keys.list.pop()?.remove();
+    rows.forEach(({ name, value }, i) => {
+      let entry = keys.list[i];
+      if (!entry) {
+        entry = this.entryNode("cc-key");
+        keys.list.push(entry);
+        keys.box.appendChild(entry);
+      }
+      entry.children[1].textContent = `${name} ${value}`;
+      entry.style.left = `${left + x - 7}px`;
+      entry.style.top = `${top + first + (i - 0.5) * line}px`;
+      entry.style.width = `${right - x + 14}px`;
+      entry.style.height = `${line}px`;
+    });
+    this.markEntries();
+  }
+
+  private dropKeys(): void {
+    this._keys?.box.remove();
+    this._keys = null;
+  }
+
   setLegend(items: readonly LegendItem[]): void {
     if (!this.legend) return;
+    this._entries = [];
     this.legend.replaceChildren();
     for (let i = 0; i < items.length; i++) {
       this.legend.appendChild(this.legendNode(items[i].label, items[i].color));
@@ -1907,6 +2187,7 @@ export class ChartBase<T extends object = ChartDatum> {
   }
 
   clearLegend(): void {
+    this._entries = [];
     this.legend?.replaceChildren();
   }
 
@@ -2174,6 +2455,7 @@ export class ChartBase<T extends object = ChartDatum> {
     this.gridWidth = resolved.gridWidth;
     this.css = resolved.metrics;
     this._cssMotion = resolved.motion;
+    this.setDim();
     this.card.toggleAttribute("data-still", this.timing === NO_MOTION);
     this._stripKey = "";
     this._series = resolved.series;
@@ -2239,6 +2521,12 @@ export class ChartBase<T extends object = ChartDatum> {
       this.resize();
     });
     this.listen(canvas, "keydown", (ev) => this.onKey(ev as KeyboardEvent));
+    this.listen(this.card, "click", (ev) => {
+      const target = ev.target as Node;
+      const own = (entry: HTMLElement) => entry.contains(target);
+      const at = this._entries.findIndex(own);
+      this.press(at >= 0 ? at : (this._keys?.list.findIndex(own) ?? -1));
+    });
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -2269,7 +2557,8 @@ export class ChartBase<T extends object = ChartDatum> {
     this._at = null;
     this.hit = null;
     const [low, high] = this.hoverRange();
-    this.hoverIdx = Math.max(low, Math.min(high, next));
+    this.hoverIdx = this.nextShown(Math.max(low, Math.min(high, next)), next < now ? -step : step, low, high);
+    if (this.hoverIdx < 0) return this.leave();
     this.update();
     const rect = this.canvas.getBoundingClientRect();
     try {
@@ -2287,6 +2576,16 @@ export class ChartBase<T extends object = ChartDatum> {
     if (!this.zoom?.active) return [0, this.hoverCount() - 1];
     const { from, to } = this.view;
     return [from, to];
+  }
+
+  private nextShown(at: number, step: number, low: number, high: number): number {
+    if (this._selection.solo < 0) return at;
+    return this.inView(() => {
+      for (const way of [step, -step])
+        for (let i = at; i >= low && i <= high; i += way)
+          if (!this.hides(this.seriesOf(i - this._offset))) return i;
+      return -1;
+    });
   }
 
   /** Rows from one hoverable mark to the next. */
@@ -2363,7 +2662,8 @@ export class ChartBase<T extends object = ChartDatum> {
           const at = this.hoverIdx;
           const hit = this.hit as HitResult<T> | null;
           if (hit) hit.sourceIndex = (hit.sourceIndex ?? at) + this._offset;
-          return Number.isFinite(at) && at >= 0 && at < this.hoverCount() ? at + this._offset : -1;
+          if (!(at >= 0 && at < this.hoverCount()) || this.hides(this.seriesOf(at))) return -1;
+          return at + this._offset;
         });
       }
       this.hoverIdx = found;
@@ -2425,13 +2725,18 @@ export class ChartBase<T extends object = ChartDatum> {
     row.className = "cc-legend-item";
     const dot = document.createElement("span");
     dot.className = "cc-legend-dot";
-    const fill = color && (isCardToken(color) ? color : colorOf(color));
-    if (fill) dot.style.background = fill;
-    const text = document.createElement("span");
-    text.textContent = label.trim();
-    row.append(dot, text);
+    row.append(dot, document.createElement("span"));
+    paintEntry(row, label, color);
     return row;
   }
+}
+
+function paintEntry(entry: HTMLElement, label: string, color?: string): void {
+  const [dot, text] = entry.children as unknown as HTMLElement[];
+  const fill = color && (isCardToken(color) ? color : colorOf(color));
+  if (fill) dot.style.setProperty("--cc-dot", fill);
+  else dot.style.removeProperty("--cc-dot");
+  text.textContent = label.trim();
 }
 
 /**

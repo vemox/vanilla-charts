@@ -35,6 +35,7 @@ const MIN_SLOT = 5;
 
 /** Price turns, not time. Line weight carries the yin or yang state. */
 export class KagiChart extends ChartBase<PriceRow> {
+  protected override picks = "series" as const;
   protected override morphs = false;
   protected override entrance: Entrance = "wipe";
   reversal: number | null;
@@ -44,7 +45,7 @@ export class KagiChart extends ChartBase<PriceRow> {
     super(container, "Kagi", "kagi", { streamable: false, showStats: false, ...options });
     const turn = options?.reversal;
     this.reversal = turn != null && turn > 0 ? turn : null;
-    this.setLegend([
+    this.fixLegend([
       { label: "Yang (thick)", color: "var(--cc-good)" },
       { label: "Yin (thin)", color: "var(--cc-bad)" },
     ]);
@@ -111,25 +112,29 @@ export class KagiChart extends ChartBase<PriceRow> {
     this.drawYAxis(pad.left, pad.top, w, h, box.axis);
     const thick = Math.max(2, Math.round(this.lineWidth * 3));
     const thin = this.lineWidth;
+    const yang = this.pale(this.theme.good, 0);
+    const yin = this.pale(this.theme.bad, 1);
     for (let i = box.first; i < lines.length; i++) {
       const line = lines[i];
       const x = snap(box.x(i));
       ctx.globalAlpha = this.focus(i);
       for (const piece of line.pieces) {
+        if (this.strength(piece.yang ? 0 : 1) === 0) continue;
         const size = hair(piece.yang ? thick : thin);
         const top = snap(Math.min(box.y(piece.from), box.y(piece.to)));
         const end = snap(Math.max(box.y(piece.from), box.y(piece.to)));
-        ctx.fillStyle = piece.yang ? this.theme.good : this.theme.bad;
+        ctx.fillStyle = piece.yang ? yang : yin;
         fillBox(ctx, x - snap(size / 2 - 0.01), top, size, Math.max(1, end - top));
       }
       if (i + 1 < lines.length) {
         const last = line.pieces[line.pieces.length - 1];
         const size = hair(last.yang ? thick : thin);
         const next = snap(box.x(i + 1));
-        ctx.fillStyle = last.yang ? this.theme.good : this.theme.bad;
+        ctx.fillStyle = last.yang ? yang : yin;
         // The shoulder covers both stems so the corners meet square.
         const left = x - snap(size / 2 - 0.01);
-        fillBox(ctx, left, snap(box.y(line.to)) - snap(size / 2 - 0.01), next - x + size, size);
+        if (this.strength(last.yang ? 0 : 1) > 0)
+          fillBox(ctx, left, snap(box.y(line.to)) - snap(size / 2 - 0.01), next - x + size, size);
       }
     }
     ctx.globalAlpha = 1;

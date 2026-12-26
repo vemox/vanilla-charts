@@ -15,6 +15,7 @@ import {
 type Row = Record<string, any>;
 
 export class PriceVolumeChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   last = 100;
@@ -25,7 +26,7 @@ export class PriceVolumeChart extends ChartBase<Row> {
       maxPts: 20,
       ...options,
     });
-    this.setLegend([
+    this.fixLegend([
       { label: "Up", color: "var(--cc-good)" },
       { label: "Down", color: "var(--cc-bad)" },
     ]);
@@ -64,6 +65,11 @@ export class PriceVolumeChart extends ChartBase<Row> {
     ];
   }
 
+  protected override seriesOf(index: number): number {
+    const row = this.rows()[index];
+    return row && row.c >= row.o ? 0 : 1;
+  }
+
   override updateHover(): void {
     const { left, right } = this.pad;
     this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
@@ -99,8 +105,9 @@ export class PriceVolumeChart extends ChartBase<Row> {
     for (let i2 = 0; i2 < this.data.length; i2++) {
       const d = data[i2];
       const x = PAD.left + i2 * slot + slot / 2;
-      const up = d.c >= d.o;
-      const col = up ? this.theme.good : this.theme.bad;
+      const s = d.c >= d.o ? 0 : 1;
+      if (this.strength(s) === 0) continue;
+      const col = this.pale(s === 0 ? this.theme.good : this.theme.bad, s);
       ctx.globalAlpha = this.focus(i2);
       this.candle(x, slot * 0.6, yFor(d.h), yFor(d.l), yFor(d.o), yFor(d.c), col);
       const vh = (d.vol / maxVol) * volH;

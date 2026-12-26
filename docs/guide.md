@@ -85,6 +85,8 @@ chart.clear();
 | `animation` | `true` | `false`, or durations. See [Motion](#motion) |
 | `zoom` | `false` | `true`, or an object. See [Zoom](#zoom) |
 | `onZoom` | none | `({ from, to }) => void` with the rows in view, after a person zoomed or moved the chart |
+| `seriesInteraction` | `true` | What a click in the legend does: `{ mode, dimOpacity, toggleOff }`, or `false`. See [Legend](#legend) |
+| `onSelect` | none | `(selection) => void` with `{ label, index }` of the selected legend entry, or null |
 | `arrays` | none | Number arrays instead of rows, for line and area charts. See [Large series](#large-series) |
 | `sample` | `false` | Made-up rows |
 | `onError` | console | Called when this chart fails to draw |
@@ -142,6 +144,63 @@ chart.replay(); // enter again
 ```
 
 `enter` is 600 ms, `update` 400 ms, and `hover` 140 ms. The first of these that applies wins: the system setting for reduced motion, `Engine.animation = false`, the `animation` option, CSS. More than 2,000 rows are swapped without a transition, and `appendData` never waits for one.
+
+## Legend
+
+Click a name in the legend, and its series stays in front while the others fade. Click it again, and all of them are back. Click another name, and the selection moves there.
+
+```ts
+const chart = new LineChart(element, {
+  data,
+  series: ["Online", "Store", "Phone"],
+  onSelect: (selection) => console.log(selection), // { label: "Store", index: 1 } or null
+});
+
+chart.select("Store"); // by name, or by position: chart.select(1)
+chart.selected; // { label: "Store", index: 1 }
+chart.select(null); // show all
+```
+
+This is on by default. `seriesInteraction` changes it:
+
+```ts
+seriesInteraction: {
+  mode: "isolate", // hide the others. Default "highlight", which fades them
+  dimOpacity: 0.3, // opacity of the others in "highlight" mode. Default 0.18
+  toggleOff: false, // a second click changes nothing. chart.select(null) still shows all
+}
+
+seriesInteraction: false; // a legend without buttons
+
+chart.setSeriesInteraction({ mode: "isolate" }); // later
+```
+
+`dimOpacity` can also come from CSS, with `--charts-dim-opacity`.
+
+In `isolate` mode the names of the hidden series stay in the legend, so you can go straight to one of them. Line, area, grouped, and stacked charts fit their value axis to the series that is left, and a layer of a stack moves down to the axis. Shares stay what they are: a slice keeps its place and its percentage of the whole. The tooltip leaves out what is hidden.
+
+### What keeps the selection
+
+The selection belongs to the chart and lasts until someone changes it. `setData`, `appendData`, `update`, `setTheme`, new CSS, and a new size do not touch it. It follows the name, so rows and series may change their order. When the name is no longer in the data, all series come back and `onSelect` gets null. A chart that is empty for a moment, while the next rows load, finds its selection again.
+
+Your rows are never changed. Two charts never share a selection, but you can link them. `select` does not call `onSelect`, so there is no loop:
+
+```ts
+const lines = new LineChart(a, { data, series, onSelect: (one) => bars.select(one?.label ?? null) });
+const bars = new StackedBarChart(b, { data, series, onSelect: (one) => lines.select(one?.label ?? null) });
+```
+
+### Charts with a clickable legend
+
+| A name stands for | Charts |
+|---|---|
+| A series | Multi-Series Line, Smooth Trend Lines, Layered Area, Stacked Area, 100% Stacked Area, Stream Graph, Grouped Bar, Stacked Bar, 100% Stacked Bar, Polar Stacked Bar, Marimekko, Likert Scale |
+| One of two measures or sides | Dumbbell, Population Pyramid, Diverging Bar, Pareto, Dual-Axis Line, Range Area, Histogram + Normal Fit, Bullet, Comparison Bars, Spark Combo, Venn Diagram, Euler Diagram |
+| A row | Donut, Pie, Semicircle Donut, Distribution Rose, Waffle, Radial Gauge, Radial Bar, Multi-Ring Progress, Radar, Bump, Bump Area |
+| A group | Scatter Plot, Bubble, Node Graph, Circular Treemap |
+| A direction | Candlestick, OHLC, Price / Volume, Kagi, Point and Figure, Volume Profile, Waterfall |
+
+Comparison Bars and Spark Combo are small charts without a visible legend. There, `select` does the same from code. The other charts have no legend, or one that names a single series, so there is nothing to click.
 
 ## Zoom
 
@@ -325,6 +384,7 @@ The transforms are exported as functions: `heikinAshi`, `renkoBricks`, `kagiLine
 
 - The canvas is focusable and has the title as its name, with `description` after it. Arrow keys, Home, and End step through the marks and announce each one. Escape closes the tooltip. On a chart with `zoom`, plus, minus, and 0 change the view, and Shift with the arrow keys moves it.
 - On a touch screen a tap opens the tooltip. It stays until the next tap or scroll.
+- Legend entries are buttons. Tab reaches them, Enter and Space select one. `aria-pressed` marks the selected entry, the others say that they are faded or hidden, and the change is announced. A frame and hollow swatches show the same without color.
 - The tooltip and the legend are HTML text. Values are never parsed as HTML.
 - Under `prefers-reduced-motion`, all motion and sample streams are off. No option turns them back on.
 - A canvas has no structure for a screen reader. If the numbers matter, put a table with the same rows next to the chart.
@@ -356,3 +416,31 @@ export class DotsChart extends ChartBase<Shaped> {
   }
 }
 ```
+
+A legend that reacts to clicks takes two steps: say what an entry stands for, and draw with the strength of its series.
+
+```ts
+export class TracksChart extends ChartBase<Shaped> {
+  protected override picks = "series" as const; // or "rows", when each row has a legend entry
+
+  constructor(element: HTMLElement, options?: ChartOptions) {
+    super(element, "Tracks", "tracks", options);
+    this.nameSeries("values");
+    this.start();
+  }
+
+  override render(): void {
+    const { ctx, w, h } = this;
+    ctx.clearRect(0, 0, w, h);
+    const rows = this.rows();
+    const axis = this.valueScale(rows.flatMap((row) => row.values));
+    // Skips hidden series and draws the selected one last.
+    this.inOrder(this.series.length, (s) => {
+      const points = rows.map((row, i) => ({ x: (i / (rows.length - 1)) * w, y: h - axis.at(row.values[s]) * h }));
+      strokeLine(ctx, points, this.pale(this.seriesAt(s)?.a ?? this.theme.fg, s), this.lineWidth);
+    });
+  }
+}
+```
+
+`strength(s)` is the number behind `pale`: 1, less while another series is selected, and 0 when it is hidden. With `picks = "rows"`, `focus(row)` returns it for you. `fixLegend([{ label, color }])` in the constructor names entries that do not depend on the data.

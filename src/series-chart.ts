@@ -37,6 +37,8 @@ const isList = (y: NonNullable<SeriesArrays["y"]>): y is readonly NumberArray[] 
 export abstract class SeriesChart extends ChartBase<Row> {
   protected override entrance: Entrance = "wipe";
   protected override zooms = "window" as const;
+  protected override picks = "series" as const;
+  protected override refits = true;
   /** Curves between sparse points instead of straight lines. */
   protected smooth = false;
   /** Fill down to zero. */
@@ -208,7 +210,7 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const { from, to } = this.span("aim");
     let lo = Infinity;
     let hi = -Infinity;
-    for (const source of this.sources()) {
+    for (const source of this.unhidden(this.sources())) {
       const [a, b] = rangeOf(
         source,
         Math.max(0, Math.floor(from)),
@@ -269,7 +271,7 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const at = size > 1 ? Math.min(n - 1, block * size + (size >> 1)) : Math.round(row);
     const i = Math.min(n - 1, Math.max(Math.ceil(from - 1e-6), Math.min(Math.floor(to + 1e-6), at)));
     const values = sources.map((_, s) => this.valueAt(s, i));
-    if (!values.some(Number.isFinite)) return;
+    if (!this.unhidden(values).some(Number.isFinite)) return;
     this.hoverIdx = i;
     const axis = this.axis();
     this.hitSeries(this.filled ? "area" : "line", x + ((i - from) / (to - from)) * w, values.length, (s) => {
@@ -326,19 +328,20 @@ export abstract class SeriesChart extends ChartBase<Row> {
     const range = this.bucket();
     const sources = this.sources();
     const color = (s: number) => PALETTE[s % PALETTE.length].a;
+    const shown = this.unhidden(sources.map((_, s) => s)).slice(0, 12);
     if (!range)
-      return sources.slice(0, 12).map((_, s) => {
+      return shown.map((s) => {
         const at = this.valueAt(s, this.hoverIdx);
         const value = this.fmt(Number.isNaN(at) ? null : at);
         return { label: sources.length > 1 ? `${names[s]}: ${value}` : value, color: color(s) };
       });
     const [first, last] = range;
-    const rows = sources.slice(0, 12).map((source, s) => {
-      const [lo, hi] = rangeOf(source, first, last + 1);
+    const rows = shown.map((s) => {
+      const [lo, hi] = rangeOf(sources[s], first, last + 1);
       const mean = +this.valueAt(s, this.hoverIdx).toPrecision(4);
       return { mean: this.fmt(mean), lo: this.fmt(round(lo)), hi: this.fmt(round(hi)), s };
     });
-    if (rows.length > 1)
+    if (sources.length > 1)
       return rows.map(({ mean, lo, hi, s }) => ({
         label: `${names[s]}: ${mean} (${lo} – ${hi})`,
         color: color(s),
@@ -361,9 +364,11 @@ export abstract class SeriesChart extends ChartBase<Row> {
   }
 
   protected override overview(): { source: Source; color: string }[] {
-    return this.sources()
-      .slice(0, 6)
-      .map((source, s) => ({ source, color: this.css.zoomLineColor || PALETTE[s % PALETTE.length].a }));
+    const lines = this.sources().map((source, s) => ({
+      source,
+      color: this.css.zoomLineColor || PALETTE[s % PALETTE.length].a,
+    }));
+    return this.unhidden(lines).slice(0, 6);
   }
 
   override render(): void {
@@ -400,18 +405,20 @@ export abstract class SeriesChart extends ChartBase<Row> {
     // The whole series fits. A part of it has neighbors on both sides that must not show.
     if (this.zoom?.active) clipRect(ctx, left, top - 1, w, h + 2);
     ctx.lineJoin = "round";
-    sources.forEach((_, s) => {
-      const color = PALETTE[s % PALETTE.length].a;
+    this.inOrder(sources.length, (s) => {
+      const own = PALETTE[s % PALETTE.length].a;
+      const color = this.pale(own, s);
       const part = this.part(s, from, to, this.pixels(w));
       this._drawn += part.count * (part.blocks ? 2 : 1);
       const curve = this.smooth && !part.blocks && part.crowd < COLUMNS ? this.points(part, x, y) : null;
-      if (this.filled) this.fillDown(part, curve, x, y, base, this.washDown(color, top, top + h));
+      if (this.filled)
+        this.fillDown(part, curve, x, y, base, this.washDown(own, top, top + h, 0.28 * this.strength(s)));
       if (!(this.lineWidth > 0)) return;
       if (curve) for (const piece of curve) strokeLine(ctx, piece, color, this.lineWidth, "smooth");
       else
         paintSeries(ctx, part, x, y, {
           color,
-          band: rgba(color, this.css.bandOpacity),
+          band: rgba(own, this.css.bandOpacity * this.strength(s)),
           bandOpacity: this.css.bandOpacity,
           width: this.lineWidth,
         });
@@ -444,7 +451,7 @@ export abstract class SeriesChart extends ChartBase<Row> {
     this.drawCursor(at, top, top + h, cursor.alpha);
     this.sources().forEach((_, s) => {
       const value = this.between(cursor.at, (i) => this.valueAt(s, Math.min(this.rowCount - 1, i)));
-      this.drawCursorDot(at, y(value), PALETTE[s % PALETTE.length].a, cursor.alpha);
+      this.drawCursorDot(at, y(value), PALETTE[s % PALETTE.length].a, cursor.alpha * this.strength(s));
     });
   }
 

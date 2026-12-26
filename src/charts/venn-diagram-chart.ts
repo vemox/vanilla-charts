@@ -9,6 +9,7 @@ const REGIONS = ["a", "b", "ab"];
  * `region`: "a" and "b" hold what is outside the overlap, "ab" the overlap.
  */
 export class VennDiagramChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Venn Diagram", "venn", { streamable: false, showStats: false, ...options });
     this.nameSeries(["A", "B"], [0, 5]);
@@ -43,6 +44,11 @@ export class VennDiagramChart extends ChartBase<Row> {
     this.hoverIdx = this.rows().findIndex((row) => row.region === region);
   }
 
+  protected override seriesOf(index: number): number {
+    const at = REGIONS.indexOf(this.rows()[index]?.region);
+    return at < 2 ? at : -1;
+  }
+
   /** Fill strength of a circle: more under the pointer. */
   private regionLit(region: string): number {
     const index = this.rows().findIndex((row) => row.region === region);
@@ -54,12 +60,13 @@ export class VennDiagramChart extends ChartBase<Row> {
     ctx.clearRect(0, 0, this.w, this.h);
     const rows = this.rows();
     const discs = this.discs();
-    discs.forEach((d, i) => {
+    this.inOrder(2, (i) => {
+      const d = discs[i];
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fillStyle = this.wash(PALETTE[i === 0 ? 0 : 5].a, this.regionLit(REGIONS[i]));
+      ctx.fillStyle = this.wash(PALETTE[i === 0 ? 0 : 5].a, this.regionLit(REGIONS[i]) * this.strength(i));
       ctx.fill();
-      ctx.strokeStyle = this.ink(0.4);
+      ctx.strokeStyle = this.ink(0.4 * this.strength(i));
       ctx.lineWidth = this.css.outlineWidth;
       ctx.stroke();
     });
@@ -69,6 +76,10 @@ export class VennDiagramChart extends ChartBase<Row> {
     ctx.font = this.textFont(700, 13);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    for (const row of rows) if (row.region in at) ctx.fillText(this.short(row.value), at[row.region], a.y);
+    for (const row of rows) {
+      if (!(row.region in at)) continue;
+      ctx.fillStyle = this.paleText(this.theme.fg, ["a", "b"].indexOf(row.region));
+      ctx.fillText(this.short(row.value), at[row.region], a.y);
+    }
   }
 }

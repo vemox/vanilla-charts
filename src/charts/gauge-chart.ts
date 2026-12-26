@@ -13,6 +13,7 @@ type Row = Record<string, any>;
 
 /** One arc per row on a full circle of `max` (default 100). The center shows the sum. */
 export class GaugeChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Radial Gauge", "gauge", { showStats: false, ...options });
@@ -84,6 +85,7 @@ export class GaugeChart extends ChartBase<Row> {
     ctx.fillStyle = this.track;
     ctx.fill();
     for (const span of spans) {
+      if (this.focus(span.index) === 0) continue;
       ctx.globalAlpha = this.focus(span.index);
       fillWedge(ctx, cx, cy, inner, outer, span.a0, span.a1, this.tone(rows[span.index]).a, this.css.gap);
     }

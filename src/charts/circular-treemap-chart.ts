@@ -21,6 +21,7 @@ interface Circle {
 
 /** Groups as outlined circles, their children as filled ones. Area follows `value`. */
 export class CircularTreemapChart extends ChartBase<TreeRow> {
+  protected override picks = "series" as const;
   protected override morphs = false;
   private kept: { key: string; circles: Circle[] } | null = null;
 
@@ -53,6 +54,14 @@ export class CircularTreemapChart extends ChartBase<TreeRow> {
       value: this.short(group.value),
       color: this.tone({ idx, color: group.color }).a,
     }));
+  }
+
+  protected override pickNames(): string[] {
+    return this.list().map((group) => group.name);
+  }
+
+  protected override seriesOf(index: number): number {
+    return this.circles()[index]?.group ?? -1;
   }
 
   private circles(): Circle[] {
@@ -131,11 +140,14 @@ export class CircularTreemapChart extends ChartBase<TreeRow> {
     if (circles.length === 0) return this.drawEmpty("No values above zero");
     const font = this.textFont(600, 11);
     circles.forEach((c, i) => {
-      const color = this.tone({ idx: c.group, color: c.color }).a;
+      const share = this.strength(c.group);
+      if (share === 0) return;
+      const own = this.tone({ idx: c.group, color: c.color }).a;
+      const color = this.pale(own, c.group);
       ctx.beginPath();
       ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
       if (!c.leaf) {
-        ctx.fillStyle = this.wash(color, this.tint(i, 0.14, 0.28, 0.1));
+        ctx.fillStyle = this.wash(own, this.tint(i, 0.14, 0.28, 0.1) * share);
         ctx.fill();
         return;
       }
@@ -144,7 +156,7 @@ export class CircularTreemapChart extends ChartBase<TreeRow> {
       ctx.fill();
       const text = this.short(c.value);
       if (measureText(ctx, font, text) + 6 < c.r * 2) {
-        ctx.fillStyle = this.textOn(color);
+        ctx.fillStyle = this.paleText(this.textOn(own), c.group);
         ctx.font = font;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";

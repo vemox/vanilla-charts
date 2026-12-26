@@ -38,12 +38,14 @@ interface Edge {
  * Nodes can be dragged.
  */
 export class NodeGraphChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override morphs = false;
   protected override entrance: Entrance = "pop";
   nodes: Node[] = [];
   edges: Edge[] = [];
   private held: Node | null = null;
   private built = "";
+  private groups: string[] = [];
 
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Node Graph", "nodegraph", { streamable: false, showStats: false, ...options });
@@ -119,6 +121,7 @@ export class NodeGraphChart extends ChartBase<Row> {
       }
     }
     this.nodes = [...nodes.values()];
+    this.groups = this.names("group");
     const most = maxOf(this.nodes.map((node) => node.size || node.links)) || 1;
     for (const node of this.nodes) node.r = 6 + 8 * Math.sqrt((node.size || node.links) / most);
     this.held = null;
@@ -126,13 +129,17 @@ export class NodeGraphChart extends ChartBase<Row> {
   }
 
   override legendNames(): string[] {
-    return this.names("group");
+    return this.groups;
   }
 
   /** Data changes rebuild the graph before the legend reads the groups. */
   protected override syncLegend(): void {
     this.build();
     super.syncLegend();
+  }
+
+  protected override seriesOf(index: number): number {
+    return this.nodes[index]?.group ?? -1;
   }
 
   override hoverCount(): number {
@@ -236,16 +243,22 @@ export class NodeGraphChart extends ChartBase<Row> {
     const most = maxOf(this.edges.map((edge) => edge.value)) || 1;
     ctx.strokeStyle = this.theme.hairline;
     for (const { from, to, value } of this.edges) {
+      const ends = [this.strength(from.group), this.strength(to.group)];
+      ctx.globalAlpha =
+        this.hides(from.group) || this.hides(to.group) ? Math.min(...ends) : Math.max(...ends);
+      if (ctx.globalAlpha === 0) continue;
       ctx.lineWidth = this.css.ruleWidth * (1 + (most > 1 ? Math.max(0, value) / most : 0));
       ctx.beginPath();
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
       ctx.stroke();
     }
-    this.nodes.forEach((node, i) => {
+    ctx.globalAlpha = 1;
+    const draw = (i: number) => {
+      const node = this.nodes[i];
       const tone = this.tone({ idx: node.group, color: node.color });
       ctx.globalAlpha = this.focus(i, 0.55);
-      this.dot(node.x, node.y, node.r, tone.a);
+      this.dot(node.x, node.y, node.r, this.pale(tone.a, node.group));
       ctx.globalAlpha = 1;
       if (this.nodes.length > 40) return;
       ctx.font = this.font;
@@ -259,8 +272,9 @@ export class NodeGraphChart extends ChartBase<Row> {
       ctx.lineWidth = this.css.haloWidth || NONE;
       ctx.strokeStyle = this.theme.marker;
       ctx.strokeText(text, x, y);
-      ctx.fillStyle = this.theme.muted;
+      ctx.fillStyle = this.paleText(this.theme.muted, node.group);
       ctx.fillText(text, x, y);
-    });
+    };
+    this.inOrder(this.nodes.length, draw, (i) => this.nodes[i].group);
   }
 }

@@ -14,6 +14,7 @@ import {
 type Row = Record<string, any>;
 
 export class PolarStackedBarChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Polar Stacked Bar", "polarstacked", {
@@ -37,10 +38,7 @@ export class PolarStackedBarChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values?.[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values);
   }
 
   override updateHover(): void {
@@ -86,7 +84,11 @@ export class PolarStackedBarChart extends ChartBase<Row> {
       rInner = 18;
     const spans = layoutArcs(this.data.map(() => 1));
     const maxSum =
-      maxOf(data.map((d: Row) => d.values.reduce((a: any, b: any) => a + (b > 0 ? b : 0), 0))) || 1;
+      maxOf(
+        data.map((d: Row) =>
+          d.values.reduce((sum: number, v: number, s: number) => sum + (v > 0 ? v * this.presence(s) : 0), 0),
+        ),
+      ) || 1;
     const every = Math.max(1, Math.ceil(spans.length / 12));
     for (let i = 0; i < spans.length; i++) {
       const span = spans[i];
@@ -94,9 +96,9 @@ export class PolarStackedBarChart extends ChartBase<Row> {
       ctx.globalAlpha = this.focus(span.index);
       let r = rInner;
       for (let s = 0; s < d.values.length; s++) {
-        const seg = (Math.max(0, d.values[s]) / maxSum) * (rMax - rInner) * this.growth;
+        const seg = (Math.max(0, d.values[s]) / maxSum) * (rMax - rInner) * this.growth * this.presence(s);
         if (!(seg > 0.3)) continue;
-        const col = PALETTE[s % PALETTE.length];
+        const color = this.pale(PALETTE[s % PALETTE.length].a, s);
         fillWedge(
           ctx,
           cx,
@@ -105,7 +107,7 @@ export class PolarStackedBarChart extends ChartBase<Row> {
           r + Math.max(0.5, seg - this.css.gap / 2),
           span.a0,
           span.a1,
-          col.a,
+          color,
           this.css.gap,
         );
         r += seg;

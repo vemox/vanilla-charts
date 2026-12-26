@@ -22,7 +22,7 @@ export function mountCatalogue(open: (key: string) => void): void {
         const entry = entries.get(target);
         const chart = charts.get(target);
         if (isIntersecting && !chart && entry) {
-          charts.set(target, mountChart(entry, target as HTMLElement));
+          charts.set(target, mountChart(entry, target as HTMLElement, { seriesInteraction: false }));
         } else if (!isIntersecting && chart) {
           chart.destroy();
           charts.delete(target);

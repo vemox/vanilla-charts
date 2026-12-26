@@ -14,6 +14,7 @@ import {
 type Row = Record<string, any>;
 
 export class PercentStackedAreaChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -41,10 +42,8 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values[i])} (${Math.round((item.values[i] / (item.total || 1)) * 100)}%)`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    const share = (value: number) => Math.round((value / (item.total || 1)) * 100);
+    return this.valueRows(item.values, (value) => `${this.fmt(value)} (${share(value)}%)`);
   }
 
   override updateHover(): void {
@@ -70,6 +69,7 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
     const cum = data.map(() => 0);
     const count = this.series.length;
     for (let s = 0; s < count; s++) {
+      if (this.strength(s) === 0) continue;
       const col = PALETTE[s % PALETTE.length];
       const topPts: Point[] = [],
         botPts: Point[] = [];
@@ -77,14 +77,14 @@ export class PercentStackedAreaChart extends ChartBase<Row> {
         const total = data[i].total || 1;
         const x = PAD.left + (i / (this.data.length - 1)) * w;
         const base = cum[i];
-        const fracVal = (data[i].values[s] / total) * 100;
+        const fracVal = (data[i].values[s] / total) * 100 * this.presence(s);
         const yTop = PAD.top + h - ((base + fracVal) / 100) * h;
         const yBot = PAD.top + h - (base / 100) * h;
         topPts.push({ x: x, y: yTop });
         botPts.push({ x: x, y: yBot });
         cum[i] = base + fracVal;
       }
-      fillArea(ctx, topPts, botPts, col.a);
+      fillArea(ctx, topPts, botPts, this.pale(col.a, s));
       if (s < count - 1) strokeLine(ctx, topPts, this.theme.marker, Math.max(0.01, this.css.gap / 2));
     }
     const cursor = this.cursor();

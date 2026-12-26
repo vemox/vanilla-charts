@@ -15,6 +15,7 @@ import {
 type Row = Record<string, any>;
 
 export class ComparisonBarsMiniChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Comparison Bars", "comparisonbars", {
@@ -50,10 +51,10 @@ export class ComparisonBarsMiniChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [
+    return this.unhidden([
       { label: `${this.series[0]} ${this.fmt(item.prev)}`, color: this.theme.muted },
       { label: `${this.series[1]} ${this.fmt(item.curr)}`, color: PALETTE[0].a },
-    ];
+    ]);
   }
 
   override updateHover(): void {
@@ -77,10 +78,10 @@ export class ComparisonBarsMiniChart extends ChartBase<Row> {
       const x0 = i * layout.slot + layout.pad;
       const ph = (d.prev / maxV) * (this.h - 22),
         ch2 = (d.curr / maxV) * (this.h - 22);
-      ctx.fillStyle = this.theme.faint;
+      ctx.fillStyle = this.pale(this.theme.faint, 0);
       roundRect(ctx, x0, this.h - 18 - ph, layout.bar, ph, barCorners(layout.bar, ph, this.barRadius, "up"));
-      ctx.fill();
-      ctx.fillStyle = PALETTE[0].a;
+      if (this.strength(0) > 0) ctx.fill();
+      ctx.fillStyle = this.pale(PALETTE[0].a, 1);
       roundRect(
         ctx,
         x0 + layout.bar + layout.innerGap,
@@ -89,7 +90,7 @@ export class ComparisonBarsMiniChart extends ChartBase<Row> {
         ch2,
         barCorners(layout.bar, ch2, this.barRadius, "up"),
       );
-      ctx.fill();
+      if (this.strength(1) > 0) ctx.fill();
       ctx.globalAlpha = 1;
     }
     this.drawXLabels(

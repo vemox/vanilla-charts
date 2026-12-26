@@ -46,10 +46,10 @@ injectStyles();
 <summary>Without a build step</summary>
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.2/dist/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.3/dist/style.css">
 <div id="sales"></div>
 <script type="module">
-  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.2/+esm";
+  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.3/+esm";
 
   new DonutChart(document.querySelector("#sales"), {
     data: [
@@ -109,6 +109,8 @@ All 128 charts work this way: an element, an options object, and an array of pla
 | `animation` | `true` | `false`, or durations: `{ enter, update, hover, easing }` |
 | `zoom` | `false` | Zoom by drag, wheel, pinch, and keyboard, with an overview strip |
 | `onZoom` | none | `({ from, to }) => void`, called with the rows in view |
+| `seriesInteraction` | `{ mode: "highlight" }` | Click a legend entry to select its series. `"isolate"` hides the others, `false` turns it off |
+| `onSelect` | none | `(selection) => void` with `{ label, index }`, or null when all are shown |
 | `arrays` | none | Number arrays instead of rows, for very long lines and areas |
 | `sample` | `false` | Fill the chart with made-up rows |
 | `onError` | console | `(error, phase) => void`, called when this chart fails |
@@ -122,6 +124,8 @@ All 128 charts work this way: an element, an options object, and an array of pla
 | `clear()` | Remove all rows |
 | `setArrays({ y, start, step, time })` | Replace the rows of a line or area chart with number arrays |
 | `zoomTo(from, to)`, `resetZoom()` | Show some of the rows, or all. `view` tells which |
+| `select(entry)` | Select a legend entry by name or position. `null` shows all again. `selected` tells which |
+| `setSeriesInteraction(value)` | Change what a click in the legend does |
 | `setAnimation(value)`, `replay()` | Change the motion, or play the entrance again |
 | `setTheme(theme)` | Switch the colors |
 | `update()` | Draw again after you edited a row in place |
@@ -159,6 +163,24 @@ new LineChart(element, { data, animation: false }); // off for one
 ```
 
 In CSS: `--charts-animation: none`. The system setting for reduced motion always wins.
+
+### Clickable legend
+
+In 46 charts the legend entries are buttons. The selected series stays in front, and the others fade until the next click:
+
+```ts
+const chart = new LineChart(element, {
+  data,
+  series: ["Online", "Store", "Phone"],
+  seriesInteraction: { mode: "isolate" }, // hide the others instead of fading them
+  onSelect: (selection) => console.log(selection?.label ?? "all"),
+});
+
+chart.select("Store"); // the same as a click
+chart.select(null); // all of them again
+```
+
+The selection survives `setData`, `appendData`, a new theme, and a new size. The [guide](docs/guide.md#legend) lists the charts.
 
 ### Live data
 
@@ -216,9 +238,9 @@ The [reference](docs/css-variables.md) lists every variable, from line widths to
 ## Good to know
 
 - **Browsers.** Checked in Chromium and in WebKit, the engine of Safari. Not yet tested in Firefox.
-- **Accessibility.** Arrow keys step through the marks and announce each one. If the numbers matter, put a table with the same rows next to the chart.
+- **Accessibility.** Arrow keys step through the marks and announce each one. Tab reaches the legend entries. If the numbers matter, put a table with the same rows next to the chart.
 - **Server rendering.** Importing the package is safe in Node. Create the charts in the browser.
-- **Size.** 38 kB gzipped with one line chart, 123 kB with all 128.
+- **Size.** 41 kB gzipped with one line chart, 128 kB with all 128.
 
 ## License
 

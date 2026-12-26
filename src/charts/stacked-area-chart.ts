@@ -8,11 +8,14 @@ import {
   fillArea,
   pointAt,
   strokeLine,
+  sumOf,
 } from "../core.ts";
 
 type Row = Record<string, any>;
 
 export class StackedAreaChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
+  protected override refits = true;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -44,10 +47,7 @@ export class StackedAreaChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return this.series.map((name, i) => ({
-      label: `${name}: ${this.fmt(item.values?.[i])}`,
-      color: PALETTE[i % PALETTE.length].a,
-    }));
+    return this.valueRows(item.values);
   }
 
   override updateHover(): void {
@@ -67,27 +67,28 @@ export class StackedAreaChart extends ChartBase<Row> {
     }
     const w = this.w - PAD.left - PAD.right,
       h = this.h - PAD.top - PAD.bottom;
-    const sums = data.map((d: Row) => d.values.reduce((a: any, b: any) => a + b, 0));
+    const sums = data.map((d: Row) => sumOf(this.unhidden(d.values)));
     const axis = this.valueScale(sums);
     this.drawYAxis(PAD.left, PAD.top, w, h, axis);
     const cum = data.map(() => 0);
     const count = this.series.length;
     for (let s = 0; s < count; s++) {
+      if (this.strength(s) === 0) continue;
       const col = PALETTE[s % PALETTE.length];
       const topPts: Point[] = [],
         botPts: Point[] = [];
       for (let i = 0; i < this.data.length; i++) {
         const x = PAD.left + (i / (this.data.length - 1)) * w;
         const base = cum[i];
-        const val = data[i].values[s];
+        const val = data[i].values[s] * this.presence(s);
         const yTop = PAD.top + h - axis.at(base + val) * h;
         const yBot = PAD.top + h - axis.at(base) * h;
         topPts.push({ x: x, y: yTop });
         botPts.push({ x: x, y: yBot });
         cum[i] = base + val;
       }
-      fillArea(ctx, topPts, botPts, this.wash(col.a, 0.55));
-      strokeLine(ctx, topPts, col.a, this.lineWidth);
+      fillArea(ctx, topPts, botPts, this.wash(col.a, 0.55 * this.strength(s)));
+      strokeLine(ctx, topPts, this.pale(col.a, s), this.lineWidth);
     }
     const cursor = this.cursor();
     if (cursor) {

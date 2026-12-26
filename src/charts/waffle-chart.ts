@@ -11,6 +11,7 @@ import {
 type Row = Record<string, any>;
 
 export class WaffleChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Waffle Chart", "waffle", {
@@ -96,7 +97,7 @@ export class WaffleChart extends ChartBase<Row> {
         col = c % 10;
       const segIdx = idxSeq[c];
       const seg = data[segIdx];
-      if (!seg) continue;
+      if (!seg || this.focus(segIdx) === 0) continue;
       const col2 = this.tone(seg);
       const box = cellBox(ox + col * cell, oy + row * cell, cell, cell);
       roundRect(ctx, box.x, box.y, box.w, box.h, box.r);

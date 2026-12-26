@@ -23,6 +23,7 @@ function ranksOf(values: readonly unknown[]): number[] {
 }
 
 export class BumpAreaChart extends ChartBase<Row> {
+  protected override picks = "rows" as const;
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Bump Area Chart", "bumparea", { streamable: false, showStats: false, ...options });
@@ -106,7 +107,7 @@ export class BumpAreaChart extends ChartBase<Row> {
     const ranks = periods.map((_, t) => ranksOf(data.map((d: Row) => d.values[t])));
     const slotH = h / this.data.length;
     const maxVal = maxOf(data.map((dd) => maxOf(dd.values))) || 1;
-    for (let s = 0; s < this.data.length; s++) {
+    this.inOrder(this.data.length, (s) => {
       const d = data[s];
       const col = this.tone(d);
       const topPts: Point[] = [],
@@ -125,7 +126,7 @@ export class BumpAreaChart extends ChartBase<Row> {
       const seam = slotH < 3 ? 0 : Math.min(this.css.gap / 2, slotH / 4);
       strokeLine(ctx, topPts, this.theme.marker, seam, "smooth");
       strokeLine(ctx, botPts, this.theme.marker, seam, "smooth");
-    }
+    });
     ctx.fillStyle = this.theme.muted;
     ctx.font = FONT;
     ctx.textAlign = "center";

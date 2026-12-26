@@ -40,6 +40,8 @@ const READERS: Record<string, Read> = {
   "status-background": css(".cc-status", "backgroundColor"),
   "plot-background": css(".cc-plot", "backgroundColor"),
   "legend-color": css(".cc-legend-item", "color"),
+  "legend-active-color": ({ theme }) => theme.fg,
+  "legend-active-border": ({ theme }) => theme.hairline,
   "stats-color": css(".cc-stat-num", "color"),
   "focus-color": ({ theme }) => theme.accent,
   "tooltip-background": tip("", "backgroundColor"),

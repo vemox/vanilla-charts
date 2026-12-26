@@ -11,6 +11,7 @@ import {
 type Row = Record<string, any>;
 
 export class DumbbellChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Dumbbell Chart", "dumbbell", { streamable: false, showStats: false, ...options });
@@ -34,10 +35,10 @@ export class DumbbellChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [
+    return this.unhidden([
       { label: this.series[0] + ": " + this.fmt(item.before), color: PALETTE[3].a },
       { label: this.series[1] + ": " + this.fmt(item.after), color: PALETTE[2].a },
-    ];
+    ]);
   }
 
   override updateHover(): void {
@@ -73,18 +74,18 @@ export class DumbbellChart extends ChartBase<Row> {
     this.drawXGrid(padLeft, PAD.top, w, h, axis);
     this.drawXAxis(padLeft, PAD.top + h, w, axis);
     const radius = Math.min(6, Math.max(1.5, rowH * 0.42));
-    const colB = PALETTE[3],
-      colA = PALETTE[2];
+    const colors = [this.pale(PALETTE[3].a, 0), this.pale(PALETTE[2].a, 1)];
+    const weak = this.strength(0) < this.strength(1) ? 0 : 1;
+    const stem = this.pale(this.theme.muted, weak);
     for (let i3 = 0; i3 < this.data.length; i3++) {
       const d = data[i3];
       const cy2 = PAD.top + rowH * i3 + rowH / 2;
       const x1 = padLeft + axis.at(d.before) * w,
         x2 = padLeft + axis.at(d.after) * w;
       ctx.globalAlpha = this.focus(i3);
-      this.rule(x1, cy2, x2, cy2, this.theme.muted);
+      if (this.strength(weak) > 0) this.rule(x1, cy2, x2, cy2, stem);
       const y = crisp(cy2, 3);
-      this.dot(x1, y, radius, colB.a);
-      this.dot(x2, y, radius, colA.a);
+      this.inOrder(2, (s) => this.dot(s === 0 ? x1 : x2, y, radius, colors[s]));
       ctx.globalAlpha = 1;
     }
   }

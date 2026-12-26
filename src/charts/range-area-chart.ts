@@ -14,6 +14,7 @@ import {
 type Row = Record<string, any>;
 
 export class RangeAreaChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";
   constructor(container: HTMLElement, options?: ChartOptions) {
@@ -51,10 +52,8 @@ export class RangeAreaChart extends ChartBase<Row> {
   }
 
   override tooltipRows(item: Row): TooltipRow[] {
-    return [
-      { label: this.fmt(item.avg), color: PALETTE[7].a },
-      { label: `${this.fmt(item.min)} – ${this.fmt(item.max)}`, color: PALETTE[6].a },
-    ];
+    const band = { label: `${this.fmt(item.min)} – ${this.fmt(item.max)}`, color: PALETTE[6].a };
+    return this.unhidden([band, { label: this.fmt(item.avg), color: PALETTE[7].a }]).reverse();
   }
 
   override updateHover(): void {
@@ -86,14 +85,15 @@ export class RangeAreaChart extends ChartBase<Row> {
       botPts.push({ x: x, y: PAD.top + h - axis.at(data[i].min) * h });
       avgPts.push({ x: x, y: PAD.top + h - axis.at(data[i].avg) * h });
     }
-    fillArea(ctx, topPts, botPts, this.wash(col.a, 0.22), "smooth");
-    strokeLine(ctx, avgPts, PALETTE[7].a, this.lineWidth, "smooth");
+    if (this.strength(0) > 0)
+      fillArea(ctx, topPts, botPts, this.wash(col.a, 0.22 * this.strength(0)), "smooth");
+    if (this.strength(1) > 0) strokeLine(ctx, avgPts, this.pale(PALETTE[7].a, 1), this.lineWidth, "smooth");
     const cursor = this.cursor();
     if (cursor) {
       const x = PAD.left + (cursor.at / (data.length - 1)) * w;
       this.drawCursor(x, PAD.top, PAD.top + h, cursor.alpha);
       const y = this.between(cursor.at, (i) => avgPts[i].y);
-      this.drawCursorDot(x, y, PALETTE[7].a, cursor.alpha);
+      this.drawCursorDot(x, y, PALETTE[7].a, cursor.alpha * this.strength(1));
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
   }

@@ -51,7 +51,7 @@ export function mountSearch(open: (key: string) => void): void {
     preview = null;
     note.textContent = entry?.summary ?? "";
     // The preview column is hidden on a phone. Do not draw for nobody.
-    if (entry && plot.offsetParent) preview = mountChart(entry, plot);
+    if (entry && plot.offsetParent) preview = mountChart(entry, plot, { seriesInteraction: false });
   }
 
   function select(index: number, scroll = true): void {

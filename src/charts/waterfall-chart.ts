@@ -14,11 +14,12 @@ import {
 type Row = Record<string, any>;
 
 export class WaterfallChart extends ChartBase<Row> {
+  protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Waterfall Chart", "waterfall", { streamable: false, showStats: false, ...options });
     this.labelMode = "slot";
-    this.setLegend([
+    this.fixLegend([
       { label: "Increase", color: "var(--cc-series-3)" },
       { label: "Decrease", color: "var(--cc-series-4)" },
       { label: "Total", color: "var(--cc-series-7)" },
@@ -56,6 +57,14 @@ export class WaterfallChart extends ChartBase<Row> {
     ];
   }
 
+  protected override seriesOf(index: number): number {
+    return this.kind(this.rows()[index]);
+  }
+
+  private kind(row: Row | undefined): number {
+    return row?.total ? 2 : row?.delta >= 0 ? 0 : 1;
+  }
+
   override updateHover(): void {
     const { left, right } = this.pad;
     this.hoverIdx = slotAt(this.mx, left, this.w - left - right, this.data.length);
@@ -86,6 +95,7 @@ export class WaterfallChart extends ChartBase<Row> {
         yBot = yFor(Math.min(d.start, d.end));
       const bh = Math.max(yBot - yTop, 1);
       const col = d.total ? PALETTE[6] : d.delta >= 0 ? PALETTE[2] : PALETTE[3];
+      const s = this.kind(d);
       ctx.globalAlpha = this.focus(i);
       roundRect(
         ctx,
@@ -95,13 +105,15 @@ export class WaterfallChart extends ChartBase<Row> {
         bh,
         d.total ? barCorners(barW, bh, this.barRadius, d.end < 0 ? "down" : "up") : fitRadius(barW, bh, 2),
       );
-      ctx.fillStyle = col.a;
-      ctx.fill();
+      ctx.fillStyle = this.pale(col.a, s);
+      if (this.strength(s) > 0) ctx.fill();
       ctx.globalAlpha = 1;
       if (i < this.data.length - 1) {
         const nx = PAD.left + (i + 1) * band.slot + (band.slot - barW) / 2;
         const y = yFor(d.end) - (d.end >= d.start ? 0 : 1);
-        this.rule(bx + barW, y, nx, y, this.theme.hairline);
+        const next = this.kind(data[i + 1]);
+        const ends = this.strength(s) < this.strength(next) ? s : next;
+        if (this.strength(ends) > 0) this.rule(bx + barW, y, nx, y, this.pale(this.theme.hairline, ends));
       }
     }
     this.drawRowLabels(PAD.left, PAD.top + h, w);
