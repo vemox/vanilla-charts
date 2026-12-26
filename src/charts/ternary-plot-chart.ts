@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow, ha
 
 type Row = Record<string, any>;
 
+/** Mixtures of three parts that sum to one. Rows: `{ values }`. */
 export class TernaryPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

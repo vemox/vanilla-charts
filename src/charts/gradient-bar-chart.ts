@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** One value per category, shaded across the ranking. Rows: `{ label, value }`. */
 export class GradientBarChart extends ChartBase<Row> {
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "grow";

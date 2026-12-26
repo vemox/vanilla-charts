@@ -46,10 +46,10 @@ injectStyles();
 <summary>Without a build step</summary>
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.3/dist/style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.4/dist/style.css">
 <div id="sales"></div>
 <script type="module">
-  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.3/+esm";
+  import { DonutChart } from "https://cdn.jsdelivr.net/npm/@vemox/vanilla-charts@0.1.4/+esm";
 
   new DonutChart(document.querySelector("#sales"), {
     data: [

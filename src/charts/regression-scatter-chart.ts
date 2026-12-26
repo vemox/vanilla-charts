@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Points with their fitted line. Rows: `{ x, y }`. */
 export class RegressionScatterChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

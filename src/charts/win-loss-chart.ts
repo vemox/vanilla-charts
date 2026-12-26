@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A row of wins and losses. Rows: `{ win }`. */
 export class WinLossChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

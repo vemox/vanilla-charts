@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Several percentages in a list. Rows: `{ label, value }`. */
 export class ProgressBarListChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

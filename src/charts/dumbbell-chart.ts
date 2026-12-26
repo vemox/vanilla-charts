@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Two values per item, joined to show the gap. Rows: `{ label, values }`. */
 export class DumbbellChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

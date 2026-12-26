@@ -20,6 +20,7 @@ export interface TooltipStyle {
   still?: boolean;
 }
 
+/** The tooltip that all charts of a page share. */
 export interface SharedTooltip {
   el: HTMLDivElement | null;
   titleEl: HTMLDivElement | null;

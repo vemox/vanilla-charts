@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Parts of a whole, with the total in the middle. Rows: `{ label, value }`. */
 export class DonutChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";

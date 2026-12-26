@@ -20,6 +20,7 @@ interface Joint {
   kids: Joint[];
 }
 
+/** The order in which clusters merge. Rows: `{ id, height, parent }` and `{ id, height }`. */
 export class DendrogramChart extends ChartBase<DendrogramRow> {
   protected override morphs = false;
   constructor(container: HTMLElement, options?: ChartOptions) {

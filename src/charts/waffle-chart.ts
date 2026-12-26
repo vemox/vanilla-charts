@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Shares as 100 countable squares. Rows: `{ label, value }`. */
 export class WaffleChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "pop";

@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A trend inside its own range. Rows: `{ x, y }`. */
 export class SparkRangeChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

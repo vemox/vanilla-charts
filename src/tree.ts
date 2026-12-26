@@ -8,6 +8,7 @@ export interface TreeRow {
   children?: readonly TreeRow[];
 }
 
+/** A node of the tree that `buildTree` makes from rows. */
 export interface TreeNode {
   /** Index of the row, or of the top-level row a nested child came from. */
   row: number;

@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A stepped value with the area below. Rows: `{ x, y }`. */
 export class StepAreaChart extends ChartBase<Row> {
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";

@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Rows with an inline bar. Rows: `{ label, value }`. */
 export class TableChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Table Chart", "tablechart", { streamable: false, showStats: false, ...options });

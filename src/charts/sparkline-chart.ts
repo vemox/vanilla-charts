@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A trend the size of a word. Rows: `{ x, y }`. */
 export class SparklineChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

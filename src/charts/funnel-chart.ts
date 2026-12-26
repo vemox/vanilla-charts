@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** How many remain after every stage. Rows: `{ label, value }`. */
 export class FunnelChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

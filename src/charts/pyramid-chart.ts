@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type TooltipRow, hair, measureText, snap 
 
 type Row = Record<string, any>;
 
+/** Layers that grow from the top to the base. Rows: `{ label, value }`. */
 export class PyramidChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Pyramid Chart", "pyramidchart", {

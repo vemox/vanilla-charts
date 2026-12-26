@@ -1,5 +1,6 @@
 import type { ChartDatum, OhlcBar, Rgb } from "./types.ts";
 
+/** `v` kept between `lo` and `hi`. Gives `lo` when `v` is not a finite number. */
 export function clamp(v: number, lo: number, hi: number): number {
   if (!Number.isFinite(v)) return lo;
   if (!(hi > lo)) return lo;
@@ -8,6 +9,7 @@ export function clamp(v: number, lo: number, hi: number): number {
   return v;
 }
 
+/** Round up to 1, 2, 5, or 10 times a power of ten. A negative number keeps its sign. */
 export function niceMax(v: number): number {
   if (!Number.isFinite(v) || v === 0) return 1;
   const sign = v < 0 ? -1 : 1;
@@ -35,6 +37,7 @@ export function maxOf(values: ArrayLike<unknown>, fallback = 0): number {
   return found ? m : fallback;
 }
 
+/** Smallest finite number in `values`, or `fallback` when none qualify. */
 export function minOf(values: ArrayLike<unknown>, fallback = 0): number {
   let m = Infinity;
   let found = false;
@@ -48,6 +51,7 @@ export function minOf(values: ArrayLike<unknown>, fallback = 0): number {
   return found ? m : fallback;
 }
 
+/** Sum of the finite numbers in `values`. */
 export function sumOf(values: ArrayLike<unknown>): number {
   let s = 0;
   for (let i = 0; i < values.length; i++) {
@@ -64,6 +68,7 @@ export function safeDiv(n: number, d: number, fallback = 0): number {
   return Number.isFinite(q) ? q : fallback;
 }
 
+/** A short text for a number, such as "1.25k" or "3M". "–" when it is not finite. */
 export function fmtNum(v: number): string {
   if (!Number.isFinite(v)) return "–";
   const sign = v < 0 ? "-" : "";
@@ -219,6 +224,7 @@ const ALPHA = `(?:\\s*[,/]\\s*${NUMBER}%?)?\\s*\\)$`;
 const RGB_FORM = new RegExp(`^rgba?\\(\\s*${NUMBER}%?${NEXT}${NUMBER}%?${NEXT}${NUMBER}%?${ALPHA}`);
 const HSL_FORM = new RegExp(`^hsla?\\(\\s*${NUMBER}(?:deg)?${NEXT}${NUMBER}%${NEXT}${NUMBER}%${ALPHA}`);
 
+/** Whether `input` is a hex, `rgb()`, or `hsl()` color, `transparent`, or `currentColor`. */
 export function isSafeColor(input: string): boolean {
   const c = input.trim();
   if (c.length === 0 || c.length > 80) return false;
@@ -251,6 +257,7 @@ export function indexBySlot(mx: number, x0: number, slotWidth: number, count: nu
   return clamp(Math.floor((mx - x0) / slotWidth), 0, count - 1);
 }
 
+/** `v` when it is a finite number, else `fallback`. */
 export function finite(v: unknown, fallback = 0): number {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }

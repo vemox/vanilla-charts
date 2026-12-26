@@ -17,6 +17,37 @@ test("npm and JSR agree on name and version", () => {
   assert.equal(jsr.version, pkg.version);
 });
 
+test("every export has a doc comment, and every extra entry point a module doc", () => {
+  const seen = new Set();
+  const walk = (path) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    const text = read(path);
+    for (const [, from] of text.matchAll(/^(?:export|\} from|import)[^;"]*"(\.[^"]+\.ts)";$/gm))
+      walk(new URL(from, `file:///${path}`).pathname.slice(1));
+  };
+  const entries = Object.values(jsr.exports).map((path) => path.replace("./", ""));
+  entries.forEach(walk);
+  assert.ok(seen.size > 128);
+
+  const main = [...seen].filter((path) => /^src\/(?:index|core)\.ts$/.test(path));
+  const names = new Set();
+  for (const path of main)
+    for (const [, list] of read(path).matchAll(/export (?:type )?\{([^}]+)\}/g))
+      for (const name of list.split(",")) if (name.trim()) names.add(name.trim().replace(/^type /, ""));
+  assert.ok(names.size > 250);
+
+  const bare = [];
+  for (const path of seen)
+    for (const { 1: name, index } of read(path).matchAll(
+      /^export (?:abstract |async )*(?:class|function|interface|type|const) (\w+)/gm,
+    ))
+      if ((names.has(name) || entries.includes(path)) && !read(path).slice(0, index).endsWith("*/\n"))
+        bare.push(`${path}: ${name}`);
+  assert.deepEqual(bare, []);
+  for (const path of entries.slice(1)) assert.match(read(path), /^\/\*\*(?:(?!\*\/)[^])*@module/, path);
+});
+
 test("the changelog and the README belong to this version", () => {
   const releases = [...read("CHANGELOG.md").matchAll(/^## (.+)$/gm)].map(([, heading]) => {
     const parts = /^(\d+)\.(\d+)\.(\d+) \((\d{4}-\d{2}-\d{2})\)$/.exec(heading);

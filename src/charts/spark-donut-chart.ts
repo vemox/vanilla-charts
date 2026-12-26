@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** One percentage with a caption. Rows: `{ label, value }`. */
 export class SparkDonutChart extends ChartBase<Row> {
   protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {

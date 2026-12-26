@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Three percentages in one mark. Rows: `{ label, value }`. */
 export class MultiRingProgressChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";

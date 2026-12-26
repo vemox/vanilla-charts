@@ -17,6 +17,7 @@ import {
   snap,
 } from "../core.ts";
 
+/** Options of `KagiChart`. */
 export interface KagiOptions extends ChartOptions {
   /** Price move against the current line that turns it. Defaults to about 6% of the range. */
   reversal?: number;

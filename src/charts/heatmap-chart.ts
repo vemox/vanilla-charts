@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A value per weekday and month. Rows: `{ row, column, value }`. */
 export class HeatmapChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

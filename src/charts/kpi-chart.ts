@@ -20,6 +20,7 @@ export interface KpiOptions extends ChartOptions {
   figures?: ReadonlyArray<{ label: string; value: number | string }>;
 }
 
+/** Today, week, and month over a trend. Rows: `{ label, y }`. */
 export class KpiChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: KpiOptions) {

@@ -3,6 +3,7 @@ import { SeriesChart } from "../series-chart.ts";
 
 type Row = Record<string, any>;
 
+/** One series with its volume under the line. Rows: `{ x, y }`. */
 export class AreaChart extends SeriesChart {
   protected override smooth = true;
   protected override filled = true;

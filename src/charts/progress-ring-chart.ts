@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** One percentage as a ring. Rows: `{ label, value }`. */
 export class ProgressRingChart extends ChartBase<Row> {
   protected override entrance: Entrance = "sweep";
   constructor(container: HTMLElement, options?: ChartOptions) {

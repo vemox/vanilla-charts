@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** An average inside its minimum and maximum. Rows: `{ x, value, low, high }`. */
 export class RangeAreaChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

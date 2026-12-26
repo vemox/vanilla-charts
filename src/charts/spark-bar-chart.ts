@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Small bars for a table or a card. Rows: `{ x, y }`. */
 export class SparkBarChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

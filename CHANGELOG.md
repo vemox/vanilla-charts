@@ -2,6 +2,15 @@
 
 What changed in each release of vanilla-charts, newest first. Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor or patch release can contain breaking changes. They are listed under their own heading.
 
+## 0.1.4 (2026-12-26)
+
+Every export explains itself in the editor. No chart looks or works differently.
+
+### Added
+
+- Doc comments for every exported class, function, type, and constant. For a chart class they say what it shows and which fields its rows need.
+- Module docs for `@vemox/vanilla-charts/arrays` and `@vemox/vanilla-charts/styles` on JSR.
+
 ## 0.1.3 (2026-12-26)
 
 The legend reacts to clicks: pick a series, a row, or a group, and the others step back until you change it.

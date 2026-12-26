@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** One dot per category on a shared scale. Rows: `{ label, value }`. */
 export class DotPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Stacked values around a cycle. Rows: `{ label, values }`. */
 export class PolarStackedBarChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

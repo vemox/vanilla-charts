@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Candles with traded volume below. Rows: `{ o, h, l, c, volume }`. */
 export class PriceVolumeChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

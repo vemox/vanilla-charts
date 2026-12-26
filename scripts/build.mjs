@@ -8,7 +8,13 @@ const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const css = readFileSync(at("src/style.css"), "utf8");
 
 // The stylesheet as a module, for JSR and for pages without a CSS loader.
-const styles = `/** Generated from style.css by \`npm run build\`. Edit that file instead. */
+const styles = `/**
+ * The stylesheet of the charts as a string, for JSR and for pages without a CSS loader.
+ *
+ * Generated from style.css by \`npm run build\`. Edit that file instead.
+ *
+ * @module
+ */
 
 /** The stylesheet that \`@vemox/vanilla-charts/style.css\` holds. */
 export const css: string = ${JSON.stringify(css)};

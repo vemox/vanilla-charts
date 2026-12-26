@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Counts per direction or hour. Rows: `{ label, value }`. */
 export class RadialHistogramChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

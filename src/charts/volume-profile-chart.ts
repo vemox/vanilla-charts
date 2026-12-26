@@ -13,6 +13,7 @@ import {
   volumeProfile,
 } from "../core.ts";
 
+/** Options of `VolumeProfileChart`. */
 export interface VolumeProfileOptions extends ChartOptions {
   /** Price levels. Default 24. */
   bins?: number;

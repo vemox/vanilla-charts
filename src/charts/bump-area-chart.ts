@@ -22,6 +22,7 @@ function ranksOf(values: readonly unknown[]): number[] {
   return ranks;
 }
 
+/** Rank over time as flowing bands. Rows: `{ label, values }`. */
 export class BumpAreaChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "reveal";

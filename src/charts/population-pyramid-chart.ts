@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Two groups mirrored over the same age bands. Rows: `{ label, values }`. */
 export class PopulationPyramidChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

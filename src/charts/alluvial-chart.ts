@@ -15,6 +15,7 @@ type Row = Record<string, any>;
 /** Highest `stage`. One wrong number must not build a billion columns. */
 const LAST = 63;
 
+/** Flow through several stages. Rows: `{ stage, source, target, value }`. */
 export class AlluvialChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

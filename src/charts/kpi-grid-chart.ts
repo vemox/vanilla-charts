@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type TooltipRow, clamp, fillBox, rgba } f
 
 type Row = Record<string, any>;
 
+/** Four numbers with their change. Rows: `{ label, value, delta }`. */
 export class KpiGridChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "KPI Grid", "kpigrid", { streamable: true, showStats: false, mini: true, ...options });

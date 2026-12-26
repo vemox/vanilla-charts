@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** How gains and losses lead from start to end. Rows: `{ label, value }` and `{ label, total }`. */
 export class WaterfallChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "grow";

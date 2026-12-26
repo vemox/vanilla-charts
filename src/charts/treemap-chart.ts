@@ -14,6 +14,7 @@ interface Tile {
 /** Space between tiles. */
 const GAP = 2;
 
+/** Nested area, one rectangle per item. Rows: `{ label, value }`. */
 export class TreemapChart extends ChartBase<Row> {
   protected override morphs = false;
   constructor(container: HTMLElement, options?: ChartOptions) {

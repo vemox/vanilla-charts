@@ -128,6 +128,7 @@ import { PointFigureChart } from "./charts/point-figure-chart.ts";
 import { VolumeProfileChart } from "./charts/volume-profile-chart.ts";
 import { CorrelogramChart } from "./charts/correlogram-chart.ts";
 
+/** Every chart with its name, class, category, and search words. Importing it loads all charts. */
 export const CHART_REGISTRY: readonly RegistryEntry[] = [
   {
     key: "area",
@@ -1298,6 +1299,7 @@ export const CHART_REGISTRY: readonly RegistryEntry[] = [
   },
 ];
 
+/** The categories of `CHART_REGISTRY`, in the order they first appear. */
 export const CHART_CATEGORIES: readonly string[] = [
   ...new Set(CHART_REGISTRY.map((entry) => entry.category)),
 ];

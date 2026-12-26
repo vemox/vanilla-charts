@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, type TooltipRow, REACH } f
 
 type Row = Record<string, any>;
 
+/** Every value as one thin line on a scale. Rows: `{ value }`. */
 export class BarcodeChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, PALETTE, type TooltipRow } from "../core.
 
 type Row = Record<string, any>;
 
+/** A count out of a hundred people. Rows: `{ label, value }`. */
 export class PictogramChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Pictogram", "pictogram", {

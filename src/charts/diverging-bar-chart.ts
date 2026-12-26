@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Positive and negative values around zero. Rows: `{ label, value }`. */
 export class DivergingBarChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

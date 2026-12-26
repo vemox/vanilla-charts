@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A few parts of one whole. Rows: `{ label, value }`. */
 export class PieChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";

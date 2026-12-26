@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type TooltipRow, maxOf, slotAt } from "..
 
 type Row = Record<string, any>;
 
+/** A value as the size of an icon. Rows: `{ label, value }`. */
 export class IconChart extends ChartBase<Row> {
   constructor(container: HTMLElement, options?: ChartOptions) {
     super(container, "Icon Chart", "iconchart", { streamable: false, showStats: false, ...options });

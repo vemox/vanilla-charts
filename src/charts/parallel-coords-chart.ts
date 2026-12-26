@@ -14,6 +14,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Many attributes per item, one axis each. Rows: `{ label, values }`. */
 export class ParallelCoordsChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

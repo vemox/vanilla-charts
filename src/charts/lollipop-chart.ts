@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A bar chart reduced to a stem and a dot. Rows: `{ label, value }`. */
 export class LollipopChart extends ChartBase<Row> {
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "grow";

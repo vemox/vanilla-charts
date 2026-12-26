@@ -13,6 +13,7 @@ import {
   priceOf,
 } from "../core.ts";
 
+/** Options of `PointFigureChart`. */
 export interface PointFigureOptions extends ChartOptions {
   /** Price height of one box. Defaults to a round step that gives about 14 rows. */
   boxSize?: number;

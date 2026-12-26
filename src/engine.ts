@@ -333,4 +333,5 @@ export class RenderEngine {
   }
 }
 
+/** The engine that all charts of a page share. Set `Engine.animation`, `Engine.maxDpr`, or `Engine.onError` for all of them. */
 export const Engine: RenderEngine = new RenderEngine();

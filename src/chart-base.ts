@@ -81,8 +81,10 @@ import type {
 const LIST_LINE = 22;
 const LIST_LEAST = 15;
 const MORE_LINE = 18;
+/** Default room around the plot, in CSS pixels. Labels of the axes go there. */
 export const PAD: Padding = { top: 16, right: 16, bottom: 30, left: 44 };
 
+/** Default font of the text on a canvas. */
 export const FONT = '11px "IBM Plex Sans", "Instrument Sans", Inter, -apple-system, sans-serif';
 
 /**

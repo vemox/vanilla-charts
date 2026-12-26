@@ -10,6 +10,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Open and close as ticks on a high-low bar. Rows: `{ o, h, l, c }`. */
 export class OHLCChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

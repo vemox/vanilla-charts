@@ -16,6 +16,7 @@ type Row = Record<string, any>;
 /** Color slots from disagree to agree: rose, amber, teal, blue, green. */
 const SLOTS = [3, 4, -1, 6, 2];
 
+/** Survey answers centered on neutral. Rows: `{ label, values }`. */
 export class LikertChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override entrance: Entrance = "reveal";

@@ -7,12 +7,14 @@ export interface Ohlc {
   c: number;
 }
 
+/** One brick of a Renko chart. `dir` is 1 for up and -1 for down. */
 export interface RenkoBrick {
   dir: 1 | -1;
   low: number;
   high: number;
 }
 
+/** Turn price bars into Heikin-Ashi bars. Bars with a missing price are left out. */
 export function heikinAshi(rows: readonly Ohlc[]): Ohlc[] {
   const out: Ohlc[] = [];
   for (let i = 0; i < rows.length; i++) {
@@ -34,6 +36,7 @@ export function heikinAshi(rows: readonly Ohlc[]): Ohlc[] {
 const MOST_BRICKS = 1_000_000;
 const MOST_BINS = 10_000;
 
+/** Turn prices into bricks of the height `brick`. Throws a `RangeError` when that would be over a million. */
 export function renkoBricks(prices: readonly number[], brick: number): RenkoBrick[] {
   if (!(brick > 0)) return [];
   let level = NaN;
@@ -55,6 +58,7 @@ export function renkoBricks(prices: readonly number[], brick: number): RenkoBric
   return out;
 }
 
+/** Correlation of two columns, -1 to 1. NaN when it cannot be told. */
 export function pearson(a: ArrayLike<number>, b: ArrayLike<number>): number {
   const n = Math.min(a.length, b.length);
   if (n < 2) return NaN;
@@ -89,6 +93,7 @@ export function pearson(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return num / Math.sqrt(da * db);
 }
 
+/** The columns of `rows` that hold mostly numbers, at most `limit`. A missing value is NaN. */
 export function numericColumns(
   rows: readonly Record<string, unknown>[],
   limit = 6,
@@ -123,6 +128,7 @@ export interface PriceRow {
   value?: number;
 }
 
+/** The price of a row: `price`, `c`, `y`, or `value`, whichever comes first. NaN without one. */
 export function priceOf(row: PriceRow | null | undefined): number {
   const n = row?.price ?? row?.c ?? row?.y ?? row?.value;
   return typeof n === "number" ? n : NaN;
@@ -137,6 +143,7 @@ export function niceStep(raw: number): number {
   return 10 * p;
 }
 
+/** Lowest and highest finite number in `values`, and how many there are. */
 export function finiteRange(values: readonly number[]): { lo: number; hi: number; count: number } {
   let lo = Infinity;
   let hi = -Infinity;
@@ -157,6 +164,7 @@ export interface KagiPiece {
   yang: boolean;
 }
 
+/** One vertical line of a Kagi chart, with its thick and thin parts. */
 export interface KagiLine {
   dir: 1 | -1;
   from: number;
@@ -282,6 +290,7 @@ export function pointAndFigure(prices: readonly number[], box: number, reversal 
   return out;
 }
 
+/** A row for `volumeProfile`: a price bar or a single price, and its volume. */
 export interface VolumeRow extends PriceRow {
   o?: number;
   h?: number;
@@ -291,6 +300,7 @@ export interface VolumeRow extends PriceRow {
   volume?: number;
 }
 
+/** One price level of a volume profile, with the volume of rising and falling rows. */
 export interface VolumeBin {
   low: number;
   high: number;
@@ -299,6 +309,7 @@ export interface VolumeBin {
   total: number;
 }
 
+/** Traded volume per price level. The result of `volumeProfile`. */
 export interface VolumeProfile {
   bins: VolumeBin[];
   total: number;

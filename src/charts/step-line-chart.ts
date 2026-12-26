@@ -16,6 +16,7 @@ import {} from "../lod.ts";
 
 type Row = Record<string, any>;
 
+/** A value that holds until it changes. Rows: `{ x, y }`. */
 export class StepLineChart extends ChartBase<Row> {
   protected override zooms = "rows" as const;
   protected override entrance: Entrance = "wipe";

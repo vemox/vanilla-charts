@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A tall series folded into a thin band. Rows: `{ x, y }`. */
 export class HorizonChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

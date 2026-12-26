@@ -2,12 +2,14 @@ import { niceStep } from "./series.ts";
 
 /** Turn raw observations into the shapes the distribution charts draw. */
 
+/** Values counted between `low` and `high`. */
 export interface Bin {
   low: number;
   high: number;
   count: number;
 }
 
+/** Lowest value, first quartile, median, third quartile, and highest value. */
 export interface Quartiles {
   min: number;
   q1: number;
@@ -31,6 +33,7 @@ export function quantile(sorted: readonly number[], p: number): number {
   return sorted[low] + (sorted[high] - sorted[low]) * (at - low);
 }
 
+/** Quartiles of the finite numbers in `values`, or null without any. */
 export function quartiles(values: readonly unknown[]): Quartiles | null {
   const sorted = numbers(values).sort((a, b) => a - b);
   if (sorted.length === 0) return null;
@@ -79,6 +82,7 @@ function bandwidth(list: readonly number[]): number {
   return 1.06 * (sd || Math.abs(mean) * 0.1 || 1) * n ** -0.2;
 }
 
+/** A smooth curve of how often values occur between `lo` and `hi`. */
 export interface Density {
   lo: number;
   hi: number;

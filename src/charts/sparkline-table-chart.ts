@@ -15,6 +15,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** A trend and a number per row. Rows: `{ label, values }`. */
 export class SparklineTableChart extends ChartBase<Row> {
   protected override entrance: Entrance = "reveal";
   constructor(container: HTMLElement, options?: ChartOptions) {

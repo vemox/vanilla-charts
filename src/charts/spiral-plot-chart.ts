@@ -17,6 +17,7 @@ type Row = Record<string, any>;
 /** Full turns from the first row to the last. */
 const TURNS = 3;
 
+/** A long series wound up to show its cycle. Rows: `{ x, y }`. */
 export class SpiralPlotChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

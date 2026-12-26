@@ -17,6 +17,7 @@ type Row = Record<string, any>;
 /** Later periods share the last column. One wrong number must not build a billion of them. */
 const LAST = 999;
 
+/** How many of each cohort stay, week by week. Rows: `{ cohort, period, value }`. */
 export class CohortRetentionChart extends ChartBase<Row> {
   protected override entrance: Entrance = "pop";
   constructor(container: HTMLElement, options?: ChartOptions) {

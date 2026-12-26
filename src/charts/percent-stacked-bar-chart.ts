@@ -12,6 +12,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Parts of a whole, every bar at 100%. Rows: `{ label, values }`. */
 export class PercentStackedBarChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

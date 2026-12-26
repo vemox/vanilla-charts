@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Shares over time, always 100%. Rows: `{ label, values }`. */
 export class PercentStackedAreaChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override zooms = "rows" as const;

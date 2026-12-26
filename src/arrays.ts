@@ -3,10 +3,13 @@
  * lowest, highest, and mean value of every block of rows, in coarser and coarser blocks.
  * A draw reads a few blocks for each pixel, so it takes as long for a thousand rows as
  * for a hundred million.
+ *
+ * @module
  */
 
 import { fastLeaves } from "./leaves.ts";
 
+/** An array of numbers with one value per row. A typed array needs the least memory. */
 export type NumberArray =
   | Float32Array
   | Float64Array

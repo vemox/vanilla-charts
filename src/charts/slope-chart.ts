@@ -2,6 +2,7 @@ import { ChartBase, type ChartOptions, type Entrance, REACH, type TooltipRow, cl
 
 type Row = Record<string, any>;
 
+/** Change between two points in time, item by item. Rows: `{ label, values }`. */
 export class SlopeChart extends ChartBase<Row> {
   protected override morphs = false;
   protected override entrance: Entrance = "reveal";

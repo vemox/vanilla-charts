@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Ranked categories with room for long names. Rows: `{ label, value }`. */
 export class HorizontalBarChart extends ChartBase<Row> {
   protected override entrance: Entrance = "grow";
   constructor(container: HTMLElement, options?: ChartOptions) {

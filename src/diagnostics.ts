@@ -2,6 +2,7 @@ import { ChartBase } from "./chart-base.ts";
 import { Engine } from "./engine.ts";
 import { CHART_REGISTRY } from "./registry.ts";
 
+/** What `runDiagnostics` found: how many charts ran, which failed, and how many were left behind. */
 export interface DiagnosticReport {
   ok: boolean;
   count: number;

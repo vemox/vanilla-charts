@@ -11,6 +11,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Parts of a whole in half the height. Rows: `{ label, value }`. */
 export class SemicircleDonutChart extends ChartBase<Row> {
   protected override picks = "rows" as const;
   protected override entrance: Entrance = "sweep";

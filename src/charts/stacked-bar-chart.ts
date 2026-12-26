@@ -13,6 +13,7 @@ import {
 
 type Row = Record<string, any>;
 
+/** Series stacked into one total per step. Rows: `{ x, values }`. */
 export class StackedBarChart extends ChartBase<Row> {
   protected override picks = "series" as const;
   protected override refits = true;
