@@ -1,5 +1,5 @@
 import { buildIndex, mergeIndexes, type SeriesIndex } from "@vemox/vanilla-charts";
-import { wave } from "./wave.js";
+import { wave } from "./wave.ts";
 
 /** Rows `from` up to `to` of a series with `count` rows. */
 export interface Piece {
@@ -25,8 +25,7 @@ addEventListener("message", ({ data: { job, count, from, to } }: MessageEvent<Pi
     chunk ??= new Float32Array(CHUNK);
     const parts: SeriesIndex[] = [];
     // Make some rows, index them, and overwrite them with the next ones.
-    for (let at = from; at < to; at += CHUNK)
-      parts.push(buildIndex(wave(chunk.subarray(0, Math.min(CHUNK, to - at)), at, count)));
+    for (let at = from; at < to; at += CHUNK) parts.push(buildIndex(wave(chunk.subarray(0, Math.min(CHUNK, to - at)), at, count)));
     const index = mergeIndexes(parts);
     const transfer = index.levels.flatMap(({ min, max, mean }) => [min.buffer, max.buffer, mean.buffer]);
     postMessage({ job, from, index } satisfies Indexed, { transfer });

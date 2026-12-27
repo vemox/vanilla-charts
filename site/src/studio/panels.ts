@@ -1,259 +1,255 @@
-import { h, icon } from "../lib/dom.js";
-import { inspect } from "./checks.js";
-import { contrast, generate, HARMONIES, over, parse, reorder, separate, type Harmony, type Recipe } from "./color.js";
-import type { Context } from "./controls.js";
-import { PRESETS } from "./presets.js";
-import type { Probe } from "./probe.js";
-import { GROUPS, settingsOf, type GroupId } from "./settings.js";
-import type { Scheme, Style, Vars } from "./state.js";
+import { h } from "../../docs-kit/dom.js";
+import type { CheckRow, Scheme } from "../../docs-kit/plugin.js";
+import { select, slider, textField } from "../controls.ts";
+import { apart, distances, HARMONIES, simulate, VISIONS } from "./data-colours.ts";
+import { ADAPTER } from "./palette.ts";
+import { cardOf, chartValues, NAMES, partOf, RANGES, seriesOf, withPart, withSetting } from "./part.ts";
+import { BY_NAME, GROUPS, settingsOf, type Setting } from "./settings.ts";
+import type { BuiltTheme, Read, Share, ThemeState } from "./types.ts";
 
-export interface Panel {
-  el: HTMLElement;
-  sync(): void;
+interface ColourField {
+  root: HTMLElement;
+  update(next: { value?: string | null; inherited: string | null }): void;
+}
+interface ColourFieldOptions {
+  label: string;
+  note: string;
+  value?: string | null;
+  inherited: string | null;
+  ground: () => string;
+  start?: () => string;
+  onInput(value: string): void;
+  onClear(): void;
+}
+interface Drawing {
+  store: { readonly state: ThemeState; set(next: ThemeState, key?: string): void };
+  scheme(): Scheme;
+  resolve: Read;
+  part(title: string, ...body: unknown[]): Node;
+  note(text: string): Node;
+}
+interface PanelContext extends Drawing {
+  live: (() => void)[];
+  colourField(options: ColourFieldOptions): ColourField;
+  valueOf(built: BuiltTheme, name: string, scheme?: Scheme): string;
+  build(state: ThemeState): BuiltTheme;
+}
+interface CheckContext extends Drawing {
+  built: BuiltTheme;
+  rows: CheckRow[];
+  table(rows: CheckRow[], title: string): Node;
 }
 
-const same = (a: Style, b: Style) =>
-  (["all", "dark", "light"] as const).every((part) => {
-    const [x, y] = [a[part], b[part]];
-    return Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((name) => x[name] === y[name]);
-  });
+const MEANING = ["good", "bad", "heat-low", "heat-mid", "heat-high"];
+const chartGroups = GROUPS.filter(({ id }) => id !== "start" && id !== "palette");
+const tabOf = (id: string) => `chart-${id === "colors" ? "surface" : id}`;
+const visionLabel = (id: string) => VISIONS.find((vision) => vision.id === id)?.label ?? "";
 
-const SERIES = Array.from({ length: 8 }, (_, i) => `series-${i + 1}`);
-const BARS = [46, 72, 38, 90, 60, 80, 52, 68];
+export const TABS: { group: string; items: [string, string][] }[] = [
+  {
+    group: "Charts",
+    items: [
+      ["data", "Data colours"],
+      ...chartGroups.map(({ id, name }): [string, string] => [tabOf(id), id === "colors" ? "Surface" : name]),
+    ],
+  },
+];
 
-/** A style as a small picture: its card, its name in its text color, eight bars in its series colors. */
-function plate(style: Style, note: string, scheme: Scheme, base: Probe): HTMLElement {
-  const vars = style[scheme];
-  const el = h("span", { class: "plate", "aria-hidden": "true" });
-  el.style.setProperty("--plate", vars.background ?? base.color("background"));
-  el.style.setProperty("--plate-ink", vars.foreground ?? base.color("foreground"));
-  el.style.setProperty("--plate-soft", vars["muted-color"] ?? base.color("muted-color"));
-  if (style.all["font-family"]) el.style.fontFamily = style.all["font-family"];
-  const bars = h("span", { class: "plate__bars" });
-  bars.style.setProperty("--plate-round", `${Math.min(4, Number.parseFloat(style.all["bar-radius"] ?? "4") / 2)}px`);
-  BARS.forEach((height, i) => {
-    const bar = h("span");
-    bar.style.height = `${height}%`;
-    bar.style.background = vars[`series-${i + 1}`] ?? base.color(`series-${i + 1}`);
-    bars.append(bar);
-  });
-  el.append(h("span", { class: "plate__name" }, style.name), h("span", { class: "plate__note" }, note), bars);
-  return el;
-}
+export function panels(context: PanelContext): Record<string, () => Node[]> {
+  const { store, scheme, resolve, live, part, note, colourField, valueOf, build } = context;
 
-/** Presets, own styles, and the map of all groups. `plain` are probes without a style. */
-export function startPanel(context: Context, plain: Record<Scheme, Probe>, open: (group: GroupId) => void): Panel {
-  const { store } = context;
-  const presets = h("div", { class: "plates" });
-  const saved = h("div", { class: "plates" });
-  const savedBox = h("section", { class: "block" }, h("h3", { class: "block__title" }, "Your styles"), saved);
-  const map = h(
-    "ul",
-    { class: "map" },
-    ...GROUPS.filter(({ id }) => id !== "start").map(({ id, name, note }) =>
-      h(
-        "li",
-        {},
-        h("button", { class: "map__row", type: "button", onclick: () => open(id) }, h("span", { class: "map__name" }, name), h("span", { class: "map__note" }, note), h("span", { class: "map__count" }, String(settingsOf(id).length))),
-      ),
-    ),
-  );
-  const button = (style: Style, note: string) =>
-    h("button", { class: "plates__item", type: "button", "aria-label": note ? `${style.name}: ${note}` : style.name, "aria-pressed": String(same(style, store.style)), onclick: () => store.replace(style) }, plate(style, note, store.scheme, plain[store.scheme]));
-  return {
-    el: h(
-      "div",
-      {},
-      h("section", { class: "block" }, h("h3", { class: "block__title" }, "Start from a preset"), h("p", { class: "block__note" }, "Each one has dark and light colors. You can undo a preset like any other change."), presets),
-      savedBox,
-      h("section", { class: "block" }, h("h3", { class: "block__title" }, "What you can change"), h("p", { class: "block__note" }, "Or press “Pick on the chart” above the preview and click a part."), map),
-    ),
-    sync() {
-      presets.replaceChildren(...PRESETS.map(({ style, note }) => button(style, note)));
-      const own = store.saved();
-      savedBox.hidden = own.length === 0;
-      saved.replaceChildren(
-        ...own.map((style) =>
-          h(
-            "div",
-            { class: "plates__own" },
-            button(style, ""),
-            h("button", { class: "btn", "data-shape": "small", type: "button", "aria-label": `Delete ${style.name}`, title: "Delete", onclick: () => store.forget(style.name) }, icon("trash")),
-          ),
-        ),
-      );
-    },
+  const values = () => {
+    const built = build(store.state);
+    return { built, own: chartValues(store.state, built) };
   };
-}
-
-/** Brand color in, eight series colors for both schemes out. */
-export function palettePanel(context: Context, probes: Record<Scheme, Probe>): Panel {
-  const { store, picker } = context;
-  const recipe: Recipe = { brand: "", harmony: "wheel", vivid: 1, spread: 1, tint: 0.5 };
-  let used = false;
-  const make = () => {
-    used = true;
-    const full = { ...recipe, brand: recipe.brand || context.shown("series-1") };
-    store.patch(generate(full), "generate");
+  const card = () => {
+    const { built, own } = values();
+    return resolve(cardOf(own, built, scheme()));
   };
 
-  const brand = h("button", { class: "chip chip--large", type: "button", "aria-label": "Choose the brand color", "aria-haspopup": "dialog", "aria-expanded": "false" });
-  const brandText = h("input", { class: "input", type: "text", "aria-label": "Brand color", spellcheck: "false", autocomplete: "off" });
-  const setBrand = (value: string) => {
-    recipe.brand = value;
-    make();
-    sync();
-  };
-  brand.addEventListener("click", () =>
-    picker.open(brand, { title: "Brand color", value: recipe.brand, shown: context.shown("series-1"), swatches: context.swatches(), change: (value) => value && setBrand(value) }),
-  );
-  brandText.addEventListener("change", () => {
-    if (parse(brandText.value)) setBrand(brandText.value.trim());
-    else sync();
-  });
-  const harmony = h("select", { class: "select__input", "aria-label": "Harmony" }, ...HARMONIES.map(([value, label]) => h("option", { value }, label)));
-  harmony.addEventListener("change", () => {
-    recipe.harmony = harmony.value as Harmony;
-    make();
-  });
-  const dial = (label: string, key: "vivid" | "spread" | "tint", max: number) => {
-    const input = h("input", { class: "slider", type: "range", min: "0", max, step: "0.05" });
-    const paint = () => input.style.setProperty("--fill", `${(recipe[key] / max) * 100}%`);
-    input.value = String(recipe[key]);
-    input.addEventListener("input", () => {
-      recipe[key] = Number(input.value);
-      paint();
-      make();
-    });
-    paint();
-    return h("label", { class: "dial" }, h("span", {}, label), input);
-  };
-  const surprise = h("button", { class: "btn", type: "button" }, icon("shuffle"), "Surprise me");
-  surprise.addEventListener("click", () => {
-    const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
-    recipe.brand = `oklch(${(0.6 + Math.random() * 0.18).toFixed(2)} ${(0.1 + Math.random() * 0.12).toFixed(2)} ${Math.floor(Math.random() * 360)})`;
-    recipe.harmony = pick(HARMONIES)[0];
-    harmony.value = recipe.harmony;
-    make();
-    sync();
-  });
+  const ownValue = (one: Setting) => partOf(store.state)[one.kind === "color" ? scheme() : "all"][one.name] ?? "";
+  const setValue = (one: Setting, value: string) => store.set(withSetting(store.state, one.name, value, scheme()), one.name);
 
-  const swap = (a: number, b: number) => {
-    const read = (i: number, end: string) => context.shown(`series-${i}${end}`);
-    const change: Vars = {};
-    for (const [to, from] of [[a, b], [b, a]]) {
-      change[`series-${to}`] = store.get(`series-${from}`) || read(from, "");
-      if (store.get("series-1-end") || store.get(`series-${from}-end`) || store.get(`series-${to}-end`)) change[`series-${to}-end`] = store.get(`series-${from}-end`);
-    }
-    store.patch({ [store.scheme]: change });
-  };
-  const chips = Array.from({ length: 8 }, (_, i) => {
-    const name = `series-${i + 1}`;
-    const mark = h("span", { class: "series__mark" }, String(i + 1));
-    const text = h("span", { class: "series__hex" });
-    const ratio = h("span", { class: "series__ratio" });
-    const chip = h("button", { class: "series__item", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" }, mark, text, ratio);
-    const open = (): void =>
-      picker.open(chip, {
-        title: `Series ${i + 1}`,
-        value: store.get(name),
-        shown: context.shown(name),
-        swatches: context.swatches(),
-        change: (value) => store.set(name, value),
-        move: {
-          left: i > 0 ? () => (swap(i + 1, i), chips[i - 1].open()) : undefined,
-          right: i < 7 ? () => (swap(i + 1, i + 2), chips[i + 1].open()) : undefined,
-        },
-      });
-    chip.addEventListener("click", open);
-    return {
-      chip,
-      open,
-      sync() {
-        const color = context.shown(name);
-        const ground = parse(context.shown("background"));
-        const own = parse(color);
-        chip.style.setProperty("--chip", color);
-        chip.toggleAttribute("data-changed", store.get(name) !== "");
-        text.textContent = color;
-        const value = ground && own ? contrast(over(own, { ...ground, a: 1 }), { ...ground, a: 1 }) : 0;
-        ratio.textContent = value ? `${value.toFixed(1)} : 1` : "";
-        ratio.toggleAttribute("data-low", value > 0 && value < 3);
-        chip.setAttribute("aria-label", `Series ${i + 1}, ${color}, contrast ${value.toFixed(1)}`);
-      },
+  function colourSetting(one: Setting): Node {
+    const inherited = () => {
+      const { built, own } = values();
+      const source = ADAPTER[`--charts-${one.name}`];
+      const value = own[scheme()][one.name] ?? (source ? valueOf(built, source, scheme()) : null);
+      return value ? resolve(value) : null;
     };
-  });
-
-  const checks = h("div", { class: "checks" });
-  const fixAll = h("button", { class: "btn", type: "button" }, "Fix all");
-  const fixes = (): Record<Scheme, Vars> => {
-    const of = (scheme: Scheme) => Object.assign({}, ...inspect(probes[scheme], scheme).map(({ fix }) => fix)) as Vars;
-    return { dark: of("dark"), light: of("light") };
-  };
-  fixAll.addEventListener("click", () => {
-    const patch = fixes();
-    for (const scheme of ["dark", "light"] as const) {
-      if (inspect(probes[scheme], scheme).every(({ ok }) => ok)) continue;
-      const now: Vars = Object.fromEntries(["background", ...SERIES].map((name) => [name, patch[scheme][name] ?? probes[scheme].color(name)]));
-      const better = separate(now);
-      for (const name of SERIES) if (better[name] !== probes[scheme].color(name)) patch[scheme][name] = better[name];
-    }
-    store.patch(patch);
-  });
-  const sort = h("button", { class: "btn", type: "button" }, "Reorder the series");
-  sort.addEventListener("click", () => {
-    const now = (scheme: Scheme) => Object.fromEntries(SERIES.map((name) => [name, probes[scheme].color(name)]));
-    store.patch(reorder(now("dark"), now("light")));
-  });
-
-  function sync(): void {
-    // Before the first use the generator starts from the color on screen.
-    const color = (used && recipe.brand) || context.shown("series-1");
-    brand.style.setProperty("--chip", color);
-    if (document.activeElement !== brandText) brandText.value = color;
-    for (const chip of chips) chip.sync();
-    let open = false;
-    let mixed = false;
-    checks.replaceChildren(
-      ...(["dark", "light"] as const).map((scheme) =>
-        h(
-          "div",
-          { class: "checks__half" },
-          h("h4", { class: "checks__name" }, scheme === "dark" ? "Dark" : "Light"),
-          h(
-            "ul",
-            {},
-            ...inspect(probes[scheme], scheme).map(({ label, value, ok, hint, fix }) => {
-              open ||= !ok;
-              mixed ||= !ok && Object.keys(fix).length === 0;
-              return h("li", { class: "checks__row", "data-ok": ok }, icon(ok ? "check" : "warn"), h("span", {}, label, hint && h("span", { class: "checks__hint" }, hint)), h("span", { class: "checks__value" }, value));
-            }),
-          ),
-        ),
-      ),
-    );
-    fixAll.hidden = !open;
-    sort.hidden = !mixed;
+    const field = colourField({
+      label: one.label,
+      note: "yours",
+      value: ownValue(one) || null,
+      inherited: inherited(),
+      start: () => resolve(valueOf(values().built, "--vui-foreground", scheme())),
+      ground: card,
+      onInput: (value) => setValue(one, value),
+      onClear: () => setValue(one, ""),
+    });
+    live.push(() => field.update({ value: ownValue(one) || null, inherited: inherited() }));
+    return field.root;
   }
 
-  return {
-    el: h(
-      "div",
-      {},
-      h(
-        "section",
-        { class: "block" },
-        h("h3", { class: "block__title" }, "Make a palette"),
-        h("p", { class: "block__note" }, "From one brand color to eight series colors, card, and text, for dark and light at once."),
-        h("div", { class: "maker" }, brand, brandText, h("div", { class: "select" }, harmony)),
-        dial("Vivid", "vivid", 1.6),
-        dial("Light and dark steps", "spread", 1.5),
-        dial("Tint of card and text", "tint", 1),
-        surprise,
-      ),
-      h("section", { class: "block" }, h("h3", { class: "block__title" }, "Series"), h("p", { class: "block__note" }, "Color and contrast on the card. Click one to change or move it."), h("div", { class: "series" }, ...chips.map(({ chip }) => chip))),
-      h("section", { class: "block" }, h("h3", { class: "block__title" }, "Can people read it?"), checks, h("div", { class: "checks__do" }, fixAll, sort)),
+  function control(one: Setting): Node | Node[] {
+    const own = ownValue(one);
+    switch (one.kind) {
+      case "color":
+        return colourSetting(one);
+      case "number": {
+        const value = parseFloat(own);
+        return slider({
+          label: one.label,
+          min: one.min,
+          max: one.max,
+          step: one.step,
+          value: Number.isFinite(value) ? value : one.usual,
+          format: (next) => `${next}${one.unit ? ` ${one.unit}` : ""}`,
+          onInput: (next) => setValue(one, next === one.usual ? "" : `${next}${one.unit}`),
+        });
+      }
+      case "choice": {
+        const free = own && !one.options.some(([value]) => value === own);
+        const options = one.options.map(([id, label]) => ({ id, label }));
+        const list = select({
+          label: one.label,
+          value: own || one.usual,
+          options: free ? [...options, { id: own, label: own }] : options,
+          onChange: (value) => setValue(one, value === one.usual ? "" : value),
+        });
+        if (!one.free) return list;
+        const field = textField({ label: one.free, value: free ? own : "", onChange: (value) => setValue(one, value) });
+        return h("div", { class: "chart-choice" }, list, field);
+      }
+      case "box":
+        return textField({
+          label: `${one.label}: ${one.sides.join(", ").toLowerCase()}`,
+          placeholder: one.usual,
+          value: own,
+          onChange: (value) => setValue(one, value),
+        });
+    }
+  }
+
+  const setting = (one: Setting) => h("div", {}, control(one), one.note ? note(one.note) : null);
+
+  function share(key: Share, label: string): Node {
+    const [min, max, step] = RANGES[key];
+    return slider({
+      label,
+      min,
+      max,
+      step,
+      value: partOf(store.state)[key],
+      format: (value) => `${value} %`,
+      onInput: (value) => store.set(withPart(store.state, { [key]: value }), key),
+    });
+  }
+
+  function series(name: string, i: number): Node {
+    const own = () => partOf(store.state)[scheme()][name];
+    const all = () => seriesOf(values().own, scheme()).map(resolve);
+    const field = colourField({
+      label: `Series ${i + 1}`,
+      note: "yours",
+      value: own(),
+      inherited: all()[i],
+      ground: card,
+      onInput: (value) => store.set(withSetting(store.state, name, value, scheme()), name),
+      onClear: () => store.set(withSetting(store.state, name, null, scheme())),
+    });
+    const warning = h("p", { class: "st-wrong" });
+    const warn = () => {
+      const colours = all();
+      const near = i > 0 ? apart(colours[i - 1], colours[i]) : null;
+      warning.textContent = near && near.gap < 1 ? `Too close to series ${i} for: ${visionLabel(near.vision).toLowerCase()}.` : "";
+    };
+    warn();
+    live.push(() => {
+      field.update({ value: own(), inherited: all()[i] });
+      warn();
+    });
+    return h("div", {}, field.root, warning);
+  }
+
+  const dataPanel = () => [
+    part(
+      "From the main colour",
+      select({
+        label: "Harmony",
+        value: partOf(store.state).harmony,
+        options: HARMONIES,
+        onChange: (harmony) => store.set(withPart(store.state, { harmony })),
+      }),
+      share("vivid", "Vividness"),
+      share("spread", "Lightness spread"),
+      share("ground", "Card tint"),
     ),
-    sync,
-  };
+    part(`Series, in ${scheme()}`, NAMES.map(series)),
+    part(
+      "Meaning and heat",
+      MEANING.map((name) => setting(BY_NAME.get(name)!)),
+    ),
+  ];
+
+  const groupPanel =
+    ({ id, name, note: text }: (typeof GROUPS)[number]) =>
+    () => {
+      const list = settingsOf(id).filter((one) => !MEANING.includes(one.name));
+      const rare = list.filter((one) => one.extra);
+      const blocks: { title: string; items: Setting[] }[] = [];
+      for (const one of list.filter((item) => !item.extra)) {
+        if (one.part || !blocks.length) blocks.push({ title: one.part ?? name, items: [] });
+        blocks.at(-1)?.items.push(one);
+      }
+      return [
+        note(text),
+        ...blocks.map((block) => part(block.title, block.items.map(setting))),
+        ...(rare.length ? [h("details", { class: "st-group" }, h("summary", {}, "More"), rare.map(setting))] : []),
+      ];
+    };
+
+  return { data: dataPanel, ...Object.fromEntries(chartGroups.map((group) => [tabOf(group.id), groupPanel(group)])) };
+}
+
+export function checks({ store, scheme, resolve, part, note, built, table, rows }: CheckContext): Node[] {
+  const colours = seriesOf(chartValues(store.state, built), scheme()).map(resolve);
+  const swatch = (background: string) => h("span", { class: "dk-swatch", style: { background } });
+  const visions = VISIONS.map(({ id, label, least }) => {
+    const closest = Math.min(...colours.slice(1).map((colour, i) => distances(colours[i], colour)[id]));
+    return h(
+      "tr",
+      {},
+      h("th", { scope: "row" }, label),
+      h(
+        "td",
+        {},
+        h(
+          "span",
+          { class: "dk-swatches" },
+          colours.map((colour) => swatch(simulate(colour, id))),
+        ),
+      ),
+      h("td", {}, `${closest.toFixed(0)} of ${least}`),
+    );
+  });
+  const heads = ["Vision", "Series 1 to 8", "Closest pair"].map((text) => h("th", { scope: "col" }, text));
+  return [
+    part(
+      "Series as others see them",
+      h("table", { class: "dk-table st-table" }, h("thead", {}, h("tr", {}, heads)), h("tbody", {}, visions)),
+      note("Distance between neighbours. Below the second number they look alike."),
+    ),
+    part(
+      "Chart series",
+      table(
+        rows.filter((one) => one.kind === "line"),
+        "Contrast",
+      ),
+      table(
+        rows.filter((one) => one.kind === "vision"),
+        "Distance",
+      ),
+    ),
+  ];
 }

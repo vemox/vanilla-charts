@@ -1,0 +1,34 @@
+:root, [data-theme] {
+  --charts-background: var(--vui-surface-elevated);
+  --charts-foreground: var(--vui-foreground);
+  --charts-muted-color: var(--vui-text-muted);
+  --charts-faint-color: var(--vui-text-muted);
+  --charts-primary: var(--vui-primary);
+  --charts-border-color: var(--vui-border);
+  --charts-border-radius: var(--vui-radius-lg);
+  --charts-font-family: var(--vui-font-sans);
+  --charts-good: var(--vui-success);
+  --charts-bad: var(--vui-danger);
+}
+
+:root, [data-theme="light"] {
+  --charts-series-1: #087a71;
+  --charts-series-2: #8a63c9;
+  --charts-series-3: #c05a12;
+  --charts-series-4: #0b7fb0;
+  --charts-series-5: #8f6a10;
+  --charts-series-6: #4f5bd5;
+  --charts-series-7: #b8327a;
+  --charts-series-8: #5f7d0a;
+}
+
+[data-theme="dark"] {
+  --charts-series-1: #35e0c0;
+  --charts-series-2: #c4a7ff;
+  --charts-series-3: #f2995e;
+  --charts-series-4: #4cc3f5;
+  --charts-series-5: #e0b64a;
+  --charts-series-6: #8f9bff;
+  --charts-series-7: #f27ab5;
+  --charts-series-8: #b5d654;
+}
