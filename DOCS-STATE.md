@@ -43,4 +43,8 @@ Boundary test: 26 December 2026, passes. A planted import made it fail.
 
 ## This pass
 
-The chrome is centered on a 90rem frame and themed only with `--dk-*`. The speed guide shows one line chart at 1k, 10k, 100k, 1mil, 10mil, 100mil and 1billion. Timings under the chart are measured in this browser. One billion rows may report “Not enough memory” and return to the last size that fitted. X-ray reads the chart, not the shell. Library source was not edited. Not verified: Firefox, Safari, and a physical phone.
+The landing page shows the same line chart as the speed guide, with the 1k, 10k, 100k, 1mil, 10mil, 100mil and 1billion choices. It starts at one thousand rows. The speed guide still starts at one million. Timings under the chart are measured in this browser. One billion rows may report “Not enough memory” and return to the last size that fitted.
+
+The landing opens with the claim, then the line chart from one thousand rows to one billion, then the install command for npm, pnpm, yarn, bun and deno. That chart is centred. The speed guide shows the measured times and a button to run the same test in this browser. It does not show the size chart. The colour control is one switch, light or dark. The first visit with no stored choice takes the system look once and then keeps that choice. It does not follow the operating system after that. There is no X-ray control and no sister-library band. Theme studio uses the same left and right inset as the header, a wider token panel, and phone frames for several device sizes. The docs frame is 110rem. The footer word is vemox.
+
+Library source was not edited. Not verified: Firefox, Safari, and a physical phone.

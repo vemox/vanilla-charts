@@ -25,8 +25,8 @@ const FRAMES = 24;
 const whole = new Intl.NumberFormat("en-US");
 const milliseconds = (time: number) => `${time.toFixed(time < 10 ? 1 : 0)} ms`;
 
-const longSeries = () =>
-  liveDemo((host) => {
+function longSeries(rows = START_ROWS) {
+  return liveDemo((host) => {
     const makers = new RowMakers();
     const spent: number[] = [];
     let shown = 0;
@@ -49,10 +49,11 @@ const longSeries = () =>
 
     const picker = segmented({
       label: "Rows in the chart",
-      value: String(START_ROWS),
+      value: String(rows),
       options: ROWS,
       onChange: (value) => void show(Number(value)),
     });
+    picker.classList.add("speed-sizes");
     host.classList.add("speed-stage");
     host.append(
       h("div", { class: "demo-controls" }, picker),
@@ -89,6 +90,7 @@ const longSeries = () =>
         hover.value.textContent = milliseconds(performance.now() - hit);
         mode = "frame";
         spent.length = 0;
+        requestAnimationFrame(() => { if (!closed) chart.render(); });
         return;
       }
       if (mode !== "frame" || chart.rowCount === 0) return;
@@ -122,13 +124,30 @@ const longSeries = () =>
       plot.removeAttribute("aria-busy");
     }
 
-    void show(START_ROWS);
+    void show(rows);
     return () => {
       closed = true;
       makers.stop();
       chart.destroy();
     };
   });
+}
+
+/** The same seven-size line chart, for the landing page. Starts at a thousand rows so the page can draw at once. */
+export function speedBench() {
+  const demo = longSeries(1_000);
+  return {
+    node: h(
+      "div",
+      { class: "dk-bench" },
+      demo,
+      h("p", { class: "dk-bench__caption" }, "The numbers under the chart are measured in this browser."),
+    ),
+    destroy() {
+      demo.remove();
+    },
+  };
+}
 
 const FIELDS = [
   ["first", "First draw"],
@@ -225,24 +244,14 @@ const benchmark = () =>
 export const speedGuide: Guide = {
   id: "speed",
   title: "Speed",
-  lead: "One line chart, seven sizes, from a thousand rows to a billion. The numbers under it are measured here.",
+  lead: "Measured times for line, area and scatter charts. Run the same test in this browser.",
   sections: () => [
     {
-      title: "Seven sizes",
-      body: [
-        longSeries(),
-        ...article(
-          "Three spikes in the data are one row wide. They show at every size, because the chart keeps the lowest and highest row of every pixel. Drag over the plot to zoom in, or hold Ctrl or ⌘ and turn the wheel. On a touch screen, spread two fingers.\n\n[Large series](#/guides/guide/large-series) in the guide shows the code.",
-          "Seven sizes",
-        ),
-      ],
-    },
-    {
-      title: "Time it yourself",
+      title: "Measured",
       body: [
         ...article(
-          "Times are script time for one chart, not frame rates. Load is generate and index. First draw and Redraw are two paints. Hover is one hit-test. The rows are indexed in pieces, not as one array of objects. If a billion rows do not fit, that tab says so and returns to the last size that did.",
-          "Time it yourself",
+          "Times are script time for one chart, not frame rates. First draw is the middle of three paints. Redraw is the average of ten paints. Hover is the average of one hundred hit-tests. The table below was measured once, on the reference machine. Run the benchmark to time this browser the same way.",
+          "Measured",
         ),
         benchmark(),
       ],

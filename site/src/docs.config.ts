@@ -53,7 +53,6 @@ const config: DocsConfig = {
       ],
     },
     { title: "Guides", links: guideLinks },
-    { title: "Also from vemox", links: [sibling] },
     {
       title: "Source",
       links: [
