@@ -118,7 +118,10 @@ export const plugin: Plugin = {
     { id: "json", label: "JSON", language: "json", type: "application/json", file: (state) => `${slugOf(state.name)}.json`, text: toJson },
   ],
   lens: {
-    read: (el) => (el instanceof HTMLCanvasElement ? drawn(el) : null),
+    read: (el) => {
+      const canvas = el instanceof HTMLCanvasElement ? el : el instanceof Element ? el.querySelector("canvas") : null;
+      return canvas instanceof HTMLCanvasElement ? drawn(canvas) : null;
+    },
     type(name) {
       const one = BY_NAME.get(short(name));
       return one && (one.kind === "color" ? "color" : one.kind === "number" ? "length" : "number");

@@ -40,3 +40,7 @@ Firefox, Safari, a real phone, a screen reader. The parity check ran against the
 
 Kit manifest: f4c86102e815
 Boundary test: 26 December 2026, passes. A planted import made it fail.
+
+## This pass
+
+The chrome is centered on a 90rem frame and themed only with `--dk-*`. The speed guide shows one line chart at 1k, 10k, 100k, 1mil, 10mil, 100mil and 1billion. Timings under the chart are measured in this browser. One billion rows may report “Not enough memory” and return to the last size that fitted. X-ray reads the chart, not the shell. Library source was not edited. Not verified: Firefox, Safari, and a physical phone.

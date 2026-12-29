@@ -26,7 +26,7 @@ export function startCharts(): void {
   const paint = (current: typeof theme, derived: Derived | null) => {
     const now: Derived = derived ?? derive(decode(current.code) ?? DEFAULTS);
     const values = chartValues(now.state, now.built);
-    style.textContent = `:root:root,[data-theme][data-theme]{${lines(values.all)}}:root:not([data-theme="dark"]),[data-theme="light"][data-theme]{${lines(values.light)}}:root[data-theme="dark"],[data-theme="dark"][data-theme]{${lines(values.dark)}}`;
+    style.textContent = `.cc-chart{${lines(values.all)}}:root:not([data-theme="dark"]) .cc-chart,[data-theme="light"] .cc-chart{${lines(values.light)}}[data-theme="dark"] .cc-chart{${lines(values.dark)}}`;
     repaint(current.scheme);
   };
   paint(theme, null);

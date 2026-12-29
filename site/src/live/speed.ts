@@ -12,10 +12,13 @@ import { article } from "../markdown.ts";
 import { liveDemo } from "./live-demo.ts";
 
 const ROWS = [
+  { id: "1000", label: "1k" },
+  { id: "10000", label: "10k" },
   { id: "100000", label: "100k" },
-  { id: "1000000", label: "1M" },
-  { id: "10000000", label: "10M" },
-  { id: "100000000", label: "100M" },
+  { id: "1000000", label: "1mil" },
+  { id: "10000000", label: "10mil" },
+  { id: "100000000", label: "100mil" },
+  { id: "1000000000", label: "1billion" },
 ];
 const START_ROWS = 1_000_000;
 const FRAMES = 24;
@@ -33,12 +36,16 @@ const longSeries = () =>
       const value = h("dd", {}, "–");
       return { value, row: h("div", {}, h("dt", {}, label), value) };
     };
-    const time = readout("Script time per frame");
-    const view = readout("Rows in view");
-    const drawn = readout("Points drawn for them");
-    const index = readout("Rows made and indexed in workers");
-    const plot = h("div", { class: "demo-plot" });
-    const status = h("p", { class: "dk-hidden", role: "status" });
+    const time = readout("Frame");
+    const view = readout("In view");
+    const drawn = readout("Drawn");
+    const load = readout("Load");
+    const first = readout("First draw");
+    const redraw = readout("Redraw");
+    const hover = readout("Hover");
+    const plot = h("div", { class: "demo-plot dk-specimen" });
+    const status = h("p", { class: "demo-note", role: "status" }, "Working");
+    let mode: "idle" | "first" | "skip" | "frame" = "idle";
 
     const picker = segmented({
       label: "Rows in the chart",
@@ -46,27 +53,47 @@ const longSeries = () =>
       options: ROWS,
       onChange: (value) => void show(Number(value)),
     });
+    host.classList.add("speed-stage");
     host.append(
       h("div", { class: "demo-controls" }, picker),
       plot,
-      h("dl", { class: "demo-readouts" }, time.row, view.row, drawn.row, index.row),
+      h("dl", { class: "demo-readouts" }, load.row, first.row, redraw.row, hover.row, time.row, view.row, drawn.row),
       status,
     );
 
     const chart = new LineChart(chartHost(plot, "20rem"), {
       theme: theme.scheme,
-      title: "Line chart with up to 100 million rows",
+      title: "Line chart, from one thousand rows to one billion",
       header: false,
       series: ["Value"],
       zoom: true,
     });
-    const draw = chart.render;
+    const draw = chart.render.bind(chart);
     chart.render = () => {
       const start = performance.now();
       draw();
-      spent.push(performance.now() - start);
+      const dt = performance.now() - start;
+      if (mode === "skip") return;
+      if (mode === "first") {
+        first.value.textContent = milliseconds(dt);
+        mode = "skip";
+        const again = performance.now();
+        draw();
+        redraw.value.textContent = milliseconds(performance.now() - again);
+        const x = Math.max(24, chart.w * 0.42);
+        const y = Math.max(24, chart.h * 0.46);
+        chart.mx = x;
+        chart.my = y;
+        const hit = performance.now();
+        chart.updateHover();
+        hover.value.textContent = milliseconds(performance.now() - hit);
+        mode = "frame";
+        spent.length = 0;
+        return;
+      }
+      if (mode !== "frame" || chart.rowCount === 0) return;
+      spent.push(dt);
       if (spent.length > FRAMES) spent.shift();
-      if (chart.rowCount === 0) return;
       const { from, to } = chart.view;
       drawn.value.textContent = whole.format(chart.vertexCount);
       view.value.textContent = whole.format(to - from + 1);
@@ -74,20 +101,23 @@ const longSeries = () =>
     };
 
     async function show(count: number): Promise<void> {
-      index.value.textContent = "Working";
+      status.textContent = "Working";
+      load.value.textContent = "Working";
       plot.setAttribute("aria-busy", "true");
       try {
         const rows = await makers.make(count);
         if (!rows || closed) return;
         spent.length = 0;
+        mode = "first";
         chart.setArrays({ index: rows.index, read: (from: number, to: number) => wave(new Float32Array(to - from), from, count) });
         shown = count;
-        index.value.textContent = milliseconds(rows.spent);
-        status.textContent = `${whole.format(count)} rows are ready.`;
+        load.value.textContent = milliseconds(rows.spent);
+        status.textContent = "Ready";
       } catch {
-        index.value.textContent = "Not enough memory";
-        status.textContent = "There is not enough memory for this many rows.";
-        picker.set(String(shown));
+        mode = shown ? "frame" : "idle";
+        load.value.textContent = "Not enough memory";
+        status.textContent = "Not enough memory";
+        if (shown) picker.set(String(shown));
       }
       plot.removeAttribute("aria-busy");
     }
@@ -195,15 +225,15 @@ const benchmark = () =>
 export const speedGuide: Guide = {
   id: "speed",
   title: "Speed",
-  lead: "Load up to 100 million rows into one canvas, then time the library in your own browser.",
+  lead: "One line chart, seven sizes, from a thousand rows to a billion. The numbers under it are measured here.",
   sections: () => [
     {
-      title: "Up to 100 million rows",
+      title: "Seven sizes",
       body: [
         longSeries(),
         ...article(
           "Three spikes in the data are one row wide. They show at every size, because the chart keeps the lowest and highest row of every pixel. Drag over the plot to zoom in, or hold Ctrl or ⌘ and turn the wheel. On a touch screen, spread two fingers.\n\n[Large series](#/guides/guide/large-series) in the guide shows the code.",
-          "Up to 100 million rows",
+          "Seven sizes",
         ),
       ],
     },
@@ -211,7 +241,7 @@ export const speedGuide: Guide = {
       title: "Time it yourself",
       body: [
         ...article(
-          "Times are script time for one 900 × 270 chart, not frame rates. “First draw” takes the rows, indexes them and paints them. “Hover” finds the row under the pointer. The 100,000,000 rows are read and indexed in pieces of a million.",
+          "Times are script time for one chart, not frame rates. Load is generate and index. First draw and Redraw are two paints. Hover is one hit-test. The rows are indexed in pieces, not as one array of objects. If a billion rows do not fit, that tab says so and returns to the last size that did.",
           "Time it yourself",
         ),
         benchmark(),

@@ -1,17 +1,18 @@
-:root, [data-theme] {
-  --charts-background: var(--vui-surface-elevated);
-  --charts-foreground: var(--vui-foreground);
-  --charts-muted-color: var(--vui-text-muted);
-  --charts-faint-color: var(--vui-text-muted);
-  --charts-primary: var(--vui-primary);
-  --charts-border-color: var(--vui-border);
-  --charts-border-radius: var(--vui-radius-lg);
-  --charts-font-family: var(--vui-font-sans);
-  --charts-good: var(--vui-success);
-  --charts-bad: var(--vui-danger);
+.cc-chart {
+  --charts-background: var(--dk-surface-elevated);
+  --charts-foreground: var(--dk-foreground);
+  --charts-muted-color: var(--dk-text-muted);
+  --charts-faint-color: var(--dk-text-muted);
+  --charts-primary: var(--dk-primary);
+  --charts-border-color: var(--dk-border);
+  --charts-border-radius: var(--dk-radius-lg);
+  --charts-font-family: var(--dk-font-sans);
+  --charts-good: var(--dk-success);
+  --charts-bad: var(--dk-danger);
 }
 
-:root, [data-theme="light"] {
+:root:not([data-theme="dark"]) .cc-chart,
+[data-theme="light"] .cc-chart {
   --charts-series-1: #087a71;
   --charts-series-2: #8a63c9;
   --charts-series-3: #c05a12;
@@ -22,7 +23,7 @@
   --charts-series-8: #5f7d0a;
 }
 
-[data-theme="dark"] {
+[data-theme="dark"] .cc-chart {
   --charts-series-1: #35e0c0;
   --charts-series-2: #c4a7ff;
   --charts-series-3: #f2995e;

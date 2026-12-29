@@ -9,12 +9,12 @@ const CANVAS = [
   "--charts-series-6",
   "--charts-series-7",
   "--charts-series-8",
-  "--vui-success",
-  "--vui-danger",
-  "--vui-foreground",
-  "--vui-text-muted",
-  "--vui-surface-elevated",
-  "--vui-background",
+  "--charts-good",
+  "--charts-bad",
+  "--charts-foreground",
+  "--charts-muted-color",
+  "--charts-background",
+  "--charts-primary",
 ];
 interface Found {
   name: string;
@@ -50,12 +50,12 @@ export function drawn(canvas: HTMLCanvasElement): Found[] {
   }
   const series = new Map(Array.from({ length: 8 }, (_, i) => [`--charts-series-${i + 1}`, `series ${i + 1}`]));
   const uses: Record<string, string> = {
-    "--vui-success": "gain",
-    "--vui-danger": "loss",
-    "--vui-foreground": "numbers",
-    "--vui-text-muted": "labels",
-    "--vui-surface-elevated": "card",
-    "--vui-background": "ground",
+    "--charts-good": "gain",
+    "--charts-bad": "loss",
+    "--charts-foreground": "numbers",
+    "--charts-muted-color": "labels",
+    "--charts-background": "card",
+    "--charts-primary": "accent",
   };
   return keys
     .filter((one) => one.hits > 6)
