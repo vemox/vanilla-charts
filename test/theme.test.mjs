@@ -45,7 +45,9 @@ test("the palette in chart-theme.css is the one the studio starts from", () => {
   const css = readFileSync(new URL("../site/src/chart-theme.css", import.meta.url), "utf8");
   for (const scheme of ["light", "dark"])
     PALETTE[scheme].forEach((colour, i) => assert.ok(css.includes(`--charts-series-${i + 1}: ${colour};`)));
-  for (const [name, source] of Object.entries(ADAPTER)) assert.ok(css.includes(`${name}: var(${source});`));
+  // The adapter names the studio's tokens. The page itself only carries the `--dk-*` copies of them.
+  for (const [name, source] of Object.entries(ADAPTER))
+    assert.ok(css.includes(`${name}: var(${source.replace("--vui-", "--dk-")});`), name);
 });
 test("the default palette passes for four kinds of colour vision", () =>
   assert.deepEqual(failing(DEFAULTS, build(DEFAULTS)), []));
