@@ -11,7 +11,7 @@ No framework, no dependencies, up to 100 million rows, and every line and color 
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/p1mo)
 
-[Live demo](https://vemox.github.io/vanilla-charts/) · [Guide](docs/guide.md) · [All charts](docs/charts.md) · [CSS variables](docs/css-variables.md) · [Style studio](https://vemox.github.io/vanilla-charts/studio.html) · [Changelog](https://vemox.github.io/vanilla-charts/docs.html#changelog)
+[Live demo](https://vemox.github.io/vanilla-charts/) · [Guide](docs/guide.md) · [All charts](docs/charts.md) · [CSS variables](docs/css-variables.md) · [Theme studio](https://vemox.github.io/vanilla-charts/#/studio) · [Changelog](https://vemox.github.io/vanilla-charts/#/changelog)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/gallery-dark.webp">
@@ -219,9 +219,9 @@ Set `--charts-*` variables on any element. They apply to every chart inside it.
 
 <img src="docs/media/themes.webp" width="900" alt="The same line chart in three color themes">
 
-<img src="docs/media/studio.webp" width="900" alt="The style studio: groups of settings on the left, a board of live charts, and the finished CSS on the right">
+<img src="docs/media/studio.webp" width="900" alt="The theme studio: tabs and data colors on the left, a dashboard of live charts on the right">
 
-The [reference](docs/css-variables.md) lists every variable, from line widths to the tooltip shadow, and the [style studio](https://vemox.github.io/vanilla-charts/studio.html) writes this CSS for you: presets, palettes for dark and light from one brand color, contrast checks, and every variable with a live preview.
+The [reference](docs/css-variables.md) lists every variable, from line widths to the tooltip shadow, and the [theme studio](https://vemox.github.io/vanilla-charts/#/studio) writes this CSS for you: starting points, light and dark palettes from one brand color, checks for contrast and color vision, and every variable with a live preview.
 
 ## All charts
 
@@ -240,7 +240,7 @@ The [reference](docs/css-variables.md) lists every variable, from line widths to
 - **Browsers.** Checked in Chromium and in WebKit, the engine of Safari. Not yet tested in Firefox.
 - **Accessibility.** Arrow keys step through the marks and announce each one. Tab reaches the legend entries. If the numbers matter, put a table with the same rows next to the chart.
 - **Server rendering.** Importing the package is safe in Node. Create the charts in the browser.
-- **Size.** 41 kB gzipped with one line chart, 128 kB with all 128.
+- **Size.** 36 kB gzipped with one line chart, 114 kB with all 128.
 
 ## License
 

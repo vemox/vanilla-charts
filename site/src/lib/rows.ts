@@ -1,6 +1,6 @@
 import { mergeIndexes, type SeriesIndex } from "@vemox/vanilla-charts";
 import Worker from "./rows.worker.ts?worker&inline";
-import type { Indexed, Piece } from "./rows.worker.js";
+import type { Indexed, Piece } from "./rows.worker.ts";
 
 /** Rows in one message to a worker. A multiple of the chunk in the worker. */
 const PIECE = 1 << 22;
@@ -17,13 +17,18 @@ export class RowMakers {
   private workers: Worker[] = [];
   private job = 0;
 
+  stop(): void {
+    this.job++;
+    for (const worker of this.workers) worker.terminate();
+    this.workers = [];
+  }
+
   /** Null when a newer call has taken over. */
   make(count: number): Promise<Rows | null> {
     const job = ++this.job;
     const start = performance.now();
     const pieces: Piece[] = [];
-    for (let from = 0; from < count; from += PIECE)
-      pieces.push({ job, count, from, to: Math.min(count, from + PIECE) });
+    for (let from = 0; from < count; from += PIECE) pieces.push({ job, count, from, to: Math.min(count, from + PIECE) });
     const total = pieces.length;
     const done: Indexed[] = [];
     const cores = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));

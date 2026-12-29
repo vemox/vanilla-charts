@@ -1,7 +1,6 @@
 /** Everything the studio can change, in the order it shows it. One entry for each `--charts-*` variable. */
 
-export type GroupId =
-  | "start" | "palette" | "colors" | "lines" | "marks" | "text" | "card" | "hover" | "tooltip" | "zoom" | "motion";
+export type GroupId = "start" | "palette" | "colors" | "lines" | "marks" | "text" | "card" | "hover" | "tooltip" | "zoom" | "motion";
 
 interface Base {
   /** Without `--charts-`. */
@@ -53,17 +52,62 @@ export interface Group {
 }
 
 export const GROUPS: readonly Group[] = [
-  { id: "start", name: "Start", note: "Presets, your saved styles, and a map of everything below", charts: ["line", "grouped", "donut", "candle", "heatmap", "area", "sankey", "radar"] },
-  { id: "palette", name: "Palette", note: "Eight series colors, made from one brand color or picked by hand, with a contrast check", charts: ["stacked", "line", "donut", "treemap", "streamgraph", "sankey", "bumpchart", "sunburst"] },
-  { id: "colors", name: "Colors", note: "Card, text, grid, gains and losses, heatmaps", charts: ["line", "candle", "heatmap", "gauge", "controlchart", "calendarheatmap", "progressbars", "waterfall"] },
-  { id: "lines", name: "Lines", note: "Width and dashes of every kind of line", charts: ["line", "boxplot", "paretochart", "radar", "bullet", "venn", "nodegraph", "candle"] },
-  { id: "marks", name: "Marks", note: "Dots, bars, candles, cells, rings, and fills", charts: ["grouped", "line", "heatmap", "donut", "candle", "stackedarea", "treemap", "lollipop"] },
-  { id: "text", name: "Text", note: "Font, size, and weight on the canvas", charts: ["hbar", "treemap", "gauge", "line", "sankey", "tablechart"] },
-  { id: "card", name: "Card", note: "Frame, header, plot, legend, and statistics around the canvas", charts: ["line", "grouped", "donut", "area"] },
-  { id: "hover", name: "Hover", note: "What happens under the pointer, and the keyboard focus", charts: ["line", "grouped", "heatmap", "donut", "scatter", "hexbin"] },
+  {
+    id: "start",
+    name: "Start",
+    note: "Presets, your saved styles, and a map of everything below",
+    charts: ["line", "grouped", "donut", "candle", "heatmap", "area", "sankey", "radar"],
+  },
+  {
+    id: "palette",
+    name: "Palette",
+    note: "Eight series colors, made from one brand color or picked by hand, with a contrast check",
+    charts: ["stacked", "line", "donut", "treemap", "streamgraph", "sankey", "bumpchart", "sunburst"],
+  },
+  {
+    id: "colors",
+    name: "Colors",
+    note: "Card, text, grid, gains and losses, heatmaps",
+    charts: ["line", "candle", "heatmap", "gauge", "controlchart", "calendarheatmap", "progressbars", "waterfall"],
+  },
+  {
+    id: "lines",
+    name: "Lines",
+    note: "Width and dashes of every kind of line",
+    charts: ["line", "boxplot", "paretochart", "radar", "bullet", "venn", "nodegraph", "candle"],
+  },
+  {
+    id: "marks",
+    name: "Marks",
+    note: "Dots, bars, candles, cells, rings, and fills",
+    charts: ["grouped", "line", "heatmap", "donut", "candle", "stackedarea", "treemap", "lollipop"],
+  },
+  {
+    id: "text",
+    name: "Text",
+    note: "Font, size, and weight on the canvas",
+    charts: ["hbar", "treemap", "gauge", "line", "sankey", "tablechart"],
+  },
+  {
+    id: "card",
+    name: "Card",
+    note: "Frame, header, plot, legend, and statistics around the canvas",
+    charts: ["line", "grouped", "donut", "area"],
+  },
+  {
+    id: "hover",
+    name: "Hover",
+    note: "What happens under the pointer, and the keyboard focus",
+    charts: ["line", "grouped", "heatmap", "donut", "scatter", "hexbin"],
+  },
   { id: "tooltip", name: "Tooltip", note: "Surface, text, and size of the tooltip", charts: ["line", "grouped", "donut", "candle"] },
   { id: "zoom", name: "Zoom", note: "Overview strip, its window, and the buttons", charts: ["area", "candle", "gradbar", "line"] },
-  { id: "motion", name: "Motion", note: "How charts enter, change, and react", charts: ["grouped", "line", "donut", "scatter", "gauge", "candle"] },
+  {
+    id: "motion",
+    name: "Motion",
+    note: "How charts enter, change, and react",
+    charts: ["grouped", "line", "donut", "scatter", "gauge", "candle"],
+  },
 ];
 
 type Rest<T extends Setting> = Omit<T, "kind" | "group" | "name" | "label" | "note">;
@@ -84,7 +128,12 @@ const box = (name: string, label: string, note: string, usual: string, sides: re
   void list.push({ kind: "box", group, name, label, note, usual, sides, ...more });
 
 const SIDES = ["Top", "Right", "Bottom", "Left"];
-const DASHES = [["none", "Solid"], ["1 3", "Dotted"], ["4 3", "Dashed"], ["8 4", "Long"]] as const;
+const DASHES = [
+  ["none", "Solid"],
+  ["1 3", "Dotted"],
+  ["4 3", "Dashed"],
+  ["8 4", "Long"],
+] as const;
 const SHADOWS = [
   ["none", "None"],
   ["0 1px 2px rgba(0, 0, 0, 0.16)", "Small"],
@@ -103,9 +152,13 @@ const FONTS = [
 ] as const;
 
 group = "palette";
-for (let i = 1; i <= 8; i++) color(`series-${i}`, `Series ${i}`, i === 1 ? "First series, and charts with only one" : "", i === 1 ? { part: "Series" } : {});
 for (let i = 1; i <= 8; i++)
-  color(`series-${i}-end`, `Series ${i}, end`, "Second color of a gradient", { extra: true, ...(i === 1 ? { part: "Gradient ends" } : {}) });
+  color(`series-${i}`, `Series ${i}`, i === 1 ? "First series, and charts with only one" : "", i === 1 ? { part: "Series" } : {});
+for (let i = 1; i <= 8; i++)
+  color(`series-${i}-end`, `Series ${i}, end`, "Second color of a gradient", {
+    extra: true,
+    ...(i === 1 ? { part: "Gradient ends" } : {}),
+  });
 
 group = "colors";
 color("background", "Card", "Behind the chart", { part: "Surface" });
@@ -142,14 +195,34 @@ choice("reference-dash", "Targets and limits", "", { usual: "4 3", options: DASH
 group = "marks";
 number("point-radius", "Dots", "Dots on lines. 0 hides them", { usual: 3, min: 0, max: 16, step: 0.5, unit: "px", part: "Dots and fills" });
 number("fill-opacity", "Fills", "Strength of translucent areas", { usual: 1, min: 0, max: 3, step: 0.05, unit: "" });
-number("band-opacity", "Range band", "Lowest to highest row of a pixel, on very long series", { usual: 0.35, min: 0, max: 1, step: 0.05, unit: "" });
+number("band-opacity", "Range band", "Lowest to highest row of a pixel, on very long series", {
+  usual: 0.35,
+  min: 0,
+  max: 1,
+  step: 0.05,
+  unit: "",
+});
 px("bar-radius", "Corners", "A thin bar gets less", 4, 24, { part: "Bars" });
-number("bar-ratio", "Width in the slot", "Share of its slot that a bar fills", { usual: 0.7, min: 0.1, max: 1, step: 0.02, unit: "", auto: "Per chart" });
+number("bar-ratio", "Width in the slot", "Share of its slot that a bar fills", {
+  usual: 0.7,
+  min: 0.1,
+  max: 1,
+  step: 0.02,
+  unit: "",
+  auto: "Per chart",
+});
 px("bar-max-width", "Widest bar", "", 56, 200, { min: 4 });
 px("candle-max-width", "Widest candle", "", 24, 80, { min: 2, part: "Candles" });
 px("gap", "Gap", "Between cells, tiles, and ring segments", 2, 12, { part: "Cells and rings" });
 px("cell-radius", "Cell corners", "Heatmap cells and tiles", 4, 24, { auto: "By size" });
-number("donut-thickness", "Ring width", "Donut and gauge, as a share of the radius", { usual: 0.36, min: 0.04, max: 1, step: 0.02, unit: "", auto: "Per chart" });
+number("donut-thickness", "Ring width", "Donut and gauge, as a share of the radius", {
+  usual: 0.36,
+  min: 0.04,
+  max: 1,
+  step: 0.02,
+  unit: "",
+  auto: "Per chart",
+});
 
 group = "text";
 choice("font-family", "Font", "Card, canvas, and tooltip", { usual: "", options: FONTS, free: "Own font stack" });
@@ -171,7 +244,16 @@ px("plot-height", "Height", "230px below a width of 640px", 270, 640, { min: 80,
 box("plot-padding", "Padding", "", "8px 8px 10px", SIDES);
 color("plot-background", "Background", "");
 px("mini-height", "Height of mini charts", "For charts with mini: true", 132, 320, { min: 40, extra: true });
-choice("legend-align", "Position", "", { usual: "center", options: [["flex-start", "Left"], ["center", "Center"], ["flex-end", "Right"], ["space-between", "Spread"]], part: "Legend" });
+choice("legend-align", "Position", "", {
+  usual: "center",
+  options: [
+    ["flex-start", "Left"],
+    ["center", "Center"],
+    ["flex-end", "Right"],
+    ["space-between", "Spread"],
+  ],
+  part: "Legend",
+});
 number("legend-size", "Text size", "Also the zoom buttons", { usual: 0.72, min: 0.5, max: 1.4, step: 0.02, unit: "rem" });
 color("legend-color", "Text color", "Follows Quiet text");
 px("legend-dot-size", "Swatch", "", 8, 24, { min: 2 });
@@ -189,14 +271,30 @@ color("status-color", "Chip text", "Text from setStatus()", { part: "Status chip
 color("status-background", "Chip background", "", { extra: true });
 
 group = "hover";
-number("hover-opacity", "Other marks", "Opacity while one is hovered. 1 leaves them alone", { usual: 0.4, min: 0, max: 1, step: 0.05, unit: "", part: "Marks" });
+number("hover-opacity", "Other marks", "Opacity while one is hovered. 1 leaves them alone", {
+  usual: 0.4,
+  min: 0,
+  max: 1,
+  step: 0.05,
+  unit: "",
+  part: "Marks",
+});
 number("dim-opacity", "Other series", "Opacity while one is selected in the legend", { usual: 0.18, min: 0, max: 1, step: 0.02, unit: "" });
 number("hover-radius", "Dot under the pointer", "", { usual: 4.5, min: 0, max: 16, step: 0.5, unit: "px" });
 color("highlight-color", "Wash", "Over a hovered row, wedge, or segment");
 px("cursor-width", "Width", "Line under the pointer. 0 hides it", 1, 8, { part: "Cursor line" });
 choice("cursor-dash", "Dashes", "", { usual: "none", options: DASHES, free: "Own pattern, such as 2 4" });
 color("cursor-color", "Color", "Follows Axis");
-choice("pointer", "Mouse cursor", "Over the plot", { usual: "crosshair", options: [["crosshair", "Crosshair"], ["default", "Arrow"], ["pointer", "Hand"], ["none", "Hidden"]], part: "Pointer and focus" });
+choice("pointer", "Mouse cursor", "Over the plot", {
+  usual: "crosshair",
+  options: [
+    ["crosshair", "Crosshair"],
+    ["default", "Arrow"],
+    ["pointer", "Hand"],
+    ["none", "Hidden"],
+  ],
+  part: "Pointer and focus",
+});
 px("focus-width", "Focus ring", "Seen with the Tab key", 2, 6, { min: 1 });
 color("focus-color", "Focus color", "Follows Accent");
 
@@ -213,7 +311,11 @@ px("tooltip-min-width", "Least width", "", 110, 320);
 px("tooltip-max-width", "Greatest width", "", 260, 520, { min: 100 });
 number("tooltip-size", "Text size", "", { usual: 0.78, min: 0.6, max: 1.4, step: 0.02, unit: "rem", part: "Text" });
 number("tooltip-title-weight", "Title weight", "", { usual: 650, min: 100, max: 900, step: 50, unit: "" });
-choice("tooltip-font-family", "Font", "Follows the chart", { usual: "", options: [["", "Same as the chart"], ...FONTS.slice(1)], free: "Own font stack" });
+choice("tooltip-font-family", "Font", "Follows the chart", {
+  usual: "",
+  options: [["", "Same as the chart"], ...FONTS.slice(1)],
+  free: "Own font stack",
+});
 px("tooltip-dot-size", "Swatch", "", 7, 20);
 number("tooltip-dot-radius", "Swatch corners", "", { usual: 50, min: 0, max: 50, step: 5, unit: "%" });
 number("tooltip-layer", "Layer", "z-index", { usual: 80, min: 0, max: 9999, step: 1, unit: "", extra: true });
@@ -238,11 +340,30 @@ color("zoom-button-background", "Background", "");
 px("zoom-gap", "Gap to the strip", "", 8, 32);
 
 group = "motion";
-choice("animation", "Motion", "The system setting for reduced motion always wins", { usual: "auto", options: [["auto", "On"], ["none", "Off"]] });
+choice("animation", "Motion", "The system setting for reduced motion always wins", {
+  usual: "auto",
+  options: [
+    ["auto", "On"],
+    ["none", "Off"],
+  ],
+});
 number("enter-duration", "Enter", "A chart appears", { usual: 600, min: 0, max: 3000, step: 50, unit: "ms" });
-number("update-duration", "Update", "Old rows move to new ones, and the view while zooming", { usual: 400, min: 0, max: 2000, step: 50, unit: "ms" });
+number("update-duration", "Update", "Old rows move to new ones, and the view while zooming", {
+  usual: 400,
+  min: 0,
+  max: 2000,
+  step: 50,
+  unit: "ms",
+});
 number("hover-duration", "Hover", "Marks and tooltip fade", { usual: 140, min: 0, max: 800, step: 20, unit: "ms" });
-choice("easing", "Easing", "", { usual: "ease-out", options: [["ease-out", "Ease out"], ["ease-in-out", "In and out"], ["linear", "Linear"]] });
+choice("easing", "Easing", "", {
+  usual: "ease-out",
+  options: [
+    ["ease-out", "Ease out"],
+    ["ease-in-out", "In and out"],
+    ["linear", "Linear"],
+  ],
+});
 
 export const SETTINGS: readonly Setting[] = list;
 export const BY_NAME: ReadonlyMap<string, Setting> = new Map(list.map((setting) => [setting.name, setting]));
