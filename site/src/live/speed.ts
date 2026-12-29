@@ -88,6 +88,8 @@ function longSeries(rows = START_ROWS) {
         const hit = performance.now();
         chart.updateHover();
         hover.value.textContent = milliseconds(performance.now() - hit);
+        // The timed hover is not the reader's: leave the chart without a crosshair.
+        plot.querySelector("canvas")?.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
         mode = "frame";
         spent.length = 0;
         requestAnimationFrame(() => { if (!closed) chart.render(); });
