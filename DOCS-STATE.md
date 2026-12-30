@@ -38,7 +38,7 @@ Next step: compare again when the new design is live on the other site
 
 Firefox, Safari, a real phone, a screen reader. The parity check ran against the prototype of the other site, because its repository does not hold the new design yet.
 
-Kit manifest: df67daabe394
+Kit manifest: fea58d52585c
 Boundary test: 26 December 2026, passes. A planted import made it fail.
 
 ## This pass
