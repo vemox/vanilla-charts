@@ -36,3 +36,15 @@ live-demo > .dk-btn { justify-self: start; }
 .speed-stage .demo-note { text-align: center; }
 
 .dk-bench > .speed-stage { width: 100%; margin-block-end: 0; }
+
+/* Phones */
+@media (max-width: 40rem) {
+  /* Seven sizes as an even grid, not two ragged rows. */
+  .speed-stage .speed-sizes { flex: 1 1 100%; justify-items: stretch; }
+  .speed-stage .speed-sizes > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .speed-stage .speed-sizes span { justify-content: center; width: 100%; padding: 0 var(--dk-1); }
+  .speed-stage .demo-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dk-3) var(--dk-2); }
+  /* The overview strip gets a full line; its buttons move below it. */
+  .speed-stage .cc-zoom { flex-wrap: wrap; justify-content: flex-end; }
+  .speed-stage .cc-zoom-track { flex: 1 0 100%; }
+}
