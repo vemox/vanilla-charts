@@ -156,6 +156,15 @@ On a phone, keep only the index in memory, 21 MB for 100 million rows, and let t
 chart.setArrays({ index, read: (from, to) => loadRows(from, to) }); // an array or a promise
 ```
 
+Without an index, give `count`. The chart draws a sample at once, so a billion rows show in a fraction of a second, and then reads all rows in short slices to replace it with the exact index. A peak of a few rows can be missing until then. `indexed` tells when it is done:
+
+```ts
+chart.setArrays({ count: 1_000_000_000, read: (from, to) => loadRows(from, to) });
+const exact = await chart.indexed; // false if the rows were replaced first or could not be read
+```
+
+An array `y` of more than 67 million rows is handled the same way.
+
 ### Motion
 
 ```ts

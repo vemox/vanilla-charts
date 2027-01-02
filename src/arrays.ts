@@ -7,7 +7,7 @@
  * @module
  */
 
-import { fastLeaves } from "./leaves.ts";
+import { join, LEAF, level, raise, readLeaves, scan } from "./levels.ts";
 
 /** An array of numbers with one value per row. A typed array needs the least memory. */
 export type NumberArray =
@@ -38,9 +38,12 @@ export interface SeriesArrays {
   y?: NumberArray | readonly NumberArray[];
   /**
    * Instead of `y`: the rows stay where they are, and the chart asks for the few around the view
-   * once it is zoomed in. Until then it draws from `index`, which has to be given.
+   * once it is zoomed in. Until then it draws from `index`, or, with `count` instead, from a sample
+   * that an exact index replaces in the background.
    */
   read?: RowReader;
+  /** Rows in each series, for `read` without an `index`. One series for each name in `series`. */
+  count?: number;
   /** x of the first row. Default 1. */
   start?: number;
   /** Distance in x from one row to the next. Default 1. */
@@ -64,16 +67,6 @@ export interface SeriesIndex {
   count: number;
   levels: IndexLevel[];
 }
-
-const LEAF = 64;
-const FAN = 8;
-
-const level = (size: number, blocks: number): IndexLevel => ({
-  size,
-  min: new Float32Array(blocks),
-  max: new Float32Array(blocks),
-  mean: new Float32Array(blocks),
-});
 
 /**
  * Index the values of one series. A hundred million rows take about 150 ms on
@@ -110,71 +103,6 @@ export function mergeIndexes(parts: readonly SeriesIndex[]): SeriesIndex {
   return { count, levels: raise(leaf) };
 }
 
-/** The coarser levels above `leaf`. */
-function raise(leaf: IndexLevel): IndexLevel[] {
-  const levels = [leaf];
-  for (let below = leaf; below.min.length > FAN;) {
-    const next = level(below.size * FAN, Math.ceil(below.min.length / FAN));
-    for (let i = 0; i < next.min.length; i++) join(below, i * FAN, FAN, next, i);
-    levels.push(next);
-    below = next;
-  }
-  return levels;
-}
-
-/** Below this many rows, starting the fast loop costs more than it saves. */
-const FAST = 50_000;
-
-function readLeaves(values: NumberArray, leaf: IndexLevel, count: number): void {
-  const { min, max, mean } = leaf;
-  const whole = Math.floor(count / LEAF);
-  const done =
-    values instanceof Float32Array && count >= FAST && fastLeaves(values, whole, min, max, mean) ? whole : 0;
-  for (let block = done, i = done * LEAF; block < min.length; block++) {
-    const end = Math.min(count, i + LEAF);
-    const rows = end - i;
-    let lo = Infinity;
-    let hi = -Infinity;
-    let sum = 0;
-    let gaps = 0;
-    for (; i < end; i++) {
-      const v = values[i];
-      // `v - v` is 0 for a number and NaN for NaN and the infinities.
-      if (v - v !== 0) {
-        gaps++;
-        continue;
-      }
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-      sum += v;
-    }
-    const empty = gaps === rows;
-    min[block] = empty ? NaN : lo;
-    max[block] = empty ? NaN : hi;
-    mean[block] = empty ? NaN : sum / (rows - gaps);
-  }
-}
-
-/** Put `count` blocks of `from` together into block `at` of `to`. */
-function join(from: IndexLevel, first: number, count: number, to: IndexLevel, at: number): void {
-  const end = Math.min(from.min.length, first + count);
-  let lo = Infinity;
-  let hi = -Infinity;
-  let sum = 0;
-  let used = 0;
-  for (let i = first; i < end; i++) {
-    const low = from.min[i];
-    if (low !== low) continue;
-    if (low < lo) lo = low;
-    if (from.max[i] > hi) hi = from.max[i];
-    sum += from.mean[i];
-    used++;
-  }
-  to.min[at] = used > 0 ? lo : NaN;
-  to.max[at] = used > 0 ? hi : NaN;
-  to.mean[at] = used > 0 ? sum / used : NaN;
-}
-
 /**
  * Rows `first * size` and on in `count` blocks of `size` rows. `size` is a power of two,
  * so blocks start at the same rows wherever the view stands and nothing shimmers while it moves.
@@ -204,22 +132,6 @@ export function readBlocks(
     out.mean[i] = used > 0 ? sum / used : NaN;
   }
   return out;
-}
-
-function scan(values: NumberArray, from: number, to: number): [number, number, number, number] {
-  let lo = Infinity;
-  let hi = -Infinity;
-  let sum = 0;
-  let used = 0;
-  for (let i = from; i < to; i++) {
-    const v = values[i];
-    if (v - v !== 0) continue;
-    if (v < lo) lo = v;
-    if (v > hi) hi = v;
-    sum += v;
-    used++;
-  }
-  return [lo, hi, sum, used];
 }
 
 /** Lowest and highest value of rows `from` up to, but not including, `to`. */

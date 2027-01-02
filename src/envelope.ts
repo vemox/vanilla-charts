@@ -8,6 +8,7 @@ import {
   type SeriesIndex,
 } from "./arrays.ts";
 import { hair, NONE, pixelRatio } from "./draw.ts";
+import { LEAF } from "./levels.ts";
 import type { Pages } from "./pages.ts";
 import { ColumnPen, strokePlaces } from "./pixels.ts";
 
@@ -42,6 +43,8 @@ export interface Stretch {
   coarse: boolean;
 }
 
+const WHOLE = 1 << 20;
+
 /** Read rows `from` to `to` for `width` device pixels. `spare` rows more on each side keep a curve steady. */
 export function readStretch(source: Source, from: number, to: number, width: number, spare = 1): Stretch {
   const total = source.count;
@@ -58,7 +61,12 @@ export function readStretch(source: Source, from: number, to: number, width: num
   /** Row that `values[0]` stands for. */
   let zero = 0;
   let coarse = false;
-  if (!values && size < leaf) {
+  if (size < leaf && leaf > LEAF && count * size > WHOLE) {
+    values = null;
+    coarse = true;
+    size = leaf;
+    ({ first, count } = reach());
+  } else if (!values && size < leaf) {
     zero = first * size;
     values = source.pages?.window(zero, Math.min(total, (first + count) * size)) ?? null;
     if (!values && leaf < Infinity) {
@@ -81,7 +89,7 @@ export function readStretch(source: Source, from: number, to: number, width: num
 export function rangeOf(source: Source, from: number, to: number): [number, number] {
   if (source.values) return readRange(source.values, source.index, from, to);
   const leaf = source.index.levels[0]?.size ?? 1;
-  if (to - from < leaf * 8) {
+  if (to - from < Math.min(leaf * 8, WHOLE)) {
     const rows = source.pages?.window(from, to);
     if (rows) return readRange(rows, { count: rows.length, levels: [] }, 0, rows.length);
   }
