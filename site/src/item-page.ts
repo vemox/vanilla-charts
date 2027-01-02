@@ -74,7 +74,7 @@ const sharedOptions = (): OptionRow[] =>
 
 const method = (name: string, type: string, text: string): OptionRow => ({ name, type, text: inline(text) });
 
-const methods = (zooms: boolean, legend: boolean): OptionRow[] => [
+const methods = (zooms: boolean, legend: boolean, arrays: boolean): OptionRow[] => [
   method("setData(rows, { copy? })", "void", "Replace the rows. `copy: true` keeps a copy instead of your array."),
   method("appendData(rows, options?)", "{ accepted, dropped }", "Queue rows. They are applied in the next frame."),
   method("flushPending()", "number", "Apply the queue now and return how many rows it held."),
@@ -84,6 +84,13 @@ const methods = (zooms: boolean, legend: boolean): OptionRow[] => [
   method("setTheme(theme)", "void", "`\"dark\"`, `\"light\"`, or an object with theme colors."),
   method("restyle()", "void", "Read the CSS variables again."),
   method("resize()", "void", "Measure the element again."),
+  method("clearHover()", "void", "Remove the crosshair and the tooltip, as when the pointer leaves the chart."),
+  ...(arrays
+    ? [
+        method("setArrays(arrays)", "void", "Draw a long series from number arrays: `{ y }`, `{ index, read }` or `{ count, read }`. `appendData` is not available then."),
+        method("indexed", "Promise<boolean>", "Resolves `true` once every series has its exact index, `false` if the rows were replaced first or could not be read."),
+      ]
+    : []),
   method("replay()", "void", "Let the chart enter once more."),
   ...(zooms
     ? [method("zoomTo(from, to)", "void", "Show these rows, by index. Needs the `zoom` option."), method("resetZoom()", "void", "Show all rows.")]
@@ -116,6 +123,7 @@ interface Probe {
   rows: ChartDatum[];
   zooms: boolean;
   legend: boolean;
+  arrays: boolean;
 }
 
 const probes = new Map<string, Probe>();
@@ -130,6 +138,7 @@ function probe(item: ChartItem): Probe {
     rows: chart.data.map((row) => Object.fromEntries(Object.entries(row).filter(isPublic)) as ChartDatum),
     zooms: chart.zooms !== undefined && chart.zooms !== "none",
     legend: Boolean(el.querySelector("button.cc-legend-item, .cc-key")),
+    arrays: "setArrays" in chart,
   };
   chart.destroy();
   el.remove();
@@ -138,7 +147,7 @@ function probe(item: ChartItem): Probe {
 }
 
 export function itemPage(item: ChartItem): ItemPage {
-  const { rows, zooms, legend } = probe(item);
+  const { rows, zooms, legend, arrays } = probe(item);
   const start = { title: item.title };
 
   const code = (values: Values): string => {
@@ -219,7 +228,7 @@ export function itemPage(item: ChartItem): ItemPage {
     api: [
       { title: "Rows", rows: [{ name: "data", type: "object[]", text: inline(rowTexts.get(item.name) ?? "") }] },
       { title: "Options of every chart", rows: sharedOptions() },
-      { title: "Methods", rows: methods(zooms, legend) },
+      { title: "Methods", rows: methods(zooms, legend, arrays) },
     ],
     tokens: () =>
       SETTINGS.filter(({ name }) => THEMED.has(name)).map(({ name, note, label }) => ({ name: `--charts-${name}`, text: note || label })),

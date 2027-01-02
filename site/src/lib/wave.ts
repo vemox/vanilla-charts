@@ -12,7 +12,7 @@ function hash(n: number): number {
 
 /**
  * Rows `from` and on of a series with `count` rows: slow waves, noise, and three one-row spikes.
- * Every row depends on its number alone. So several workers can make parts of the series, and the
+ * Every row depends on its number alone. So the
  * page can make the few rows it shows again instead of keeping a hundred million of them.
  * `from` has to be a multiple of 64.
  */

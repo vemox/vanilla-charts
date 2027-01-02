@@ -14,6 +14,7 @@ import {
 import { fmtNum, fmtValue, rgba } from "./math.ts";
 import { Pages } from "./pages.ts";
 import { columns, fillArea, strokeLine } from "./pixels.ts";
+import { complete, LARGE, type Rows, sketch } from "./progressive.ts";
 import { fixedScale, niceScale, type Scale } from "./scale.ts";
 import { momentText, timeTicks } from "./time.ts";
 import type { Point, TooltipRow } from "./types.ts";
@@ -28,6 +29,12 @@ const DOT_PITCH = 14;
 
 const isList = (y: NonNullable<SeriesArrays["y"]>): y is readonly NumberArray[] =>
   !ArrayBuffer.isView(y) && typeof y[0] === "object";
+
+interface Draft {
+  source: Source;
+  rows: Rows;
+  filled: Promise<void> | null;
+}
 
 /**
  * Lines and areas over evenly spaced rows. Rows come as objects or, for long series, as
@@ -51,6 +58,7 @@ export abstract class SeriesChart extends ChartBase<Row> {
   private _slide: { lo: number; hi: number } | null = null;
   private _last: { lo: number; hi: number; gen: number } | null = null;
   private _clocked = 0;
+  private _indexed: Promise<boolean> = Promise.resolve(true);
 
   /** Value of series `s` in a row. NaN for a gap. */
   protected abstract pick(row: Row | undefined, s: number): number;
@@ -76,37 +84,93 @@ export abstract class SeriesChart extends ChartBase<Row> {
     this.assertAlive();
     const { index, start = 1, step = 1, time = false } = arrays ?? {};
     const ready: readonly SeriesIndex[] = Array.isArray(index) ? index : index ? [index as SeriesIndex] : [];
-    const list = arrays?.read ? this.remote(arrays.read, ready) : this.local(arrays?.y, ready);
+    const drafts: Draft[] = [];
+    const list = arrays?.read
+      ? this.remote(arrays.read, ready, arrays.count, drafts)
+      : this.local(arrays?.y, ready, drafts);
     this._arrays = null;
     // Empties the rows and drops everything that was derived from them.
     super.setData([]);
     this._arrays = { list, start, step, time };
     this._parts.clear();
     this.rowsReplaced();
+    this._indexed = this.refine(list, drafts);
   }
 
-  private local(y: SeriesArrays["y"], ready: readonly SeriesIndex[]): Source[] {
+  /** True once every series has its exact index. False if the rows were replaced first or could not be read. */
+  get indexed(): Promise<boolean> {
+    return this._indexed;
+  }
+
+  private local(y: SeriesArrays["y"], ready: readonly SeriesIndex[], drafts: Draft[]): Source[] {
     if (y == null || typeof y !== "object") throw new TypeError("setArrays expects { y } or { index, read }");
     const columns: readonly NumberArray[] = isList(y) ? y : [y as NumberArray];
     if (columns.some((values) => values.length !== columns[0].length))
       throw new RangeError("Every series needs the same number of rows");
-    return columns.map((values, s) => sourceOf(values, ready[s]));
+    return columns.map((values, s) => {
+      if (ready[s] || values.length <= LARGE) return sourceOf(values, ready[s]);
+      const rows: Rows = (from, to) =>
+        ArrayBuffer.isView(values) ? values.subarray(from, to) : values.slice(from, to);
+      const { index, filled } = sketch(values.length, rows);
+      const source = sourceOf(values, index);
+      drafts.push({ source, rows, filled });
+      return source;
+    });
   }
 
-  private remote(read: NonNullable<SeriesArrays["read"]>, ready: readonly SeriesIndex[]): Source[] {
-    if (ready.length === 0) throw new TypeError("setArrays with read needs an index for each series");
-    if (ready.some(({ count }) => count !== ready[0].count))
+  private remote(
+    read: NonNullable<SeriesArrays["read"]>,
+    ready: readonly SeriesIndex[],
+    count: number | undefined,
+    drafts: Draft[],
+  ): Source[] {
+    if (ready.length === 0 && !(Number.isSafeInteger(count) && (count as number) >= 0))
+      throw new TypeError("setArrays with read needs an index for each series, or count");
+    if (ready.some((index) => index.count !== ready[0].count))
       throw new RangeError("Every series needs the same number of rows");
-    return ready.map((index, s) => {
+    const lanes = ready.length || this.options.series?.length || 1;
+    return Array.from({ length: lanes }, (_, s) => {
+      const rows: Rows = (from, to) => read(from, to, s);
+      const draft = ready[s] ? null : sketch(count as number, rows);
+      const index = ready[s] ?? (draft as NonNullable<typeof draft>).index;
       const loaded = () => {
         if (!this.alive || this._arrays?.list[s]?.pages !== pages) return;
-        this._parts.clear();
-        this.redrawStrip();
-        this.update();
+        this.redrawRows();
       };
-      const pages = new Pages(index.count, (from, to) => read(from, to, s), loaded);
-      return { count: index.count, index, values: null, pages };
+      const pages = new Pages(index.count, rows, loaded);
+      const source: Source = { count: index.count, index, values: null, pages };
+      if (draft) drafts.push({ source, rows, filled: draft.filled });
+      return source;
     });
+  }
+
+  private async refine(list: Source[], drafts: readonly Draft[]): Promise<boolean> {
+    const live = () => this.alive && this._arrays?.list === list;
+    try {
+      const waiting = drafts.filter(({ filled }) => filled);
+      if (waiting.length > 0) {
+        await Promise.all(waiting.map(({ filled }) => filled));
+        if (!live()) return false;
+        this.redrawRows();
+      }
+      for (const { source, rows } of drafts) {
+        const index = await complete(source.count, rows, live);
+        if (!index) return false;
+        source.index = index;
+        this.redrawRows();
+      }
+      return live();
+    } catch (error) {
+      console.warn("Rows could not be read", error);
+      return false;
+    }
+  }
+
+  private redrawRows(): void {
+    this._parts.clear();
+    this.redrawStrip();
+    this.updateStats();
+    this.update();
   }
 
   override setData(data: readonly Row[], opts?: { copy?: boolean }): void {
