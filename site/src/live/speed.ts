@@ -6,7 +6,6 @@ import { theme } from "../../docs-kit/theme.js";
 import reference from "../data/benchmark.json";
 import { chartHost } from "../items.ts";
 import { keyOf, measure, SERIES, type Timing } from "../lib/benchmark.ts";
-import { RowMakers } from "../lib/rows.ts";
 import { wave } from "../lib/wave.ts";
 import { article } from "../markdown.ts";
 import { liveDemo } from "./live-demo.ts";
@@ -25,12 +24,20 @@ const FRAMES = 24;
 const whole = new Intl.NumberFormat("en-US");
 const milliseconds = (time: number) => `${time.toFixed(time < 10 ? 1 : 0)} ms`;
 
+const reader = (count: number) => (from: number, to: number) => {
+  const low = from - (from % 64);
+  return wave(new Float32Array(to - low), low, count).subarray(from - low);
+};
+
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+
 function longSeries(rows = START_ROWS) {
   return liveDemo((host) => {
-    const makers = new RowMakers();
     const spent: number[] = [];
     let shown = 0;
     let closed = false;
+    let job = 0;
+    let started = 0;
 
     const readout = (label: string) => {
       const value = h("dd", {}, "–");
@@ -39,8 +46,8 @@ function longSeries(rows = START_ROWS) {
     const time = readout("Frame");
     const view = readout("In view");
     const drawn = readout("Drawn");
-    const load = readout("Load");
-    const first = readout("First draw");
+    const first = readout("First picture");
+    const exact = readout("Exact index");
     const redraw = readout("Redraw");
     const hover = readout("Hover");
     const plot = h("div", { class: "demo-plot dk-specimen" });
@@ -58,7 +65,7 @@ function longSeries(rows = START_ROWS) {
     host.append(
       h("div", { class: "demo-controls" }, picker),
       plot,
-      h("dl", { class: "demo-readouts" }, load.row, first.row, redraw.row, hover.row, time.row, view.row, drawn.row),
+      h("dl", { class: "demo-readouts" }, first.row, exact.row, redraw.row, hover.row, time.row, view.row, drawn.row),
       status,
     );
 
@@ -76,7 +83,7 @@ function longSeries(rows = START_ROWS) {
       const dt = performance.now() - start;
       if (mode === "skip") return;
       if (mode === "first") {
-        first.value.textContent = milliseconds(dt);
+        first.value.textContent = milliseconds(performance.now() - started);
         mode = "skip";
         const again = performance.now();
         draw();
@@ -89,7 +96,7 @@ function longSeries(rows = START_ROWS) {
         chart.updateHover();
         hover.value.textContent = milliseconds(performance.now() - hit);
         // The timed hover is not the reader's: leave the chart without a crosshair.
-        plot.querySelector("canvas")?.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+        chart.clearHover();
         mode = "frame";
         spent.length = 0;
         requestAnimationFrame(() => { if (!closed) chart.render(); });
@@ -105,31 +112,39 @@ function longSeries(rows = START_ROWS) {
     };
 
     async function show(count: number): Promise<void> {
+      const order = ++job;
+      const stale = () => closed || order !== job;
       status.textContent = "Working";
-      load.value.textContent = "Working";
+      first.value.textContent = "Working";
+      exact.value.textContent = "Working";
       plot.setAttribute("aria-busy", "true");
+      await frame();
+      if (stale()) return;
       try {
-        const rows = await makers.make(count);
-        if (!rows || closed) return;
         spent.length = 0;
         mode = "first";
-        chart.setArrays({ index: rows.index, read: (from: number, to: number) => wave(new Float32Array(to - from), from, count) });
+        started = performance.now();
+        chart.setArrays({ count, read: reader(count) });
         shown = count;
-        load.value.textContent = milliseconds(rows.spent);
-        status.textContent = "Ready";
+        status.textContent = "Building the exact index";
+        plot.removeAttribute("aria-busy");
+        const built = await chart.indexed;
+        if (stale()) return;
+        exact.value.textContent = built ? milliseconds(performance.now() - started) : "Not built";
+        status.textContent = built ? "Ready" : "The exact index could not be built";
       } catch {
         mode = shown ? "frame" : "idle";
-        load.value.textContent = "Not enough memory";
+        first.value.textContent = "Not enough memory";
+        exact.value.textContent = "–";
         status.textContent = "Not enough memory";
         if (shown) picker.set(String(shown));
+        plot.removeAttribute("aria-busy");
       }
-      plot.removeAttribute("aria-busy");
     }
 
     void show(rows);
     return () => {
       closed = true;
-      makers.stop();
       chart.destroy();
     };
   });
@@ -257,6 +272,13 @@ export const speedGuide: Guide = {
         ),
         benchmark(),
       ],
+    },
+    {
+      title: "Series without an index",
+      body: article(
+        "Give `setArrays` a `count` and a `read` function, and a line or area chart shows a sample at once. The exact index is built in the background, and `chart.indexed` tells when it is in place. Until then a peak of a few rows can be missing.\n\n```ts\nchart.setArrays({ count: rows, read: (from, to) => load(from, to) });\nawait chart.indexed;\n```\n\nA `y` array of more than 67,108,864 rows is indexed in the background too. Await `indexed` before you read exact ranges or statistics.",
+        "Series without an index",
+      ),
     },
   ],
 };
