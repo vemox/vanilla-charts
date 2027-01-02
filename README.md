@@ -129,6 +129,7 @@ All 128 charts work this way: an element, an options object, and an array of pla
 | `setAnimation(value)`, `replay()` | Change the motion, or play the entrance again |
 | `setTheme(theme)` | Switch the colors |
 | `update()` | Draw again after you edited a row in place |
+| `clearHover()` | Remove the crosshair and the tooltip |
 | `resize()` | Measure the element again. Happens by itself when its size changes |
 | `restyle()` | Read the CSS variables again. Happens by itself when a class changes |
 | `destroy()` | Remove the chart and its listeners |
