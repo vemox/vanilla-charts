@@ -2613,6 +2613,11 @@ export class ChartBase<T extends object = ChartDatum> {
     this.update();
   }
 
+  /** Remove the hover mark and its tooltip, as when the pointer leaves the chart. */
+  clearHover(): void {
+    this.leave();
+  }
+
   /** Close the shared tooltip, but only when this chart opened it. */
   private hideTip(): void {
     this._touch?.abort();

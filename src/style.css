@@ -304,6 +304,7 @@ button.cc-legend-item:focus-visible,
 
 .cc-zoom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--charts-zoom-gap, 8px);
   padding: var(--charts-zoom-padding, 0 14px 12px);
@@ -311,7 +312,7 @@ button.cc-legend-item:focus-visible,
 
 .cc-zoom-track {
   position: relative;
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
   height: var(--charts-zoom-height, 32px);
   background: var(--charts-zoom-background, none);
@@ -364,6 +365,10 @@ button.cc-legend-item:focus-visible,
 .cc-zoom-buttons {
   display: flex;
   gap: 4px;
+}
+
+.cc-zoom-track + .cc-zoom-buttons {
+  margin-left: auto;
 }
 
 .cc-zoom-button {
