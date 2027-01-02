@@ -72,6 +72,31 @@ const sharedOptions = (): OptionRow[] =>
     }),
   );
 
+const method = (name: string, type: string, text: string): OptionRow => ({ name, type, text: inline(text) });
+
+const methods = (zooms: boolean, legend: boolean): OptionRow[] => [
+  method("setData(rows, { copy? })", "void", "Replace the rows. `copy: true` keeps a copy instead of your array."),
+  method("appendData(rows, options?)", "{ accepted, dropped }", "Queue rows. They are applied in the next frame."),
+  method("flushPending()", "number", "Apply the queue now and return how many rows it held."),
+  method("update()", "void", "Draw again after rows were edited in place."),
+  method("bumpData()", "void", "Call before `update()` after an edit in more than 5,000 rows."),
+  method("clear()", "void", "Remove all rows, also the queued ones."),
+  method("setTheme(theme)", "void", "`\"dark\"`, `\"light\"`, or an object with theme colors."),
+  method("restyle()", "void", "Read the CSS variables again."),
+  method("resize()", "void", "Measure the element again."),
+  method("replay()", "void", "Let the chart enter once more."),
+  ...(zooms
+    ? [method("zoomTo(from, to)", "void", "Show these rows, by index. Needs the `zoom` option."), method("resetZoom()", "void", "Show all rows.")]
+    : []),
+  ...(legend
+    ? [
+        method("select(entry)", "void", "Select a legend entry by name or place. `null` shows all again."),
+        method("setSeriesInteraction(options)", "void", "Change what a click in the legend does."),
+      ]
+    : []),
+  method("destroy()", "void", "Remove the chart and release everything."),
+];
+
 const isPublic = ([key]: [string, unknown]) => !key.startsWith("_");
 
 function literal(value: unknown): string {
@@ -194,6 +219,7 @@ export function itemPage(item: ChartItem): ItemPage {
     api: [
       { title: "Rows", rows: [{ name: "data", type: "object[]", text: inline(rowTexts.get(item.name) ?? "") }] },
       { title: "Options of every chart", rows: sharedOptions() },
+      { title: "Methods", rows: methods(zooms, legend) },
     ],
     tokens: () =>
       SETTINGS.filter(({ name }) => THEMED.has(name)).map(({ name, note, label }) => ({ name: `--charts-${name}`, text: note || label })),
